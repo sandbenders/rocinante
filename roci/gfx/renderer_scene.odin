@@ -9,6 +9,7 @@
 package gfx
 
 import "core:mem"
+import "core:slice"
 import sdl "vendor:sdl3"
 
 DEPTH_FORMAT :: sdl.GPUTextureFormat.D32_FLOAT
@@ -89,6 +90,7 @@ make_scene_pipeline :: proc(r: ^Renderer, key: Pipeline_Key) -> ^sdl.GPUGraphics
 		return nil
 	}
 	shadow := key.program == .Shadow3
+	glass := key.program == .Scene3_Glass
 	source, ok := shader_source_for(key.program, sdl.GetGPUShaderFormats(r.device))
 	if !ok {
 		set_plain_error(r, "the 3D shader is not built for this computer's graphics system yet (DXIL for Direct3D 12 comes from compile-dxil.sh on Windows)")
@@ -107,6 +109,18 @@ make_scene_pipeline :: proc(r: ^Renderer, key: Pipeline_Key) -> ^sdl.GPUGraphics
 	defer sdl.ReleaseGPUShader(r.device, fragment)
 
 	target := sdl.GPUColorTargetDescription{format = key.format}
+	if glass {
+		// the shader writes an alpha of 1, so the fill's own is the blend constant, set for each draw: the shape over what is behind it by that much
+		target.blend_state = {
+			src_color_blendfactor = .CONSTANT_COLOR,
+			dst_color_blendfactor = .ONE_MINUS_CONSTANT_COLOR,
+			color_blend_op        = .ADD,
+			src_alpha_blendfactor = .CONSTANT_COLOR,
+			dst_alpha_blendfactor = .ONE_MINUS_CONSTANT_COLOR,
+			alpha_blend_op        = .ADD,
+			enable_blend          = true,
+		}
+	}
 	buffers := [2]sdl.GPUVertexBufferDescription{
 		{slot = 0, pitch = size_of(Vertex3), input_rate = .VERTEX},
 		{slot = 1, pitch = size_of(Instance3), input_rate = .INSTANCE},
@@ -130,7 +144,7 @@ make_scene_pipeline :: proc(r: ^Renderer, key: Pipeline_Key) -> ^sdl.GPUGraphics
 		fragment_shader   = fragment,
 		primitive_type    = .TRIANGLELIST,
 		multisample_state = {sample_count = key.samples},
-		depth_stencil_state = {compare_op = .LESS, enable_depth_test = true, enable_depth_write = true},
+		depth_stencil_state = {compare_op = .LESS, enable_depth_test = true, enable_depth_write = !glass}, // what is see-through does not hide what is behind it
 		target_info = {
 			color_target_descriptions = &target,
 			num_color_targets         = 1,
@@ -175,6 +189,53 @@ Model_Group :: struct {
 	first, count: u32, // the first instance and how many
 }
 
+// The see-through items of a scene, the furthest from the eye first, so what is nearer is blended over what is behind it; items at the same
+// distance keep the order they were drawn in. A part of a model that is not kept is left out.
+glass_order :: proc(items: []Item3, eye: [4]f32, allocator := context.allocator) -> []Item3 {
+	Far :: struct {
+		item:     Item3,
+		distance: f32, // squared, from the eye
+	}
+	order := make([dynamic]Far, context.temp_allocator)
+	for item in items {
+		if is_glass(item) && (item.shape != .Model || model_data(item.model_id) != nil) {
+			d := [3]f32{item.model[0][3] - eye.x, item.model[1][3] - eye.y, item.model[2][3] - eye.z}
+			append(&order, Far{item, d.x * d.x + d.y * d.y + d.z * d.z})
+		}
+	}
+	slice.stable_sort_by(order[:], proc(a, b: Far) -> bool {return a.distance > b.distance})
+	out := make([]Item3, len(order), allocator)
+	for far, i in order {
+		out[i] = far.item
+	}
+	return out
+}
+
+@(private)
+has_glass_model :: proc(glass: []Glass_Draw) -> bool {
+	for g in glass {
+		if g.shape == .Model {return true}
+	}
+	return false
+}
+
+// One see-through item, drawn on its own after everything that is solid, the furthest first, with its fill's alpha as the blend: a solid
+// or a part of a model, and which of the instances it is.
+Glass_Draw :: struct {
+	shape:    Shape3,
+	texture:  Image_Id,
+	model_id: Model_Id,
+	part:     u32,
+	instance: u32,
+	alpha:    f32,
+}
+
+// Whether an item has anything to show through: its fill has some alpha and not all of it.
+@(private)
+is_glass :: proc(item: Item3) -> bool {
+	return item.colour.w > 0 && item.colour.w < 1
+}
+
 // What a loaded model is on the graphics card: its corners and indices, and the version of the
 // model they were made from, so an edited file is sent again.
 Model_Gpu :: struct {
@@ -187,7 +248,7 @@ Model_Gpu :: struct {
 // frame's instances: the shapes grouped by kind (each kind is one draw), then the parts of models
 // grouped by model and part. Gives the instances in that order.
 @(private)
-scene_prepare :: proc(r: ^Renderer, commands: ^sdl.GPUCommandBuffer, list: ^Command_List, sorted: ^[dynamic]Instance3, runs: ^[dynamic]Shape_Run, groups: ^[dynamic]Model_Group) -> bool {
+scene_prepare :: proc(r: ^Renderer, commands: ^sdl.GPUCommandBuffer, list: ^Command_List, canvas: [2]f32, sorted: ^[dynamic]Instance3, runs: ^[dynamic]Shape_Run, groups: ^[dynamic]Model_Group, glass: ^[dynamic]Glass_Draw) -> bool {
 	meshes: Shape_Meshes
 	mesh_bytes_v, mesh_bytes_i := 0, 0
 	if !r.scene_ready {
@@ -202,14 +263,14 @@ scene_prepare :: proc(r: ^Renderer, commands: ^sdl.GPUCommandBuffer, list: ^Comm
 		// a run of the shape for each picture its items wear (usually the one run of no picture)
 		seen := make([dynamic]Image_Id, context.temp_allocator)
 		for item in list.scene.items {
-			if item.shape == shape && !slice_contains_picture(seen[:], item.texture) {
+			if item.shape == shape && item.colour.w >= 1 && !slice_contains_picture(seen[:], item.texture) {
 				append(&seen, item.texture)
 			}
 		}
 		for texture in seen {
 			run := Shape_Run{shape = shape, texture = texture, first = u32(len(sorted))}
 			for item in list.scene.items {
-				if item.shape == shape && item.texture == texture {
+				if item.shape == shape && item.texture == texture && item.colour.w >= 1 {
 					append(sorted, item.instance)
 					run.count += 1
 				}
@@ -220,7 +281,7 @@ scene_prepare :: proc(r: ^Renderer, commands: ^sdl.GPUCommandBuffer, list: ^Comm
 	// the parts of loaded models, in order of model and part (a small insertion sort: there are few)
 	parts := make([dynamic]Item3, context.temp_allocator)
 	for item in list.scene.items {
-		if item.shape != .Model || model_data(item.model_id) == nil {continue}
+		if item.shape != .Model || item.colour.w < 1 || model_data(item.model_id) == nil {continue}
 		append(&parts, item)
 		for at := len(parts) - 1; at > 0; at -= 1 {
 			a, b := parts[at - 1], parts[at]
@@ -236,6 +297,12 @@ scene_prepare :: proc(r: ^Renderer, commands: ^sdl.GPUCommandBuffer, list: ^Comm
 		}
 		append(sorted, item.instance)
 	}
+	// what is see-through comes last, each on its own, the furthest from the eye first, so what is nearer is blended over it
+	eye := scene_uniforms(&list.scene, canvas).eye
+	for item in glass_order(list.scene.items[:], eye, context.temp_allocator) {
+		append(glass, Glass_Draw{shape = item.shape, texture = item.texture, model_id = item.model_id, part = item.part, instance = u32(len(sorted)), alpha = item.colour.w})
+		append(sorted, item.instance)
+	}
 	instance_bytes := len(sorted) * size_of(Instance3)
 
 	// the pictures of solids, on the card too before the pass that reads them begins
@@ -248,12 +315,28 @@ scene_prepare :: proc(r: ^Renderer, commands: ^sdl.GPUCommandBuffer, list: ^Comm
 		}
 	}
 
+	// the same for what is see-through
+	for g in glass {
+		if g.shape != .Model && g.texture != 0 {
+			if !ensure_model_resources(r, commands) {return false}
+			_ = image_texture(r, commands, g.texture, true)
+		}
+	}
+
 	// the pictures of the parts that are drawn, on the card before the pass that reads them begins
-	if len(groups) > 0 {
+	if len(groups) > 0 || has_glass_model(glass[:]) {
 		if !ensure_model_resources(r, commands) {return false}
 		for group in groups {
 			if data := model_data(group.id); data != nil && int(group.part) < len(data.parts) {
 				for id in data.parts[group.part].textures {
+					if id != 0 {_ = image_texture(r, commands, id, true)}
+				}
+			}
+		}
+		for g in glass {
+			if g.shape != .Model {continue}
+			if data := model_data(g.model_id); data != nil && int(g.part) < len(data.parts) {
+				for id in data.parts[g.part].textures {
 					if id != 0 {_ = image_texture(r, commands, id, true)}
 				}
 			}
@@ -278,6 +361,12 @@ scene_prepare :: proc(r: ^Renderer, commands: ^sdl.GPUCommandBuffer, list: ^Comm
 		if gpu, found := r.model_gpu[group.id]; found && gpu.version == model_version(group.id) {continue}
 		if slice_contains_id(uploads[:], group.id) {continue}
 		append(&uploads, group.id)
+	}
+	for g in glass {
+		if g.shape != .Model {continue}
+		if gpu, found := r.model_gpu[g.model_id]; found && gpu.version == model_version(g.model_id) {continue}
+		if slice_contains_id(uploads[:], g.model_id) {continue}
+		append(&uploads, g.model_id)
 	}
 
 	if !r.scene_ready {
@@ -399,7 +488,7 @@ draw_scene_items :: proc(r: ^Renderer, commands: ^sdl.GPUCommandBuffer, pass: ^s
 // draws every shape. The color is kept in the multisampled texture when there is one, not
 // resolved, because the 2D pass that follows adds to it and resolves it.
 @(private)
-draw_scene3 :: proc(r: ^Renderer, commands: ^sdl.GPUCommandBuffer, list: ^Command_List, target, msaa: ^sdl.GPUTexture, format: sdl.GPUTextureFormat, pixels: [2]u32, canvas: [2]f32, samples: sdl.GPUSampleCount, sorted: []Instance3, runs: []Shape_Run, groups: []Model_Group) -> bool {
+draw_scene3 :: proc(r: ^Renderer, commands: ^sdl.GPUCommandBuffer, list: ^Command_List, target, msaa: ^sdl.GPUTexture, format: sdl.GPUTextureFormat, pixels: [2]u32, canvas: [2]f32, samples: sdl.GPUSampleCount, sorted: []Instance3, runs: []Shape_Run, groups: []Model_Group, glass: []Glass_Draw) -> bool {
 	pipeline := get_pipeline(r, .Scene3, format, samples)
 	depth := depth_texture(r, pixels.x, pixels.y, samples)
 	if pipeline == nil || depth == nil {
@@ -446,6 +535,22 @@ draw_scene3 :: proc(r: ^Renderer, commands: ^sdl.GPUCommandBuffer, list: ^Comman
 	point_binding := sdl.GPUTextureSamplerBinding{texture = point_bound, sampler = r.shadow_sampler}
 	sdl.BindGPUFragmentSamplers(pass, 5, &point_binding, 1)
 	draw_scene_items(r, commands, pass, runs, groups, true)
+	if len(glass) > 0 {
+		// what is see-through, furthest first, each blended over what is there by its own alpha (the blend constant)
+		if see_through := get_pipeline(r, .Scene3_Glass, format, samples); see_through != nil {
+			sdl.BindGPUGraphicsPipeline(pass, see_through)
+			sdl.BindGPUFragmentSamplers(pass, 0, &shadow_binding, 1)
+			sdl.BindGPUFragmentSamplers(pass, 5, &point_binding, 1)
+			for g in glass {
+				sdl.SetGPUBlendConstants(pass, {g.alpha, g.alpha, g.alpha, g.alpha})
+				if g.shape == .Model {
+					draw_scene_items(r, commands, pass, nil, []Model_Group{{id = g.model_id, part = g.part, first = g.instance, count = 1}}, true)
+				} else {
+					draw_scene_items(r, commands, pass, []Shape_Run{{shape = g.shape, texture = g.texture, first = g.instance, count = 1}}, nil, true)
+				}
+			}
+		}
+	}
 	return true
 }
 

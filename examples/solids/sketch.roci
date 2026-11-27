@@ -4,7 +4,8 @@
 // `move`, `turn` and `grow` take three numbers or an axis (`turn 30 around y`) to
 // move and turn what is drawn after them. Drag the mouse to walk the camera round the
 // scene and turn the wheel to come closer; whatever is flat is drawn over it. `as wireframe`
-// draws only a shape's edges, as tubes `thickness` wide in the fill: the white cage round the sphere.
+// draws only a shape's edges, as tubes `thickness` wide in the fill: the white cage round the sphere. `alpha`
+// makes a solid see-through: the pale glass cube that the sphere and the cage show through.
 window size 640 420 title "solids"
 
 draw [
@@ -12,6 +13,7 @@ draw [
   plane at 0 100 0 size 640 640 fill (rgb 44 54 92)
   sphere at 0 30 0 radius 50 fill (rgb 255 190 80)
   sphere at 0 30 0 radius 64 as wireframe thickness 0.8 fill (rgb 235 240 255)
+  box at 0 30 0 size 140 fill (rgb 150 215 255) alpha 24
   push [
     turn (frame * 0.8) around y
     for i from 1 to 6 [

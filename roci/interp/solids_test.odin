@@ -13,16 +13,21 @@ test_the_solids_example_draws_a_floor_a_sphere_and_a_ring_of_boxes :: proc(t: ^t
 	defer finish(p)
 	defer gfx.shape_edges_stop()
 	items := roci.scene_items(first_window())
-	// the floor, the sphere and six boxes, and the sphere's cage: a tube for each of its 2,256 edges and a ball at each of its 1,106 corners
+	// the floor, the sphere, six boxes and the glass cube, and the sphere's cage: a tube for each of its 2,256 edges and a ball at each of its 1,106 corners
 	counts: [gfx.Shape3]int
 	for item in items {
 		counts[item.shape] += 1
 	}
 	testing.expect_value(t, counts[.Plane], 1)
-	testing.expect_value(t, counts[.Box], 6)
+	testing.expect_value(t, counts[.Box], 7)
 	testing.expect_value(t, counts[.Cylinder], 2256)
 	testing.expect_value(t, counts[.Sphere], 1 + 1106)
-	testing.expect_value(t, len(items), 8 + 2256 + 1106)
+	testing.expect_value(t, len(items), 9 + 2256 + 1106)
+	glass := 0
+	for item in items {
+		glass += int(item.colour.w < 1)
+	}
+	testing.expect_value(t, glass, 1) // the cube that is see-through
 	testing.expect_value(t, len(p.errors), 0)
 	// the flat text goes to the 2D list, over the scene
 	testing.expect_value(t, len(roci.commands_snapshot(first_window())), 1)

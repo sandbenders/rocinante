@@ -21,13 +21,21 @@ add_shape3 :: proc(shape: gfx.Shape3, at, size: [3]f64, look: Look, params := [2
 	if list.style.fill_on {
 		if look.wireframe || list.scene.wireframe {
 			// its edges as tubes as wide as the thickness, in the fill
-			gfx.scene_add_shape_wireframe(&list.scene, shape, at, size, params, f64(max(list.style.thickness, 0.5)), list.style.fill)
+			gfx.scene_add_shape_wireframe(&list.scene, shape, at, size, params, f64(max(list.style.thickness, 0.5)), fill_with_alpha(list))
 		} else {
 			// a picture as the fill paints the solid with it, over the shape's own coordinates (the mode words of the flat fills do not apply)
-			gfx.scene_add(&list.scene, shape, at, size, list.style.fill, params, list.style.fill_image.image)
+			gfx.scene_add(&list.scene, shape, at, size, fill_with_alpha(list), params, list.style.fill_image.image)
 		}
 	}
 	end_look(list, opened)
+}
+
+// The fill of the moment as a 3D shape is drawn in it: its own alpha times the style's `alpha`, so an alpha under 255 makes the shape see-through.
+@(private)
+fill_with_alpha :: proc(list: ^gfx.Command_List) -> Colour {
+	fill := list.style.fill
+	fill.a = fill.a * list.style.alpha / 255
+	return fill
 }
 
 box_xyz :: proc(x, y, z, width, height, depth: f64, look := Look{}) {
@@ -459,7 +467,7 @@ model_xyz :: proc(model: Model, x, y, z, size: f64, look := Look{}) {
 	if look.wireframe || list.scene.wireframe {
 		// only its edges, as tubes as wide as the thickness, in the fill
 		if list.style.fill_on {
-			gfx.scene_add_loaded_wireframe(&list.scene, model, {x, y, z}, size, f64(max(list.style.thickness, 0.5)), list.style.fill)
+			gfx.scene_add_loaded_wireframe(&list.scene, model, {x, y, z}, size, f64(max(list.style.thickness, 0.5)), fill_with_alpha(list))
 		}
 		return
 	}
@@ -512,6 +520,6 @@ mesh :: proc(key: string, corners: [][3]f64, wireframe := false, look := Look{})
 	if wireframe {
 		gfx.scene_add_wireframe(&list.scene, id, f64(max(list.style.thickness, 0.5)), list.style.fill)
 	} else {
-		gfx.scene_add_mesh(&list.scene, id, list.style.fill)
+		gfx.scene_add_mesh(&list.scene, id, fill_with_alpha(list))
 	}
 }

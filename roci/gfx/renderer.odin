@@ -105,6 +105,7 @@ Program :: enum {
 	Typeset,
 	Scene3, // the 3D shapes (scene3.odin, renderer_scene.odin)
 	Shadow3, // the scene as a light sees it (renderer_scene.odin)
+	Scene3_Glass, // the 3D shapes whose fill is see-through: the scene's own shader, blended by a constant and writing no depth (renderer_scene.odin)
 }
 
 // How a pipeline meets the stencil buffer. A frame that draws inside a clip shape has one on its 2D pass, and
@@ -322,6 +323,7 @@ PROGRAM_CODE := [Program]Program_Code{
 	.Typeset = {TYPESET_VERT_SPV, TYPESET_FRAG_SPV, TYPESET_VERT_MSL, TYPESET_FRAG_MSL, TYPESET_VERT_DXIL, TYPESET_FRAG_DXIL},
 	.Scene3 = {SCENE3_VERT_SPV, SCENE3_FRAG_SPV, SCENE3_VERT_MSL, SCENE3_FRAG_MSL, SCENE3_VERT_DXIL, SCENE3_FRAG_DXIL},
 	.Shadow3 = {SHADOW3_VERT_SPV, SHADOW3_FRAG_SPV, SHADOW3_VERT_MSL, SHADOW3_FRAG_MSL, SHADOW3_VERT_DXIL, SHADOW3_FRAG_DXIL},
+	.Scene3_Glass = {SCENE3_VERT_SPV, SCENE3_FRAG_SPV, SCENE3_VERT_MSL, SCENE3_FRAG_MSL, SCENE3_VERT_DXIL, SCENE3_FRAG_DXIL},
 }
 
 shader_source_for :: proc(program: Program, formats: sdl.GPUShaderFormat) -> (source: Shader_Source, ok: bool) {
@@ -401,7 +403,7 @@ get_pipeline :: proc(r: ^Renderer, program: Program, format: sdl.GPUTextureForma
 	if existing, found := r.pipelines[key]; found {
 		return existing
 	}
-	if program == .Scene3 || program == .Shadow3 {
+	if program == .Scene3 || program == .Shadow3 || program == .Scene3_Glass {
 		return make_scene_pipeline(r, key)
 	}
 	if r.failed {
@@ -487,7 +489,7 @@ get_pipeline :: proc(r: ^Renderer, program: Program, format: sdl.GPUTextureForma
 		{location = 3, format = .FLOAT, offset = u32(offset_of(Typeset_Vertex, coloured))},
 	}
 	switch program {
-	case .Scene3, .Shadow3:
+	case .Scene3, .Shadow3, .Scene3_Glass:
 		return nil // made by make_scene_pipeline above
 	case .Text:
 		info.vertex_input_state = {
@@ -968,11 +970,12 @@ render_scene :: proc(r: ^Renderer, commands: ^sdl.GPUCommandBuffer, target: ^sdl
 	sorted := make([dynamic]Instance3, context.temp_allocator)
 	runs := make([dynamic]Shape_Run, context.temp_allocator)
 	groups := make([dynamic]Model_Group, context.temp_allocator)
+	glass := make([dynamic]Glass_Draw, context.temp_allocator)
 	scene_done := false
 	if ok && has_scene {
-		if !scene_prepare(r, commands, list, &sorted, &runs, &groups) {
+		if !scene_prepare(r, commands, list, canvas, &sorted, &runs, &groups, &glass) {
 			ok = false
-		} else if draw_scene3(r, commands, list, target, msaa, format, pixels, canvas, samples, sorted[:], runs[:], groups[:]) {
+		} else if draw_scene3(r, commands, list, target, msaa, format, pixels, canvas, samples, sorted[:], runs[:], groups[:], glass[:]) {
 			scene_done = true
 		} else {
 			ok = false

@@ -821,3 +821,46 @@ test_a_solid_that_wears_a_picture_has_it_for_its_color_and_keeps_the_other_solid
 	testing.expect_value(t, s.items[1].texture, Image_Id(0))
 	testing.expect_value(t, s.items[1].colour, [4]f32{0, 1, 0, 1})
 }
+
+@(test)
+test_an_item_is_see_through_when_its_fill_has_some_alpha_and_not_all_of_it :: proc(t: ^testing.T) {
+	item :: proc(alpha: f32) -> Item3 {
+		i := Item3{shape = .Box}
+		i.colour = {1, 0, 0, alpha}
+		return i
+	}
+	testing.expect(t, !is_glass(item(1)), "solid")
+	testing.expect(t, !is_glass(item(0)), "nothing to see: it is left out, not drawn")
+	testing.expect(t, is_glass(item(0.5)))
+	testing.expect(t, is_glass(item(0.01)))
+	testing.expect(t, !is_glass(item(1.5)), "more than all of it is solid")
+	testing.expect(t, !is_glass(item(-1)))
+}
+
+@(test)
+test_the_see_through_items_are_ordered_from_the_furthest_to_the_nearest_and_the_solid_ones_left_out :: proc(t: ^testing.T) {
+	item :: proc(x, alpha, tag: f32) -> Item3 {
+		i := Item3{shape = .Box}
+		i.model[0][3] = x
+		i.colour = {tag, 0, 0, alpha}
+		return i
+	}
+	eye := [4]f32{0, 0, 0, 1}
+	items := []Item3{item(10, 0.5, 1), item(30, 0.5, 2), item(20, 1, 3), item(20, 0.5, 4), item(-30, 0.5, 5), item(30, 0.5, 6), item(5, 0, 7)}
+	order := glass_order(items, eye, context.temp_allocator)
+	tags := make([dynamic]f32, context.temp_allocator)
+	for i in order {
+		append(&tags, i.colour.x)
+	}
+	// 30 and -30 are the furthest (in the order drawn: 2, 5, 6), then 20 (the solid one is not here), then 10
+	testing.expect_value(t, len(tags), 5)
+	testing.expect_value(t, tags[0], f32(2))
+	testing.expect_value(t, tags[1], f32(5))
+	testing.expect_value(t, tags[2], f32(6))
+	testing.expect_value(t, tags[3], f32(4))
+	testing.expect_value(t, tags[4], f32(1))
+	// the eye is where the distance is taken from
+	nearer := glass_order(items, {30, 0, 0, 1}, context.temp_allocator)
+	testing.expect_value(t, nearer[0].colour.x, f32(5)) // -30 is now the furthest
+	testing.expect_value(t, len(glass_order(nil, eye, context.temp_allocator)), 0)
+}

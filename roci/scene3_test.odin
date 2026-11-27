@@ -411,3 +411,30 @@ test_a_model_drawn_as_a_wireframe_is_its_edges_in_the_fill :: proc(t: ^testing.T
 	testing.expect_value(t, items[0].colour, [4]f32{0, 200.0 / 255, 0, 1})
 	testing.expect_value(t, items[20].shape, gfx.Shape3.Model)
 }
+
+@(test)
+test_the_alpha_of_a_3d_shape_is_the_alpha_of_its_item_and_a_wireframe_has_it_too :: proc(t: ^testing.T) {
+	begin()
+	defer finish()
+	defer gfx.shape_edges_stop()
+	w := window(200, 200)
+	draw(proc() {
+		box(0, 0, 0, 10, Look{fill = Colour{255, 0, 0, 255}, alpha = 51.0}) // a fifth
+		box(0, 0, 0, 10, Look{fill = Colour{0, 255, 0, 128}}) // the fill's own
+		box(0, 0, 0, 10, Look{fill = Colour{0, 0, 255, 255}})
+		sphere(0, 0, 0, 5, Look{alpha = 102.0})
+		box(0, 0, 0, 10, Look{wireframe = true, fill = Colour{255, 255, 255, 255}, alpha = 102.0}) // tubes and balls, each see-through
+	})
+	step()
+	items := win_for(w).list.scene.items
+	if !testing.expect(t, len(items) >= 24) {
+		return
+	}
+	testing.expect(t, abs(items[0].colour.w - 0.2) < 0.01, "an alpha of 51 of 255")
+	testing.expect(t, abs(items[1].colour.w - 128.0 / 255) < 0.01)
+	testing.expect_value(t, items[2].colour.w, 1)
+	testing.expect(t, abs(items[3].colour.w - 0.4) < 0.01, "a sphere takes it too")
+	for item in items[4:] {
+		testing.expect(t, abs(item.colour.w - 0.4) < 0.01, "every tube and ball of the wireframe")
+	}
+}

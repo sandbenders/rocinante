@@ -33,7 +33,7 @@ Axis3 :: enum u8 {X, Y, Z}
 // how far a torus's tube reaches from its ring), both in the shape's own units, and its material. 96 bytes.
 Instance3 :: struct {
 	model:  [3][4]f32, // the first three rows of the transform from the shape's own space to the world
-	colour: [4]f32,    // 0 to 1; the alpha is not used yet
+	colour: [4]f32,    // 0 to 1; an alpha under 1 is see-through, drawn after everything solid (renderer_scene.odin)
 	params: [4]f32,
 	// How the surface answers light: how metal it is, how rough, 1 when it is drawn flat in its color
 	// (no lights), and how much it glows by itself.
