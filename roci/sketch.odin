@@ -80,6 +80,10 @@ Win :: struct {
 	text_area:    ui.Rect,          // where the input method's window was put
 	ui:           ^ui.State,        // its widgets, made by the first one (ui_window.odin)
 	ui_theme:     Ui_Theme,         // the colors its widgets are asked for (`ui theme`); the system's to start with
+	ui_accent:    [3]u8,            // the color `ui accent` chose for its widgets, when `ui_has_accent`
+	ui_has_accent: bool,
+	ui_text_size: f32,              // the size `ui size` chose for their text, 0 for the one they start with
+	ui_font:      string,           // the font `ui font` chose for their text, "" for the built-in one (owned)
 	mouse_read:   bool,             // the sketch read the mouse in the last frame it ran, so the camera is left to it
 	acquired:     gfx.Acquired,     // its next frame's texture, acquired while the loop waited for the screen
 	begun:        bool,             // its next frame was begun early, by MIDI blocks that ran while the loop waited
@@ -304,6 +308,7 @@ destroy_win :: proc(w: ^Win) {
 	}
 	delete(w.saves)
 	delete(w.title)
+	delete(w.ui_font)
 	delete(w.fingers)
 	if w.handle != nil {
 		platform.destroy_window(&the.app, w.handle)

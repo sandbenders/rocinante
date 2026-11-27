@@ -1,0 +1,13 @@
+ui accent tomato
+ui size 22
+ui font "Inter Bold"
+
+ui [
+  if button "plain" [
+    ui accent (rgb 0 0 255)
+    ui size 0
+    ui font "Inter"
+  ]
+]
+
+print "the widgets look as asked"

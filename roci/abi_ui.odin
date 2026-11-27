@@ -331,6 +331,28 @@ abi_ui_theme :: proc "c" (name: cstring) {
 	}
 }
 
+// Chooses the one color the widgets use for what is pressed, set and ticked.
+@(export, link_name = "roci_ui_accent")
+abi_ui_accent :: proc "c" (colour: Abi_Color) {
+	context = abi_context()
+	ui_accent(color_from_abi(colour))
+}
+
+// Sets the size of the widgets' text in pixels (8 to 96; 0 for the size they start with).
+@(export, link_name = "roci_ui_size")
+abi_ui_size :: proc "c" (pixels: f64) {
+	context = abi_context()
+	ui_text_size(pixels)
+}
+
+// Chooses the font of the widgets, by the name of a font the program has added or the system has. Gives 0, changing nothing, for a name
+// with no font.
+@(export, link_name = "roci_ui_font")
+abi_ui_font :: proc "c" (name: cstring) -> c.int {
+	context = abi_context()
+	return 1 if ui_font(text_from_abi(name)) else 0
+}
+
 // Puts every widget of the window back to the value it starts with.
 @(export, link_name = "roci_forget_ui")
 abi_forget_ui :: proc "c" () {
@@ -420,6 +442,9 @@ abi_ui_group :: proc(all: ^[dynamic]Abi_Entry) {
 	append(all, abi_entry("roci_ui_show", typeid_of(type_of(abi_ui_show)), "void roci_ui_show(void)", "Shows the interface again, with the keyboard on its first widget."))
 	append(all, abi_entry("roci_ui_key", typeid_of(type_of(abi_ui_key)), "int roci_ui_key(const char *name)", "Changes the key that hides and shows the interface (the backtick to start with) to the key with this name (\"f1\"). Gives 0 for a name no key has."))
 	append(all, abi_entry("roci_ui_theme", typeid_of(type_of(abi_ui_theme)), "void roci_ui_theme(const char *name)", "Chooses the colors of the widgets: \"dark\", \"light\" or \"system\" (the computer's own, to start with). Any other word does nothing."))
+	append(all, abi_entry("roci_ui_accent", typeid_of(type_of(abi_ui_accent)), "void roci_ui_accent(roci_color color)", "Chooses the one color the widgets use for what is pressed, set and ticked, a little lighter under the pointer and darker while held. Its transparency is not used."))
+	append(all, abi_entry("roci_ui_size", typeid_of(type_of(abi_ui_size)), "void roci_ui_size(double pixels)", "Sets the size of the widgets' text in pixels, from 8 to 96, with the room around it growing too. 0 goes back to the size they start with."))
+	append(all, abi_entry("roci_ui_font", typeid_of(type_of(abi_ui_font)), "int roci_ui_font(const char *name)", "Chooses the font of the widgets, by the name of a font added with roci_add_font or installed on the computer (one font, not a list); \"Inter\" goes back to the built-in one. Gives 0, changing nothing, for a name with no font."))
 	append(all, abi_entry("roci_forget_ui", typeid_of(type_of(abi_forget_ui)), "void roci_forget_ui(void)", "Puts every widget of the window back to the value it starts with."))
 	append(all, abi_entry("roci_ui_remember", typeid_of(type_of(abi_ui_remember)), "void roci_ui_remember(const char *path)", "Remembers the widgets' values in this TOML file (such as \"ui.toml\") from now on, taking what it already says, and writes it when the sketch ends and after a pause in changes."))
 	append(all, abi_entry("roci_ui_drawn", typeid_of(type_of(abi_ui_drawn)), "int roci_ui_drawn(roci_window_id window)", "Whether the window's interface drew anything in its last finished frame (nothing while it is hidden)."))

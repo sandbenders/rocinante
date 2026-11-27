@@ -647,3 +647,52 @@ test_what_a_screen_reader_asks_of_the_ui_example_reaches_the_sketch :: proc(t: ^
 	steps(3)
 	testing.expect_value(t, as_number(global_named(p, "dot")), 60)
 }
+
+@(test)
+test_ui_accent_size_and_font_choose_the_look_of_the_widgets_from_a_sketch :: proc(t: ^testing.T) {
+	p := run_text(t, "ui accent tomato\nui size 22\nui font \"Inter Bold\"\nui [\n  if button \"plain\" [\n    ui accent (rgb 0 0 255)\n    ui size 0\n    ui font \"Inter\"\n  ]\n]\n", 5)
+	defer finish(p)
+	w := first_window()
+	look := roci.ui_look_of(w)
+	testing.expect(t, look.has_accent)
+	testing.expect_value(t, look.text_size, f32(22))
+	testing.expect_value(t, look.font, "Inter Bold")
+	click_widget(t, w, "plain")
+	look = roci.ui_look_of(w)
+	testing.expect_value(t, look.accent, [3]u8{0, 0, 255})
+	testing.expect_value(t, look.text_size, f32(0))
+	testing.expect_value(t, look.font, "")
+	testing.expect_value(t, len(p.errors), 0)
+}
+
+@(test)
+test_a_font_no_one_has_in_ui_font_is_said_and_the_font_stays :: proc(t: ^testing.T) {
+	p := run_text(t, "ui font \"Inter Bold\"\nui font \"Nonesuch\"\nui [ label \"x\" ]\n", 3)
+	defer finish(p)
+	testing.expect_value(t, roci.ui_look_of(first_window()).font, "Inter Bold")
+	testing.expect_value(t, len(p.errors), 1)
+	if len(p.errors) == 1 {
+		testing.expect(t, p.errors[0].id == .Font_Missing, "the font is said to be missing")
+	}
+}
+
+@(test)
+test_the_ui_examples_menu_chooses_the_accent_the_size_and_the_font :: proc(t: ^testing.T) {
+	p := run_text(t, example_text("ui"), 5)
+	defer finish(p)
+	w := first_window()
+	testing.expect_value(t, roci.ui_look_of(w).accent, [3]u8{0, 128, 128}) // teal, as the example starts
+	for entry in ([?]struct{name: string, check: proc(look: roci.Ui_Look) -> bool}{
+		{"orange accent", proc(look: roci.Ui_Look) -> bool {return look.accent == {255, 165, 0}}},
+		{"teal accent", proc(look: roci.Ui_Look) -> bool {return look.accent == {0, 128, 128}}},
+		{"larger widgets", proc(look: roci.Ui_Look) -> bool {return look.text_size == 20}},
+		{"the usual size", proc(look: roci.Ui_Look) -> bool {return look.text_size == 0}},
+		{"bold letters", proc(look: roci.Ui_Look) -> bool {return look.font == "Inter Bold"}},
+		{"regular letters", proc(look: roci.Ui_Look) -> bool {return look.font == ""}},
+	}) {
+		click_widget(t, w, "file")
+		click_widget(t, w, entry.name)
+		testing.expectf(t, entry.check(roci.ui_look_of(w)), "after %s: %v", entry.name, roci.ui_look_of(w))
+	}
+	testing.expect_value(t, len(p.errors), 0)
+}

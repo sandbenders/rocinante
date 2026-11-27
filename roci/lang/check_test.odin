@@ -389,6 +389,11 @@ test_ui_blocks_and_their_widgets_are_checked :: proc(t: ^testing.T) {
 	expect_errors(t, "ui key 3", {.Wrong_Argument_Kind})
 	expect_errors(t, "ui theme dark\nui theme light\nui theme system\nui [ if button \"x\" [ ui theme light ] ]", {})
 	expect_errors(t, "ui theme drak", {.Unknown_Choice})
+	expect_errors(t, "ui accent tomato\nui accent (rgb 10 20 30)\nui size 22\nui size 0\nui font \"Inter Bold\"\nui [ if button \"x\" [\n ui accent red\n ui size 30\n ui font \"Inter\"\n ] ]", {})
+	expect_errors(t, "ui accent \"red\"", {.Wrong_Argument_Kind})
+	expect_errors(t, "ui size \"big\"", {.Wrong_Argument_Kind})
+	expect_errors(t, "ui font 3", {.Wrong_Argument_Kind})
+	expect_errors(t, "size = 3\nfont = 4\naccent = 5\nprint (size + font + accent)", {}) // the words stay free as names
 	expect_errors(t, "theme = 3\nprint theme", {}) // the word stays free as a name
 	expect_errors(t, "label = 3", {})
 }

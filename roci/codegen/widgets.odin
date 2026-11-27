@@ -71,6 +71,9 @@ widget_call :: proc(g: ^Gen, e: ^lang.IR, c: lang.IR_Call, name: string, args: [
 	case "ui hide":   return "roci.ui_hide()", false, true
 	case "ui show":   return "roci.ui_show()", false, true
 	case "ui key":    return fmt.aprintf("_ = roci.ui_key(%s)", args[0], allocator = context.temp_allocator), false, true
+	case "ui accent": return fmt.aprintf("roci.ui_accent(%s)", args[0], allocator = context.temp_allocator), false, true
+	case "ui size":   return fmt.aprintf("roci.ui_text_size(%s)", args[0], allocator = context.temp_allocator), false, true
+	case "ui font":   return fmt.aprintf("rt.ui_font(%s)", args[0], allocator = context.temp_allocator), false, true
 	case "ui theme":
 		word, is_word := word_of(c.args[0])
 		if !is_word {

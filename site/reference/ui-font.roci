@@ -1,0 +1,8 @@
+ui font "Inter Bold"
+
+ui [
+  dot = slider "dot" 10 120 start 40
+  if button "regular" [ ui font "Inter" ]
+]
+
+draw [ circle at 300 160 radius dot ]

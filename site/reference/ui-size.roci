@@ -1,0 +1,8 @@
+ui size 20
+
+ui [
+  dot = slider "dot" 10 120 start 40
+  if button "the usual size" [ ui size 0 ]
+]
+
+draw [ circle at 300 160 radius dot ]

@@ -128,6 +128,25 @@ test_the_c_widgets_make_what_the_person_sees_and_give_back_what_they_did :: proc
 	abi_forget_ui()
 }
 
+@(test)
+test_the_c_functions_choose_the_accent_the_size_and_the_font_of_the_widgets :: proc(t: ^testing.T) {
+	begin()
+	defer finish()
+	w := Window(abi_window(300, 200))
+	abi_ui_accent(Abi_Color{255, 128, 0, 255})
+	abi_ui_size(24)
+	testing.expect_value(t, ui_look_of(w).accent, [3]u8{255, 128, 0})
+	testing.expect_value(t, ui_look_of(w).text_size, f32(24))
+	testing.expect_value(t, abi_ui_font("no such font"), 0)
+	testing.expect_value(t, ui_look_of(w).font, "")
+	testing.expect_value(t, abi_ui_font("Inter Bold"), 1)
+	testing.expect_value(t, ui_look_of(w).font, "Inter Bold")
+	testing.expect_value(t, abi_ui_font("Inter"), 1)
+	testing.expect_value(t, ui_look_of(w).font, "")
+	abi_ui_size(0)
+	testing.expect_value(t, ui_look_of(w).text_size, f32(0))
+}
+
 abi_ui_twice :: proc "c" () {
 	context = abi_context()
 	abi_label("same")

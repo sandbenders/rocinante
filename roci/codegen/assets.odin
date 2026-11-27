@@ -288,7 +288,7 @@ asset_verbs :: proc(g: ^Gen, e: ^lang.IR, c: lang.IR_Call, args: []string) -> (t
 			}
 			return fmt.aprintf("roci.forward_sound(%s, %s)", args[0], expr(g, by.args[0]), allocator = context.temp_allocator), false, true
 		}
-	case "label", "button", "toggle", "slider", "number", "knob", "textbox", "dropdown", "choice", "list", "colorpicker", "range", "xypad", "image button", "progress", "separator", "controls", "tip", "forget ui", "ui hide", "ui show", "ui key", "ui theme":
+	case "label", "button", "toggle", "slider", "number", "knob", "textbox", "dropdown", "choice", "list", "colorpicker", "range", "xypad", "image button", "progress", "separator", "controls", "tip", "forget ui", "ui hide", "ui show", "ui key", "ui theme", "ui accent", "ui size", "ui font":
 		return widget_call(g, e, c, name, args)
 	case "fetch", "fetch picture", "post":
 		block, is_block := c.args[len(c.args) - 1].kind.(lang.IR_Block_Value)

@@ -1235,6 +1235,15 @@ int roci_ui_key(const char *name);
 /* Chooses the colors of the widgets: "dark", "light" or "system" (the computer's own, to start with). Any other word does nothing. */
 void roci_ui_theme(const char *name);
 
+/* Chooses the one color the widgets use for what is pressed, set and ticked, a little lighter under the pointer and darker while held. Its transparency is not used. */
+void roci_ui_accent(roci_color color);
+
+/* Sets the size of the widgets' text in pixels, from 8 to 96, with the room around it growing too. 0 goes back to the size they start with. */
+void roci_ui_size(double pixels);
+
+/* Chooses the font of the widgets, by the name of a font added with roci_add_font or installed on the computer (one font, not a list); "Inter" goes back to the built-in one. Gives 0, changing nothing, for a name with no font. */
+int roci_ui_font(const char *name);
+
 /* Puts every widget of the window back to the value it starts with. */
 void roci_forget_ui(void);
 

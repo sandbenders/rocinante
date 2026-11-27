@@ -152,6 +152,10 @@ ui w [ n = slider "n" 1 5 start 2 ]
 ui hide
 ui show
 ui key "f1"
+ui theme dark
+ui accent tomato
+ui size 22
+ui font "Inter Bold"
 use "flocking"
 `
 	expect_formatted(t, text, text)

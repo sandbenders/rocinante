@@ -3,6 +3,7 @@ package roci
 
 import "core:testing"
 
+import "gfx"
 import "platform"
 import "ui"
 import sdl "vendor:sdl3"
@@ -442,4 +443,55 @@ test_what_the_interface_draws_is_part_of_the_frame_and_nothing_while_hidden :: p
 	testing.expect(t, frame_hash(w) != moved)
 	testing.expect_value(t, frame_hash(Window(9999)), u64(0))
 	testing.expect(t, !ui_drawn(Window(9999)))
+}
+
+@(test)
+test_the_accent_the_size_and_the_font_are_asked_of_a_window_and_reach_its_widgets :: proc(t: ^testing.T) {
+	begin()
+	defer finish()
+	w := window(300, 200)
+	testing.expect_value(t, ui_look_of(w), Ui_Look{})
+	// asked before the widgets exist, they are given to them as they are made
+	ui_accent(Colour{255, 0, 0, 255})
+	ui_text_size(22)
+	testing.expect_value(t, ui_look_of(w).accent, [3]u8{255, 0, 0})
+	testing.expect(t, ui_look_of(w).has_accent)
+	testing.expect_value(t, ui_look_of(w).text_size, f32(22))
+	s := ui_frame()
+	testing.expect(t, s.has_accent)
+	testing.expect_value(t, s.accent, [3]f32{1, 0, 0})
+	testing.expect_value(t, s.text_size, f32(22))
+	// asked after, they reach them at once; a channel is rounded and kept to 0 to 255
+	ui_accent(Colour{0, 300, -4, 0})
+	testing.expect_value(t, ui_look_of(w).accent, [3]u8{0, 255, 0})
+	testing.expect_value(t, s.accent, [3]f32{0, 1, 0})
+	ui_text_size(500)
+	testing.expect_value(t, s.text_size, f32(ui.MAX_TEXT_SIZE))
+	testing.expect_value(t, ui_look_of(w).text_size, f32(500))
+	ui_text_size(0)
+	testing.expect_value(t, s.text_size, f32(0))
+}
+
+@(test)
+test_ui_font_takes_a_face_the_program_has_and_says_no_to_one_it_has_not :: proc(t: ^testing.T) {
+	begin()
+	defer finish()
+	w := window(300, 200)
+	s := ui_frame()
+	testing.expect(t, !ui_font("No Such Face"))
+	testing.expect_value(t, ui_look_of(w).font, "")
+	testing.expect(t, add_font("Look Bold", gfx.INTER_BOLD))
+	testing.expect(t, ui_font("Look Bold"))
+	testing.expect_value(t, ui_look_of(w).font, "Look Bold")
+	testing.expect_value(t, s.font_name, "Look Bold")
+	_ = ui_frame() // asked every frame, and it stays
+	testing.expect_value(t, s.font_name, "Look Bold")
+	testing.expect(t, ui_font("Inter")) // the built-in one is the empty name
+	testing.expect_value(t, ui_look_of(w).font, "")
+	testing.expect_value(t, s.font_name, "")
+	testing.expect(t, ui_font("Inter Bold")) // a built-in face is a font of its own
+	testing.expect_value(t, s.font_name, "Inter Bold")
+	testing.expect(t, ui_font(""))
+	testing.expect_value(t, s.font_name, "")
+	testing.expect_value(t, ui_look_of(Window(999)), Ui_Look{})
 }

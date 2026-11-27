@@ -202,6 +202,13 @@ font :: proc(name: string, size: f64) {
 	}
 }
 
+// `ui font "Mono"`: the font of the widgets.
+ui_font :: proc(name: string) {
+	if ensure_font(name) {
+		roci.ui_font(name)
+	}
+}
+
 // A picture as the fill of a shape, with the words that say how it sits: `fit` is 0 to 4 for cover, fit, stretch, tile and center.
 picture_fill :: proc(picture: roci.Image, fit: int = -1, size: f64 = 0, at: [2]f64 = {}) -> roci.Image_Fill {
 	fill := roci.Image_Fill{image = roci.movie_frame(picture)}

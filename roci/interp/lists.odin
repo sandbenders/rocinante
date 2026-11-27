@@ -201,6 +201,15 @@ call_language :: proc(it: ^Interp, e: ^lang.IR, call: lang.IR_Call) -> Value {
 		body_link(it, e, call)
 	case .No_Link:
 		body_unlink(it, call)
+	case .Ui_Accent:
+		roci.ui_accent(as_colour(eval(it, call.args[0])))
+	case .Ui_Size:
+		roci.ui_text_size(as_number(eval(it, call.args[0])))
+	case .Ui_Font:
+		name := as_text(eval(it, call.args[0]))
+		if !ensure_font(it, name, e.span) || !roci.ui_font(name) {
+			fail(it, .Font_Missing, e.span, name, "", "", "ui font \"Inter\"")
+		}
 	case .Panel, .Row, .Column, .Tabs, .Tab, .Menu:
 		return container_verb(it, e, call, code)
 	case .Add:

@@ -131,6 +131,14 @@ State :: struct {
 	format:         sdl.GPUTextureFormat,
 	backend_ready:  bool,
 	themed:         bool, // the colors have been set for `theme`
+	accent:         [3]f32, // the color `ui accent` chose, 0 to 1 for red, green and blue; used while `has_accent`
+	has_accent:     bool,
+	text_size:      f32,    // the size `ui size` chose, in logical pixels; 0 for BASE_FONT_SIZE
+	inter:          ^imgui.Font, // the built-in font
+	current:        ^imgui.Font, // the font the widgets draw with now
+	font_name:      string,      // the name `ui font` chose ("" for the built-in one), owned
+	fonts_made:     map[string]^imgui.Font, // the fonts `ui font` has added, by name, so asking every frame adds none again
+	fallbacks_in:   map[^imgui.Font]bool,   // the fonts the other scripts' fonts are merged into
 }
 
 BASE_FONT_SIZE :: 15
@@ -149,13 +157,24 @@ beyond_ascii :: proc(text: string) -> bool {
 // Adds the system's fonts for other scripts (Chinese, Japanese, Korean, Arabic, Devanagari) to the
 // font the interface draws with, once, the first time a text with anything but ASCII in it is typed
 // or shown: they are big files, and most sketches never need them. Colour emoji fonts are left out,
-// because Dear ImGui draws one colour only. The glyphs come from a font as they are first drawn.
+// because Dear ImGui draws one colour only. The glyphs come from a font as they are first drawn. A font
+// chosen later with `ui font` gets them too, as it is chosen.
 @(private)
 add_fallback_fonts :: proc(s: ^State) {
-	if s.fallbacks_added {
+	s.fallbacks_added = true
+	merge_fallbacks(s, s.current)
+}
+
+// Merges the other scripts' fonts into one font, once for each.
+@(private)
+merge_fallbacks :: proc(s: ^State, font: ^imgui.Font) {
+	if font == nil || s.fallbacks_in[font] {
 		return
 	}
-	s.fallbacks_added = true
+	if s.fallbacks_in == nil {
+		s.fallbacks_in = make(map[^imgui.Font]bool)
+	}
+	s.fallbacks_in[font] = true
 	use(s)
 	atlas := imgui.get_io().fonts
 	for file in gfx.FALLBACK_FONT_FILES {
@@ -170,8 +189,9 @@ add_fallback_fonts :: proc(s: ^State) {
 			rasterizer_density       = 1,
 			ellipsis_char            = 0xFFFF,
 			merge_mode               = true,
+			dst_font                 = font,
 		}
-		imgui.font_atlas_add_font_from_file_ttf(atlas, cstr(file), BASE_FONT_SIZE, &config, nil)
+		imgui.font_atlas_add_font_from_file_ttf(atlas, cstr(file), text_size_of(s), &config, nil)
 	}
 }
 
@@ -203,7 +223,8 @@ create :: proc(font: []u8, theme := Theme.Dark) -> ^State {
 		ellipsis_char            = 0xFFFF,
 	}
 	copy(config.name[:], "Inter")
-	imgui.font_atlas_add_font_from_memory_ttf(io.fonts, raw_data(font), i32(len(font)), BASE_FONT_SIZE, &config)
+	s.inter = imgui.font_atlas_add_font_from_memory_ttf(io.fonts, raw_data(font), i32(len(font)), BASE_FONT_SIZE, &config)
+	s.current = s.inter
 	platform_io := imgui.get_platform_io()
 	platform_io.platform_get_clipboard_text_fn = clipboard_get
 	platform_io.platform_set_clipboard_text_fn = clipboard_set
@@ -257,6 +278,12 @@ destroy :: proc(s: ^State) {
 		delete(buffer)
 	}
 	delete(s.kept_text)
+	delete(s.font_name)
+	for name in s.fonts_made {
+		delete(name)
+	}
+	delete(s.fonts_made)
+	delete(s.fallbacks_in)
 	free(s)
 }
 
@@ -297,11 +324,109 @@ apply_theme :: proc(s: ^State) {
 	style.tab_rounding = 6
 	style.window_border_size = 0
 	style.frame_border_size = 0
-	style.window_padding = {12, 10}
-	style.frame_padding = {10, 6}
-	style.item_spacing = {10, 8}
-	style.font_size_base = BASE_FONT_SIZE
+	// the room around the text grows with the text, so a larger `ui size` is a larger widget and not just larger letters
+	room := text_size_of(s) / BASE_FONT_SIZE
+	style.window_padding = {12, 10} * room
+	style.frame_padding = {10, 6} * room
+	style.item_spacing = {10, 8} * room
+	style.font_size_base = text_size_of(s)
+	if s.has_accent {
+		apply_accent(style, s.accent)
+	}
 	s.themed = true
+}
+
+// The size the widgets' text is drawn at now.
+text_size_of :: proc(s: ^State) -> f32 {
+	return s.text_size if s.text_size > 0 else BASE_FONT_SIZE
+}
+
+// The smallest and largest text size the widgets take.
+MIN_TEXT_SIZE :: 8
+MAX_TEXT_SIZE :: 96
+
+// Gives what is pressed, set and ticked one color: the accent, a little lighter where the pointer is over
+// it and a little darker where it is held, each keeping the transparency Dear ImGui gave it.
+@(private)
+apply_accent :: proc(style: ^imgui.Style, accent: [3]f32) {
+	lighter := accent + (1 - accent) * 0.14
+	darker := accent * 0.8
+	paint :: proc(style: ^imgui.Style, slot: int, rgb: [3]f32) {
+		style.colors[slot] = {rgb.x, rgb.y, rgb.z, style.colors[slot].w}
+	}
+	for slot in ([]int{imgui.Col_CheckMark, imgui.Col_SliderGrab, imgui.Col_Button, imgui.Col_Header, imgui.Col_FrameBgHovered, imgui.Col_ResizeGrip, imgui.Col_TextSelectedBg, imgui.Col_NavCursor, imgui.Col_Tab, imgui.Col_TabSelected, imgui.Col_TabSelectedOverline}) {
+		paint(style, slot, accent)
+	}
+	for slot in ([]int{imgui.Col_ButtonHovered, imgui.Col_HeaderHovered, imgui.Col_ResizeGripHovered, imgui.Col_SeparatorHovered, imgui.Col_TabHovered}) {
+		paint(style, slot, lighter)
+	}
+	for slot in ([]int{imgui.Col_ButtonActive, imgui.Col_HeaderActive, imgui.Col_SliderGrabActive, imgui.Col_FrameBgActive, imgui.Col_ResizeGripActive, imgui.Col_SeparatorActive}) {
+		paint(style, slot, darker)
+	}
+}
+
+// Chooses the accent color of the widgets (`ui accent`), red, green and blue each from 0 to 255. Asked every
+// frame, so it changes nothing while it is the color already in use.
+set_accent :: proc(s: ^State, rgb: [3]u8) {
+	accent := [3]f32{f32(rgb.x), f32(rgb.y), f32(rgb.z)} / 255
+	if s.has_accent && s.accent == accent {
+		return
+	}
+	s.accent, s.has_accent = accent, true
+	apply_theme(s)
+}
+
+// Chooses the size of the widgets' text in logical pixels (`ui size`), kept between MIN_TEXT_SIZE and
+// MAX_TEXT_SIZE; 0 goes back to the size they start with. Asked every frame.
+set_text_size :: proc(s: ^State, pixels: f32) {
+	size := clamp(pixels, MIN_TEXT_SIZE, MAX_TEXT_SIZE) if pixels > 0 else 0
+	if s.text_size == size {
+		return
+	}
+	s.text_size = size
+	apply_theme(s)
+}
+
+// Makes the widgets draw with a font (`ui font`): `data` is the font file, which must outlive the state, `name` what
+// it is called, and `index` which font of a collection it is. An empty name, or no data, goes back to the
+// built-in font. Asked every frame, so it does nothing while the font is already the one in use.
+set_font :: proc(s: ^State, name: string, data: []u8 = nil, index := 0) {
+	if name == s.font_name {
+		return
+	}
+	use(s)
+	io := imgui.get_io()
+	font := s.inter
+	if name != "" && len(data) > 0 {
+		made, known := s.fonts_made[name]
+		if !known {
+			config := imgui.FontConfig {
+				font_data_owned_by_atlas = false,
+				extra_size_scale         = 1,
+				glyph_max_advance_x      = 3.4028235e38,
+				rasterizer_multiply      = 1,
+				rasterizer_density       = 1,
+				ellipsis_char            = 0xFFFF,
+				font_no                  = u32(index),
+			}
+			copy(config.name[:len(config.name) - 1], name)
+			made = imgui.font_atlas_add_font_from_memory_ttf(io.fonts, raw_data(data), i32(len(data)), text_size_of(s), &config)
+			if s.fonts_made == nil {
+				s.fonts_made = make(map[string]^imgui.Font)
+			}
+			s.fonts_made[strings.clone(name)] = made
+		}
+		if made != nil {
+			font = made
+		}
+	}
+	delete(s.font_name)
+	s.font_name = strings.clone(name) if font != s.inter else ""
+	s.current = font
+	io.font_default = font
+	if s.fallbacks_added {
+		merge_fallbacks(s, font)
+	}
 }
 
 // Says how far in from the window's left and top edges it is safe to draw widgets.

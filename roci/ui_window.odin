@@ -29,6 +29,7 @@ ui_frame :: proc() -> ^ui.State {
 	}
 	ui.set_inset(w.ui, inset)
 	ui.set_theme(w.ui, theme_of(w))
+	apply_ui_look(w)
 	ui.ensure_frame(w.ui, {f32(w.width), f32(w.height)}, density, f32(max(the.delta, 1.0 / 1000)))
 	return w.ui
 }
@@ -89,6 +90,69 @@ ui_theme :: proc(theme: Ui_Theme) {
 	}
 }
 
+// Chooses the accent color of the current window's widgets (`ui accent`): what is pressed, set and ticked. Its
+// transparency is not used.
+ui_accent :: proc(colour: Colour) {
+	w := current_win()
+	channel :: proc(v: f32) -> u8 {
+		return u8(clamp(v + 0.5, 0, 255))
+	}
+	w.ui_accent, w.ui_has_accent = {channel(colour.r), channel(colour.g), channel(colour.b)}, true
+	apply_ui_look(w)
+}
+
+// Chooses the size of the current window's widgets' text in pixels (`ui size`), between 8 and 96; 0 goes back to the size
+// they start with. The room around the text grows with it, so the widgets are larger and not only the letters.
+ui_text_size :: proc(pixels: f64) {
+	w := current_win()
+	w.ui_text_size = f32(pixels)
+	apply_ui_look(w)
+}
+
+// Chooses the font of the current window's widgets (`ui font "Aileron"`): a face the sketch has, by the name `font` uses, one
+// font and not a list. "Inter", and the empty name, go back to the built-in font. Gives false, leaving the font as it was, for a
+// name no face has.
+ui_font :: proc(name: string) -> bool {
+	w := current_win()
+	wanted := name if name != "Inter" else ""
+	if wanted != "" {
+		face, found := gfx.find_face(wanted)
+		if !found {
+			return false
+		}
+		if _, _, has_file := gfx.face_file(face); !has_file {
+			return false
+		}
+	}
+	delete(w.ui_font)
+	w.ui_font = strings.clone(wanted)
+	apply_ui_look(w)
+	return true
+}
+
+// Hands the accent, the text size and the font the window was asked for to its widgets. They are asked every frame, and each
+// does nothing while it is what the widgets have already.
+@(private)
+apply_ui_look :: proc(w: ^Win) {
+	if w.ui == nil {
+		return
+	}
+	if w.ui_has_accent {
+		ui.set_accent(w.ui, w.ui_accent)
+	}
+	ui.set_text_size(w.ui, w.ui_text_size)
+	if w.ui_font == w.ui.font_name {
+		return
+	}
+	if w.ui_font == "" {
+		ui.set_font(w.ui, "")
+	} else if face, found := gfx.find_face(w.ui_font); found {
+		if data, index, has_file := gfx.face_file(face); has_file {
+			ui.set_font(w.ui, w.ui_font, data, index)
+		}
+	}
+}
+
 // The theme a window's widgets are drawn in now. A window with no screen counts as dark when it
 // follows the system, as a system that does not say does.
 @(private)
@@ -104,6 +168,22 @@ theme_of :: proc(w: ^Win) -> ui.Theme {
 		return .Dark
 	}
 	return .Dark if platform.system_is_dark() else .Light
+}
+
+// What a window's widgets were asked for besides their theme, for tests and tools.
+Ui_Look :: struct {
+	accent:     [3]u8,
+	has_accent: bool,
+	text_size:  f32,    // 0 for the size they start with
+	font:       string, // "" for the built-in font
+}
+
+ui_look_of :: proc(w: Window) -> Ui_Look {
+	win := win_for(w)
+	if win == nil {
+		return {}
+	}
+	return {accent = win.ui_accent, has_accent = win.ui_has_accent, text_size = win.ui_text_size, font = win.ui_font}
 }
 
 // The theme a window's widgets are drawn in now, for tests and tools.

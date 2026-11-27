@@ -208,6 +208,16 @@ ui [ dot = slider "dot" 10 120 start 40 ]
 draw [ circle at 300 160 radius dot ]
 ```
 
+The widgets have one color of their own for what is pressed, set and ticked: a button, the grip of a slider, a check mark, the choice in a list. `ui accent` gives them another, and the lighter color under the pointer and the darker one while held are made from it. `ui size` sets the size of their text in pixels, from 8 to 96, and the room around the text grows with it, so a larger size gives larger widgets, which is how to make them easy to hit with a finger; `ui size 0` goes back to the size they start with. `ui font` draws their text in one font of the sketch's assets or installed on the computer, by the name `font` takes (one font, not a list), and `ui font "Inter"` goes back to the one they start with. Each window keeps its own:
+
+```roci
+ui accent tomato
+ui size 20
+ui font "Inter Bold"
+ui [ dot = slider "dot" 10 120 start 40 ]
+draw [ circle at 300 160 radius dot ]
+```
+
 ## Keyboard and screen readers
 
 Every widget works without a mouse. Tab moves to the next widget and Shift+Tab back, Space presses a button or a check box, and the arrow keys move the value of a slider, knob, range, pad or number box while it has the focus (right and up add). A box of text takes typing, in any script the computer's input method can write.

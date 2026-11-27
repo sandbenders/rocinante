@@ -216,6 +216,20 @@ find_face :: proc(name: string) -> (face: u16, ok: bool) {
 	return 0, false
 }
 
+// The file a face was made from, for something else to draw with (the interface's text): its bytes, which last as long as the face,
+// and which font of the file it is. False for a number that is no face, and for a face made of several fonts (`font "a, b"`), which
+// has no one file.
+face_file :: proc(face: u16) -> (data: []u8, index: int, ok: bool) {
+	if !fonts_start() || int(face) >= len(fonts.faces) {
+		return nil, 0, false
+	}
+	f := fonts.faces[face]
+	if len(f.data) == 0 {
+		return nil, 0, false
+	}
+	return f.data, f.index, true
+}
+
 // The font for a face, a size in pixels and a line alignment, opened on first use.
 font_for :: proc(face: u16, pixels: f32, align: Align, leading: f32 = 0) -> ^ttf.Font {
 	context.allocator = runtime.heap_allocator()

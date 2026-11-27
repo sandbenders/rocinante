@@ -4,7 +4,9 @@
 // have got. Panels, tabs, rows and columns lay them out, and the same text in two of them is two
 // widgets. `pulse` swells the rings and fills the bar, and `reset` (the button and the menu's
 // entry) puts every widget back to where it started with `forget ui`. The menu also chooses the
-// widgets' colors with `ui theme`: light or dark whatever the computer says, or the computer's own.
+// widgets' colors with `ui theme`: light or dark whatever the computer says, or the computer's own. `ui accent` gives them
+// one color for what is pressed, set and ticked (teal to start, orange from the menu), `ui size` makes their text and the room
+// around it larger or the usual size, and `ui font` draws it in Inter's bold or its regular face.
 window size 720 520 title "ui"
 dot = 60
 ring = true
@@ -14,6 +16,7 @@ look = "solid"
 words = "rocinante"
 shape = "dot"
 pulses = 0
+ui accent teal
 
 ui [
   menu "file" [
@@ -25,6 +28,13 @@ ui [
     if item "light colors" [ ui theme light ]
     if item "dark colors" [ ui theme dark ]
     if item "the computer's colors" [ ui theme system ]
+    separator
+    if item "teal accent" [ ui accent teal ]
+    if item "orange accent" [ ui accent orange ]
+    if item "larger widgets" [ ui size 20 ]
+    if item "the usual size" [ ui size 0 ]
+    if item "bold letters" [ ui font "Inter Bold" ]
+    if item "regular letters" [ ui font "Inter" ]
   ]
   panel "dot" [
     dot = slider "size" 10 120 start 60

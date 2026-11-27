@@ -652,3 +652,14 @@ test_a_sketch_in_a_bundle_gets_a_package_of_its_own :: proc(t: ^testing.T) {
 	testing.expect_value(t, bundle_package("a-b c.1", context.temp_allocator), "sketch_a_b_c_1")
 	testing.expect_value(t, bundle_package("", context.temp_allocator), "sketch_")
 }
+
+@(test)
+test_the_look_of_the_widgets_is_chosen_through_the_runtime_and_the_core :: proc(t: ^testing.T) {
+	result := compile("ui accent tomato\nui size 22\nui font \"Inter Bold\"\nui [ if button \"plain\" [\n  ui accent (rgb 0 0 255)\n  ui size 0\n  ui font \"Inter\"\n] ]\n")
+	testing.expect_value(t, len(result.problems), 0)
+	testing.expect(t, strings.contains(result.source, "roci.ui_accent("))
+	testing.expect(t, strings.contains(result.source, "roci.ui_text_size(22.0)"))
+	testing.expect(t, strings.contains(result.source, "rt.ui_font(\"Inter Bold\")"))
+	testing.expect(t, strings.contains(result.source, "roci.ui_text_size(0.0)"))
+	testing.expect(t, strings.contains(result.source, "rt.ui_font(\"Inter\")"))
+}
