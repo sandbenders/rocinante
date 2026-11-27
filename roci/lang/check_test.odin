@@ -394,6 +394,9 @@ test_ui_blocks_and_their_widgets_are_checked :: proc(t: ^testing.T) {
 	expect_errors(t, "ui size \"big\"", {.Wrong_Argument_Kind})
 	expect_errors(t, "ui font 3", {.Wrong_Argument_Kind})
 	expect_errors(t, "size = 3\nfont = 4\naccent = 5\nprint (size + font + accent)", {}) // the words stay free as names
+	expect_errors(t, "box at 0 0 0 size 10 as wireframe thickness 2 fill red\nsphere at 0 0 0 radius 5 as solid\nplane at 0 0 0 size 5 5 as wireframe\ncone at 0 0 0 radius 3 height 4 as wireframe\ncylinder at 0 0 0 radius 3 height 4 as wireframe\ncapsule at 0 0 0 radius 3 height 8 as wireframe\ntorus at 0 0 0 radius 8 tube 2 as wireframe\nicosphere at 0 0 0 radius 5 as wireframe\nmodel \"a.glb\" at 0 0 0 size 5 as wireframe thickness 1 fill gold", {}) // the model file is not looked for by the checker
+	expect_errors(t, "box at 0 0 0 size 10 as dotted", {.Unknown_Choice})
+	expect_errors(t, "model \"a.glb\" at 0 0 0 size 5 as dotted", {.Unknown_Choice})
 	expect_errors(t, "theme = 3\nprint theme", {}) // the word stays free as a name
 	expect_errors(t, "label = 3", {})
 }

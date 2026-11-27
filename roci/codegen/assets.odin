@@ -223,11 +223,12 @@ asset_verbs :: proc(g: ^Gen, e: ^lang.IR, c: lang.IR_Call, args: []string) -> (t
 		case 3: return fmt.aprintf("rt.svg(%s, %s, %s)", args[0], args[1], args[2], allocator = context.temp_allocator), false, true
 		}
 	case "model":
+		look, _ := look_of(g, e, c.options)
 		if c.shape == 0 {
-			return fmt.aprintf("rt.model(%s, [3]f64{{%s, %s, %s}}, %s)", args[0], args[1], args[2], args[3], args[4], allocator = context.temp_allocator), false, true
+			return shape_call("rt.model", {args[0], fmt.tprintf("[3]f64{{%s, %s, %s}}", args[1], args[2], args[3]), args[4]}, look, ""), false, true
 		}
 		if vector_size(g, c.args[1]) == 3 {
-			return fmt.aprintf("rt.model(%s, %s, %s)", args[0], args[1], args[2], allocator = context.temp_allocator), false, true
+			return shape_call("rt.model", {args[0], args[1], args[2]}, look, ""), false, true
 		}
 		refuse(g, e.span, "`model` at a point that is not in space")
 		return "", false, true

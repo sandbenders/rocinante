@@ -179,7 +179,14 @@ test_the_model_example_runs_with_its_ship :: proc(t: ^testing.T) {
 	}
 	defer finish(p)
 	testing.expect_value(t, len(p.errors), 0)
-	testing.expect_value(t, len(roci.scene_items(first_window())), 2) // the ship (one material, one part) and the floor
+	defer gfx.shape_edges_stop()
+	counts: [gfx.Shape3]int
+	for item in roci.scene_items(first_window()) {
+		counts[item.shape] += 1
+	}
+	testing.expect_value(t, counts[.Model], 1) // the ship (one material, one part)
+	testing.expect_value(t, counts[.Plane], 1) // and the floor
+	testing.expect(t, counts[.Cylinder] > 100, "and the wireframe copy of the ship, a tube for each of its edges")
 	testing.expect(t, roci.shadows_of(first_window()), "it asks for shadows")
 }
 
@@ -265,4 +272,26 @@ draw [
 		testing.expect_value(t, p.printed[2], "{ 0, 0, 500 }")
 		testing.expect_value(t, p.printed[3], "-99500")
 	}
+}
+
+@(test)
+test_a_model_as_a_wireframe_is_its_edges_as_tubes_in_the_fill :: proc(t: ^testing.T) {
+	root := make_model_folder(t, "model_wire")
+	p := run_in_folder(t, root, "draw [\n  fill gold\n  model \"ship.glb\" at 0 0 0 size 100 as wireframe thickness 2\n  model \"ship.glb\" at 200 0 0 size 100\n]\n", 2)
+	defer finish(p)
+	defer gfx.shape_edges_stop()
+	items := roci.scene_items(first_window())
+	tubes, balls, parts := 0, 0, 0
+	for item in items {
+		#partial switch item.shape {
+		case .Cylinder: tubes += 1
+		case .Sphere:   balls += 1
+		case .Model:    parts += 1
+		}
+	}
+	testing.expect(t, tubes > 12, "the ship's edges are tubes")
+	testing.expect(t, balls > 8, "and a ball at each of their ends")
+	testing.expect_value(t, parts, 8) // the second ship is the solid one, a part at a time
+	testing.expect_value(t, items[0].colour, [4]f32{1, 215.0 / 255, 0, 1})
+	testing.expect_value(t, len(p.errors), 0)
 }

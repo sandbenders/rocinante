@@ -386,6 +386,7 @@ abi_table_init :: proc "contextless" () {
 	{"roci_light_point", "", 0, typeid_of(type_of(abi_light_point)), "int roci_light_point(double x, double y, double z, roci_color color, double falloff)", "Adds a point light at a place, weaker the further away: `falloff` is the distance at which it has dropped to half (500 is usual). Gives 0 when the scene has no room."},
 	{"roci_light_spot", "", 0, typeid_of(type_of(abi_light_spot)), "int roci_light_spot(double x, double y, double z, double to_x, double to_y, double to_z, double angle, roci_color color, double falloff)", "Adds a spot light at a place, aimed at another, inside a cone of half `angle` degrees (30 is usual). Gives 0 when the scene has no room."},
 	{"roci_no_lights", "no lights", 0, typeid_of(type_of(abi_no_lights)), "", ""},
+	{"roci_wireframe", "", 0, typeid_of(type_of(abi_wireframe)), "void roci_wireframe(int on)", "Draws the 3D shapes and models that come after as their edges (tubes as wide as the thickness, in the fill), or solid again with 0, until the push it is in ends or the frame does."},
 	{"roci_material", "", 0, typeid_of(type_of(abi_material)), "void roci_material(double metallic, double roughness, double emissive)", "Sets what the 3D shapes drawn from now on are made of: `metallic` 0 for paint up to 1 for metal, `roughness` 0 for a mirror up to 1 for chalk, and `emissive` how much of their color they give off by themselves."},
 	{"roci_shadows", "shadows", 0, typeid_of(type_of(abi_shadows)), "", ""},
 	{"roci_move_xyz", "move", 2, typeid_of(type_of(abi_move_xyz)), "", ""},

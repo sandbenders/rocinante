@@ -61,6 +61,7 @@ Scene3 :: struct {
 	lights:   [dynamic]Light3,
 	lit:      bool,       // a `light` was written this frame, so the usual lights are not there
 	unlit:    bool,       // shapes are drawn flat in their color (`no lights`)
+	wireframe: bool,      // shapes and models are drawn as their edges, tubes as thick as the `thickness` in the fill (`roci_wireframe` in C; the language says it with `as wireframe`)
 	shadows:  bool,       // what the first sun or spot light does not reach is dark (`shadows`)
 	turtle:   Turtle3,   // the turtle in space (turtle3.odin); `begin_frame` sends it home and `push` saves it
 	material: Material3,
@@ -88,7 +89,7 @@ scene_begin :: proc(s: ^Scene3) {
 	s.shown = len(s.items) > 0
 	s.fixed, s.eye, s.target, s.fov, s.ortho = false, {}, {}, 0, false
 	clear(&s.lights)
-	s.lit, s.unlit, s.material = false, false, {}
+	s.lit, s.unlit, s.wireframe, s.material = false, false, false, {}
 	s.shadows = false
 	s.turtle = {}
 	clear(&s.items)
@@ -803,6 +804,11 @@ scene_material :: proc(s: ^Scene3, metallic, roughness, emissive: Maybe(f64)) {
 // Shapes drawn from now on are flat in their color, with no light or shade.
 scene_no_lights :: proc(s: ^Scene3) {
 	s.unlit = true
+}
+
+// Shapes and models drawn from now on are drawn as their edges, or solid again, until the `push` it is in ends or the frame does.
+scene_wireframe :: proc(s: ^Scene3, on: bool) {
+	s.wireframe = on
 }
 
 Light_Kind :: enum u8 {

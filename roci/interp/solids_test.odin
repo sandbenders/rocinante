@@ -4,14 +4,25 @@ package interp
 import "core:testing"
 
 import "../"
+import "../gfx"
 import "../platform"
 
 @(test)
 test_the_solids_example_draws_a_floor_a_sphere_and_a_ring_of_boxes :: proc(t: ^testing.T) {
 	p := run_text(t, example_text("solids"), 3)
 	defer finish(p)
+	defer gfx.shape_edges_stop()
 	items := roci.scene_items(first_window())
-	testing.expect_value(t, len(items), 8)
+	// the floor, the sphere and six boxes, and the sphere's cage: a tube for each of its 2,256 edges and a ball at each of its 1,106 corners
+	counts: [gfx.Shape3]int
+	for item in items {
+		counts[item.shape] += 1
+	}
+	testing.expect_value(t, counts[.Plane], 1)
+	testing.expect_value(t, counts[.Box], 6)
+	testing.expect_value(t, counts[.Cylinder], 2256)
+	testing.expect_value(t, counts[.Sphere], 1 + 1106)
+	testing.expect_value(t, len(items), 8 + 2256 + 1106)
 	testing.expect_value(t, len(p.errors), 0)
 	// the flat text goes to the 2D list, over the scene
 	testing.expect_value(t, len(roci.commands_snapshot(first_window())), 1)
@@ -466,5 +477,36 @@ test_the_turtle3d_example_grows_a_tree :: proc(t: ^testing.T) {
 	branches := 1 + 3 + 9 + 27 + 81 + 243
 	testing.expect_value(t, len(items), branches * 2 + 1)
 	testing.expect(t, roci.shadows_of(first_window()), "it asks for shadows")
+	testing.expect_value(t, len(p.errors), 0)
+}
+
+@(test)
+test_as_wireframe_draws_the_edges_of_any_3d_shape_as_tubes_in_the_fill_and_thickness_given :: proc(t: ^testing.T) {
+	p := run_text(t, `draw [
+  box at 0 0 0 size 10 as wireframe fill red thickness 3
+  box at 0 0 0 size 10 as solid
+  plane at 0 0 0 size 8 9 as wireframe
+  cylinder at 0 0 0 radius 3 height 6 as wireframe
+  sphere at 0 0 0 radius 3
+]
+`, 1)
+	defer finish(p)
+	defer roci.shutdown()
+	items := roci.scene_items(first_window())
+	cylinders_at := proc(items: []gfx.Item3, from, to: int) -> int {
+		count := 0
+		for item in items[from:to] {
+			count += int(item.shape == .Cylinder)
+		}
+		return count
+	}
+	// a box is twelve tubes and eight balls (the first), then a solid box, a plane's four tubes and four balls, a cylinder's 144 tubes
+	// and the balls at their corners, and the sphere's one item
+	testing.expect_value(t, cylinders_at(items, 0, 20), 12)
+	testing.expect_value(t, items[0].colour, [4]f32{1, 0, 0, 1})
+	testing.expect_value(t, items[20].shape, gfx.Shape3.Box)
+	testing.expect_value(t, cylinders_at(items, 21, 29), 4)
+	testing.expect_value(t, items[len(items) - 1].shape, gfx.Shape3.Sphere)
+	testing.expect(t, len(items) > 21 + 8 + 144, "the cylinder's edges are tubes too")
 	testing.expect_value(t, len(p.errors), 0)
 }

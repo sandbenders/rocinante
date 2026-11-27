@@ -19,8 +19,13 @@ add_shape3 :: proc(shape: gfx.Shape3, at, size: [3]f64, look: Look, params := [2
 	list := current_list()
 	opened := begin_look(list, look)
 	if list.style.fill_on {
-		// a picture as the fill paints the solid with it, over the shape's own coordinates (the mode words of the flat fills do not apply)
-		gfx.scene_add(&list.scene, shape, at, size, list.style.fill, params, list.style.fill_image.image)
+		if look.wireframe || list.scene.wireframe {
+			// its edges as tubes as wide as the thickness, in the fill
+			gfx.scene_add_shape_wireframe(&list.scene, shape, at, size, params, f64(max(list.style.thickness, 0.5)), list.style.fill)
+		} else {
+			// a picture as the fill paints the solid with it, over the shape's own coordinates (the mode words of the flat fills do not apply)
+			gfx.scene_add(&list.scene, shape, at, size, list.style.fill, params, list.style.fill_image.image)
+		}
 	}
 	end_look(list, opened)
 }
@@ -383,6 +388,12 @@ no_lights :: proc() {
 	gfx.scene_no_lights(&current_list().scene)
 }
 
+// Shapes and models drawn from now on are drawn as their edges, tubes as thick as the `thickness` in the fill, or solid again with
+// `false`, until the `push` it is in ends or the frame does. The language says it for one shape with `as wireframe`.
+wireframe :: proc(on := true) {
+	gfx.scene_wireframe(&current_list().scene, on)
+}
+
 // What 3D shapes drawn from now on are made of: how metal (0 to 1), how rough (0 to 1) and how much
 // they emissive by themselves (0 to 1); a word left out keeps what it was.
 material :: proc(metallic: Maybe(f64) = nil, roughness: Maybe(f64) = nil, emissive: Maybe(f64) = nil) {
@@ -441,12 +452,22 @@ model_epoch :: proc() -> int {
 
 // Draws a loaded model with its middle at a place, as big as `size` along its longest side.
 // Its colors come from the model's own materials.
-model_xyz :: proc(model: Model, x, y, z, size: f64) {
-	gfx.scene_add_loaded_model(&current_list().scene, model, {x, y, z}, size)
+model_xyz :: proc(model: Model, x, y, z, size: f64, look := Look{}) {
+	list := current_list()
+	opened := begin_look(list, look)
+	defer end_look(list, opened)
+	if look.wireframe || list.scene.wireframe {
+		// only its edges, as tubes as wide as the thickness, in the fill
+		if list.style.fill_on {
+			gfx.scene_add_loaded_wireframe(&list.scene, model, {x, y, z}, size, f64(max(list.style.thickness, 0.5)), list.style.fill)
+		}
+		return
+	}
+	gfx.scene_add_loaded_model(&list.scene, model, {x, y, z}, size)
 }
 
-model_v :: proc(model: Model, position: [3]f64, size: f64) {
-	model_xyz(model, position.x, position.y, position.z, size)
+model_v :: proc(model: Model, position: [3]f64, size: f64, look := Look{}) {
+	model_xyz(model, position.x, position.y, position.z, size, look)
 }
 
 // Draws a loaded model: `model_xyz` or `model_v`.

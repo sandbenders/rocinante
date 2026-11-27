@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: 0BSD
 package roci
 
+import "core:math"
 import "core:testing"
 
 import "collide"
+import "gfx"
 import "platform"
 
 solids_sketch :: proc() {
@@ -317,4 +319,95 @@ test_the_angle_of_a_box_in_collision_is_the_turn_that_turn_writes :: proc(t: ^te
 			testing.expectf(t, abs(f64(items[0].model[row][column]) - axes[column][row]) < 1e-5, "column %d row %d: drawn %v, collision %v", column, row, items[0].model[row][column], axes[column][row])
 		}
 	}
+}
+
+@(test)
+test_a_shape_drawn_as_a_wireframe_is_its_edges_as_tubes_as_wide_as_the_thickness_in_the_fill :: proc(t: ^testing.T) {
+	begin()
+	defer finish()
+	w := window(200, 200)
+	draw(proc() {
+		box(0, 0, 0, 10, Look{fill = Colour{255, 0, 0, 255}, wireframe = true, thickness = 3.0})
+		box(0, 0, 0, 10, Look{wireframe = true, no_fill = true}) // no fill, no color to draw the edges in
+		sphere(0, 0, 0, 5)
+	})
+	step()
+	items := win_for(w).list.scene.items
+	// a box is twelve tubes and eight balls, the second is not drawn, and the sphere is one item
+	if !testing.expect_value(t, len(items), 21) {
+		return
+	}
+	testing.expect_value(t, items[0].colour, [4]f32{1, 0, 0, 1})
+	testing.expect_value(t, items[0].shape, gfx.Shape3.Cylinder)
+	width := f32(0)
+	for item in items {
+		if item.shape == .Cylinder {
+			width = math.sqrt(item.model[0][0] * item.model[0][0] + item.model[1][0] * item.model[1][0] + item.model[2][0] * item.model[2][0]) // the length of the tube's first axis is its width, however it is turned
+			break
+		}
+	}
+	testing.expect_value(t, width, 3)
+	testing.expect_value(t, items[20].shape, gfx.Shape3.Sphere)
+	testing.expect_value(t, items[20].model[0][0], 10) // the last is the solid sphere, a diameter of 10
+}
+
+@(test)
+test_the_wireframe_mode_covers_the_shapes_and_models_after_it_until_the_push_it_is_in_ends :: proc(t: ^testing.T) {
+	begin()
+	defer finish()
+	defer gfx.shape_edges_stop()
+	w := window(200, 200)
+	draw(proc() {
+		box(0, 0, 0, 10) // solid: one item
+		push()
+		wireframe()
+		box(0, 0, 0, 10) // twelve tubes and eight balls
+		sphere(0, 0, 0, 5, Look{wireframe = false}) // the mode is the whole story: a look cannot turn it off
+		pop()
+		box(0, 0, 0, 10) // solid again: the pop put the mode back
+		wireframe()
+		wireframe(false)
+		box(0, 0, 0, 10) // and `false` is solid
+	})
+	step()
+	items := win_for(w).list.scene.items
+	solid := 0
+	for item in items {
+		if item.shape == .Box {
+			solid += 1
+		}
+	}
+	testing.expect_value(t, solid, 3)
+	testing.expect(t, len(items) > 20 + 3, "the wireframe shapes are tubes and balls")
+}
+
+@(test)
+test_a_model_drawn_as_a_wireframe_is_its_edges_in_the_fill :: proc(t: ^testing.T) {
+	begin()
+	defer finish()
+	defer gfx.models_stop()
+	defer gfx.shape_edges_stop()
+	w := window(200, 200)
+	cube := [][3]f64{
+		{0, 0, 0}, {1, 0, 0}, {1, 1, 0}, {0, 0, 0}, {1, 1, 0}, {0, 1, 0},
+		{0, 0, 1}, {1, 1, 1}, {1, 0, 1}, {0, 0, 1}, {0, 1, 1}, {1, 1, 1},
+		{0, 0, 0}, {0, 1, 0}, {0, 1, 1}, {0, 0, 0}, {0, 1, 1}, {0, 0, 1},
+		{1, 0, 0}, {1, 0, 1}, {1, 1, 1}, {1, 0, 0}, {1, 1, 1}, {1, 1, 0},
+		{0, 0, 0}, {0, 0, 1}, {1, 0, 1}, {0, 0, 0}, {1, 0, 1}, {1, 0, 0},
+		{0, 1, 0}, {1, 1, 0}, {1, 1, 1}, {0, 1, 0}, {1, 1, 1}, {0, 1, 1},
+	}
+	id := gfx.mesh_keep("test:model-wire", cube)
+	if !testing.expect(t, id != 0) {
+		return
+	}
+	fill(Colour{0, 200, 0, 255})
+	model_xyz(id, 0, 0, 0, 10, Look{wireframe = true})
+	model_v(id, {20, 0, 0}, 10)
+	no_fill()
+	model_xyz(id, 0, 0, 0, 10, Look{wireframe = true}) // nothing to draw the edges in
+	items := win_for(w).list.scene.items
+	// twelve tubes and eight balls for the first; the second is the solid model, a part; the third nothing
+	testing.expect_value(t, len(items), 20 + 1)
+	testing.expect_value(t, items[0].colour, [4]f32{0, 200.0 / 255, 0, 1})
+	testing.expect_value(t, items[20].shape, gfx.Shape3.Model)
 }

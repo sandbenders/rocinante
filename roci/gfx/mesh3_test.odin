@@ -167,3 +167,115 @@ test_a_wireframe_that_cannot_be_drawn_adds_nothing :: proc(t: ^testing.T) {
 	testing.expect_value(t, scene_add_wireframe(&s, 0, 1, maths.Colour{}), 0)
 	testing.expect_value(t, len(s.items), 0)
 }
+
+@(test)
+test_the_edges_of_the_shapes_are_where_their_faces_meet_at_an_angle :: proc(t: ^testing.T) {
+	defer shape_edges_stop()
+	testing.expect_value(t, len(shape_edges(.Box, {})), 12)
+	testing.expect_value(t, len(shape_edges(.Plane, {})), 4) // the diagonal that cuts the square in two is not an edge
+	testing.expect_value(t, len(shape_edges(.Model, {})), 0)  // a model's are found from the model
+	testing.expect_value(t, len(shape_edges(.Cylinder, {})), 144) // 48 down the side and a ring of 48 at each end
+	testing.expect_value(t, len(shape_edges(.Cone, {})), 96)      // 48 up the side and the ring of the base
+	sphere := shape_edges(.Sphere, {})
+	testing.expect_value(t, len(sphere), 2256) // 23 rings of 48 and 48 meridians of 24, and none of the squares' diagonals
+	for edge in shape_edges(.Box, {}) {
+		length := math.sqrt((edge[1].x - edge[0].x) * (edge[1].x - edge[0].x) + (edge[1].y - edge[0].y) * (edge[1].y - edge[0].y) + (edge[1].z - edge[0].z) * (edge[1].z - edge[0].z))
+		testing.expect(t, abs(length - 1) < 1e-5, "a cube of side 1 has edges of length 1")
+	}
+}
+
+@(test)
+test_the_edges_of_a_shape_are_kept_and_follow_its_stretch_and_its_tube :: proc(t: ^testing.T) {
+	defer shape_edges_stop()
+	first := shape_edges(.Box, {})
+	testing.expect(t, raw_data(first) == raw_data(shape_edges(.Box, {})), "asked again, the same edges come back")
+	height :: proc(edges: [][2][3]f32) -> f32 {
+		top := f32(0)
+		for edge in edges {
+			top = max(top, abs(edge[0].y), abs(edge[1].y))
+		}
+		return top
+	}
+	plain, stretched := height(shape_edges(.Capsule, {0, 0})), height(shape_edges(.Capsule, {2, 0}))
+	testing.expect(t, abs(stretched - plain - 2) < 1e-4, "each half of a capsule moves out by the stretch")
+	thin, fat := height(shape_edges(.Torus, {0, 0.05})), height(shape_edges(.Torus, {0, 0.2}))
+	testing.expect(t, fat > thin, "a torus's tube makes its ring reach further")
+	testing.expect(t, raw_data(shape_edges(.Capsule, {0, 0})) != raw_data(shape_edges(.Capsule, {2, 0})), "other numbers are other edges")
+}
+
+@(test)
+test_a_wireframe_shape_is_a_tube_for_each_edge_a_ball_for_each_corner_and_follows_its_place_and_size :: proc(t: ^testing.T) {
+	defer shape_edges_stop()
+	s: Scene3
+	scene_begin(&s)
+	defer scene_destroy(&s)
+	testing.expect_value(t, scene_add_shape_wireframe(&s, .Box, {10, 20, 30}, {2, 4, 6}, {}, 0.1, maths.Colour{255, 0, 0, 255}), 12)
+	cylinders, spheres := 0, 0
+	low, high := [3]f32{max(f32), max(f32), max(f32)}, [3]f32{min(f32), min(f32), min(f32)}
+	for item in s.items {
+		#partial switch item.shape {
+		case .Cylinder: cylinders += 1
+		case .Sphere:
+			spheres += 1
+			p := [3]f32{item.model[0][3], item.model[1][3], item.model[2][3]}
+			low, high = {min(low.x, p.x), min(low.y, p.y), min(low.z, p.z)}, {max(high.x, p.x), max(high.y, p.y), max(high.z, p.z)}
+		}
+	}
+	testing.expect_value(t, cylinders, 12)
+	testing.expect_value(t, spheres, 8)
+	testing.expect_value(t, low, [3]f32{9, 18, 27}) // the corners of a cube of 2 by 4 by 6 about 10 20 30
+	testing.expect_value(t, high, [3]f32{11, 22, 33})
+	// under a transform of the scene, as the solid would be
+	scene_move(&s, 100, 0, 0)
+	before := len(s.items)
+	scene_add_shape_wireframe(&s, .Plane, {0, 0, 0}, {1, 1, 1}, {}, 0.1, maths.Colour{})
+	testing.expect_value(t, s.items[before].model[0][3] >= 99, true)
+}
+
+@(test)
+test_a_wireframe_shape_that_cannot_be_drawn_adds_nothing :: proc(t: ^testing.T) {
+	defer shape_edges_stop()
+	s: Scene3
+	scene_begin(&s)
+	defer scene_destroy(&s)
+	nan := math.nan_f64()
+	testing.expect_value(t, scene_add_shape_wireframe(&s, .Box, {}, {1, 1, 1}, {}, 0, maths.Colour{}), 0)
+	testing.expect_value(t, scene_add_shape_wireframe(&s, .Box, {nan, 0, 0}, {1, 1, 1}, {}, 1, maths.Colour{}), 0)
+	testing.expect_value(t, scene_add_shape_wireframe(&s, .Box, {}, {1, math.inf_f64(1), 1}, {}, 1, maths.Colour{}), 0)
+	testing.expect_value(t, scene_add_shape_wireframe(&s, .Box, {}, {1, 1, 1}, {0, nan}, 1, maths.Colour{}), 0)
+	testing.expect_value(t, scene_add_shape_wireframe(&s, .Model, {}, {1, 1, 1}, {}, 1, maths.Colour{}), 0) // a model has none of its own
+	testing.expect_value(t, len(s.items), 0)
+}
+
+@(test)
+test_a_loaded_models_edges_are_found_from_its_triangles_the_first_time_and_it_is_drawn_to_size :: proc(t: ^testing.T) {
+	defer models_stop()
+	s: Scene3
+	scene_begin(&s)
+	defer scene_destroy(&s)
+	// a model made of a cube, as a file would give it: no edges yet
+	data, ok := mesh_data(cube_corners())
+	testing.expect(t, ok)
+	delete(data.edges)
+	data.edges = nil
+	data.edges_made = false
+	id := model_add("test:loaded", 1, data)
+	testing.expect_value(t, scene_add_loaded_wireframe(&s, id, {0, 0, 0}, 10, 0.2, maths.Colour{0, 0, 255, 255}), 12)
+	testing.expect(t, model_data(id).edges_made, "found once")
+	testing.expect_value(t, len(model_data(id).edges), 12)
+	// its longest side is 10 now, so the corners are 5 from its middle
+	biggest := f32(0)
+	for item in s.items {
+		if item.shape == .Sphere {
+			biggest = max(biggest, abs(item.model[0][3]))
+		}
+	}
+	testing.expect(t, abs(biggest - 5) < 1e-4, "a cube of side 1 drawn 10 long")
+	before := len(s.items)
+	testing.expect_value(t, scene_add_loaded_wireframe(&s, id, {0, 0, 0}, 10, 0.2, maths.Colour{}), 12) // asked again, nothing is found again
+	testing.expect_value(t, len(model_data(id).edges), 12)
+	testing.expect_value(t, len(s.items), before * 2)
+	testing.expect_value(t, scene_add_loaded_wireframe(&s, id, {0, 0, 0}, math.nan_f64(), 0.2, maths.Colour{}), 0)
+	testing.expect_value(t, scene_add_loaded_wireframe(&s, 0, {0, 0, 0}, 10, 0.2, maths.Colour{}), 0)
+	testing.expect_value(t, scene_add_loaded_wireframe(&s, id, {0, 0, 0}, 10, 0, maths.Colour{}), 0)
+}

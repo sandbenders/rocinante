@@ -49,6 +49,8 @@ Look :: struct {
 	blend:     Maybe(Blend),
 	// Rectangles and squares only: how far the corners are rounded, in pixels.
 	round:     Maybe(f64),
+	// 3D shapes and models only: drawn as their edges, tubes as thick as the thickness, in the fill (`as wireframe`).
+	wireframe: bool,
 }
 
 // ---- looks ----

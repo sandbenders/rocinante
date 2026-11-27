@@ -292,3 +292,21 @@ test_a_kept_svg_is_replaced_under_its_number_when_its_file_changes :: proc(t: ^t
 	testing.expect(t, other != a, "another path is another drawing")
 	testing.expect_value(t, svg_size(Svg(100)), [2]f64{})
 }
+
+@(test)
+test_the_c_wireframe_draws_the_shapes_after_it_as_their_edges_until_it_is_turned_off :: proc(t: ^testing.T) {
+	begin()
+	defer finish()
+	defer gfx.shape_edges_stop()
+	w := window(200, 200)
+	draw(proc() {
+		abi_box(0, 0, 0, 10)
+		abi_wireframe(1)
+		abi_box(0, 0, 0, 10)
+		abi_wireframe(0)
+		abi_box(0, 0, 0, 10)
+	})
+	step()
+	items := win_for(w).list.scene.items
+	testing.expect_value(t, len(items), 1 + 20 + 1)
+}

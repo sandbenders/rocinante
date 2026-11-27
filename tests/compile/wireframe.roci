@@ -1,0 +1,11 @@
+draw [
+  fill orange
+  box at 0 0 0 size 80 as wireframe thickness 2
+  fill white
+  sphere at 0 0 0 radius 60 as wireframe
+  fill teal
+  cylinder at 0 100 0 radius 20 height 40 as wireframe thickness 1.5
+  cone at 100 0 0 radius 20 height 40
+]
+
+print "the shapes are drawn as asked"

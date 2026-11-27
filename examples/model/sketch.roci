@@ -5,7 +5,8 @@
 // with: its color, its normal map, its metal and roughness, and the light it gives. `model` puts the
 // middle of the model at a place and makes its longest side `size` long, whatever it was drawn in,
 // and `turn`, `move` and `grow` work on it as on any shape. It lights and casts shadows like the
-// rest of the scene. Animation is not read yet.
+// rest of the scene. `as wireframe` draws only its edges, as tubes `thickness` wide in the fill: the
+// light blue copy beside it. Animation is not read yet.
 // Drag to look round.
 window size 760 460 title "model"
 
@@ -23,5 +24,11 @@ draw [
     turn (frame * 0.7) around y
     turn 12 around z
     model "striker.obj" at 0 0 0 size 380
+  ]
+  push [
+    move 250 -40 0
+    turn (frame * 0.7) around y
+    turn 12 around z
+    model "striker.obj" at 0 0 0 size 150 as wireframe thickness 1.2 fill (rgb 120 200 255)
   ]
 ]

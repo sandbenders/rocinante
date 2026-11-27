@@ -1439,6 +1439,12 @@ abi_no_lights :: proc "c" () {
 	no_lights()
 }
 
+@(export, link_name = "roci_wireframe")
+abi_wireframe :: proc "c" (on: c.int) {
+	context = abi_context()
+	wireframe(on != 0)
+}
+
 @(export, link_name = "roci_material")
 abi_material :: proc "c" (metallic, roughness, emissive: f64) {
 	context = abi_context()

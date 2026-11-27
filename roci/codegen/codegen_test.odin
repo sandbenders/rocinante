@@ -663,3 +663,14 @@ test_the_look_of_the_widgets_is_chosen_through_the_runtime_and_the_core :: proc(
 	testing.expect(t, strings.contains(result.source, "roci.ui_text_size(0.0)"))
 	testing.expect(t, strings.contains(result.source, "rt.ui_font(\"Inter\")"))
 }
+
+@(test)
+test_as_wireframe_reaches_the_look_of_a_3d_shape_and_of_a_model :: proc(t: ^testing.T) {
+	result := compile("box at 0 0 0 size 10 as wireframe thickness 2\nsphere at 0 0 0 radius 5 as solid\nmodel \"ship.glb\" at 0 0 0 size 50 as wireframe\nmodel \"ship.glb\" at 0 0 0 size 50\n")
+	// a model file is not found by the checker, so it is only said, not drawn
+	testing.expect(t, strings.contains(result.source, "roci.box_xyz_side(0.0, 0.0, 0.0, 10.0, roci.Look{thickness = 2.0, wireframe = true})") || strings.contains(result.source, "wireframe = true"), result.source)
+	testing.expect(t, strings.contains(result.source, "rt.model(\"ship.glb\", [3]f64{0.0, 0.0, 0.0}, 50.0, roci.Look{wireframe = true})"), result.source)
+	testing.expect(t, strings.contains(result.source, "rt.model(\"ship.glb\", [3]f64{0.0, 0.0, 0.0}, 50.0)"), result.source)
+	solid := strings.count(result.source, "wireframe = true")
+	testing.expect_value(t, solid, 2) // the box and the first model; `as solid` writes nothing
+}

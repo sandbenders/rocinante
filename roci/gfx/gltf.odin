@@ -62,7 +62,8 @@ Model_Data :: struct {
 	low:      [3]f32, // the box that holds it, in the sketch's world
 	high:     [3]f32,
 	lost_textures: int, // how many pictures the file names that could not be read
-	edges:    [dynamic][2][3]f32, // the lines of a wireframe, for a mesh a sketch made (mesh3.odin)
+	edges:    [dynamic][2][3]f32, // the lines of a wireframe (mesh3.odin): made with a mesh a sketch makes, and found the first time a loaded model is drawn as one
+	edges_made: bool,             // `edges` has been found
 }
 
 model_data_destroy :: proc(m: ^Model_Data) {

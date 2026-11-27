@@ -177,9 +177,17 @@ SET_OPTIONS := []Option{
 ALPHA_OPTION := []Option{{"alpha", {.Number}, false}}
 // What a 3D shape takes: the color it is drawn in. The other style words are for 2D.
 SHAPE3_OPTIONS := []Option{
+	{"as", {.Name}, false}, // `as wireframe` draws only the edges, as tubes `thickness` wide, in the fill
 	{"fill", {.Paint}, false}, // a color, or a picture that paints the solid (a gradient is not used on a solid)
+	{"thickness", {.Number}, false}, // how wide the tubes of a wireframe are
 	{"alpha", {.Number}, false},
 	{"style", {.Any}, false},
+}
+// What `model` takes: a model is drawn in its own materials, so its words are for `as wireframe`, which draws only its edges in the fill.
+MODEL_OPTIONS := []Option{
+	{"as", {.Name}, false},
+	{"fill", {.Paint}, false},
+	{"thickness", {.Number}, false},
 }
 // What `mesh` takes: how it is drawn (`as wireframe`), its color, and for a wireframe how thick the lines are.
 MESH_OPTIONS := []Option{
@@ -333,8 +341,8 @@ VERBS := []Verb{
 	{"material", {{{}, MATERIAL_OPTIONS, .None}}, "Sets what the 3D shapes that come after it are made of: `metallic` 0 for paint up to 1 for metal, `roughness` 0 for a mirror up to 1 for chalk, and `emissive` how much of their color they give off by themselves. A word left out keeps its value."},
 
 	{"model", {
-		{{{"file", .Text}, {"x", .Number}, {"y", .Number}, {"z", .Number}, {"size", .Number}}, nil, .None},
-		{{{"file", .Text}, {"position", .Vector}, {"size", .Number}}, nil, .None},
+		{{{"file", .Text}, {"x", .Number}, {"y", .Number}, {"z", .Number}, {"size", .Number}}, MODEL_OPTIONS, .None},
+		{{{"file", .Text}, {"position", .Vector}, {"size", .Number}}, MODEL_OPTIONS, .None},
 	}, "Draws a model (a glTF `.glb` or `.gltf` file, or an OBJ `.obj` file, in the sketch's assets) with its middle at a point and its longest side `size` long, in the colors, metal and roughness of its own materials and with the pictures they are painted with: color, normal map, metal and roughness, and the light they give. The pictures are found beside the model (an OBJ names them in its `.mtl` file with `map_Kd`). Its animations, cameras and lights are not used yet."},
 
 	// Text

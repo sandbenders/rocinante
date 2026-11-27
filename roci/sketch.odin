@@ -289,6 +289,7 @@ shutdown :: proc() {
 	abi_stop()
 	physics_stop()
 	gfx.shaders_stop()
+	gfx.shape_edges_stop()
 	gfx.effect_vertex_stop()
 	gfx.fill_vertex_stop()
 	the = {}

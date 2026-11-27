@@ -695,6 +695,9 @@ int roci_light_spot(double x, double y, double z, double to_x, double to_y, doub
 /* Draws the 3D shapes that come after it flat in their color, with no light or shade, until the `push` it is in ends or the frame does. */
 void roci_no_lights(void);
 
+/* Draws the 3D shapes and models that come after as their edges (tubes as wide as the thickness, in the fill), or solid again with 0, until the push it is in ends or the frame does. */
+void roci_wireframe(int on);
+
 /* Sets what the 3D shapes drawn from now on are made of: `metallic` 0 for paint up to 1 for metal, `roughness` 0 for a mirror up to 1 for chalk, and `emissive` how much of their color they give off by themselves. */
 void roci_material(double metallic, double roughness, double emissive);
 

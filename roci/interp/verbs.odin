@@ -317,6 +317,7 @@ make_look :: proc(it: ^Interp, options: []lang.IR_Option) -> (look: roci.Look, o
 			switch as_text(eval(it, o.args[0])) {
 			case "center": origin = .Center
 			case "corner": origin = .Corner
+			case "wireframe": look.wireframe = true // a 3D shape's, or a model's; a mesh reads the word itself
 			}
 		}
 	}
@@ -544,10 +545,11 @@ call_builtin :: proc(it: ^Interp, e: ^lang.IR, call: lang.IR_Call) -> Value {
 		}
 	case .Model:
 		if id := load_model(it, as_text(a[0]), e.span); id != 0 {
+			look, _ := make_look(it, call.options)
 			if call.shape == 0 {
-				roci.model_xyz(id, n(a, 1), n(a, 2), n(a, 3), n(a, 4))
+				roci.model_xyz(id, n(a, 1), n(a, 2), n(a, 3), n(a, 4), look)
 			} else {
-				roci.model_v(id, p3(a, 1), n(a, 2))
+				roci.model_v(id, p3(a, 1), n(a, 2), look)
 			}
 		}
 	case .Shadows:

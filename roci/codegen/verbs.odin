@@ -111,8 +111,10 @@ look_of :: proc(g: ^Gen, e: ^lang.IR, options: []lang.IR_Option) -> (look: strin
 			switch {
 			case is_word && word.word == "center": origin = "roci.Origin.Center"
 			case is_word && word.word == "corner": origin = "roci.Origin.Corner"
-			case is_word && (word.word == "wireframe" || word.word == "solid"):
-				// said by the verb itself (`mesh`)
+			case is_word && word.word == "wireframe":
+				put(&b, &any, "wireframe = true") // a 3D shape's or a model's; a mesh reads the word itself
+			case is_word && word.word == "solid":
+				// the usual
 			case:
 				refuse(g, e.span, "`as` with a word the compiler does not know here")
 			}

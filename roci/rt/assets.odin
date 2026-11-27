@@ -711,9 +711,9 @@ load_model :: proc(name: string) -> roci.Model {
 }
 
 // `model "ship.glb" at 0 0 0 size 60`.
-model :: proc(name: string, at: [3]f64, size: f64) {
+model :: proc(name: string, at: [3]f64, size: f64, look := roci.Look{}) {
 	if id := load_model(name); id != 0 {
-		roci.model_xyz(id, at.x, at.y, at.z, size)
+		roci.model_xyz(id, at.x, at.y, at.z, size, look)
 	}
 }
 

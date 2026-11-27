@@ -49,7 +49,7 @@ mesh_hash :: proc(corners: [][3]f64) -> i64 {
 // The data of a model made of the triangles of `corners` (three for each; a corner or two left over are ignored),
 // in the sketch's world, with a flat normal for each triangle and the feature edges for a wireframe. A triangle with
 // no area is left out. Nothing when there is no triangle.
-mesh_data :: proc(corners: [][3]f64) -> (data: Model_Data, ok: bool) {
+mesh_data :: proc(corners: [][3]f64, flat_cosine := f32(MESH_FLAT_COSINE)) -> (data: Model_Data, ok: bool) {
 	triangles := len(corners) / 3
 	if triangles == 0 {
 		return {}, false
@@ -87,7 +87,7 @@ mesh_data :: proc(corners: [][3]f64) -> (data: Model_Data, ok: bool) {
 			entry := seen[key]
 			if entry.count == 0 {
 				entry.normal = n
-			} else if entry.normal.x * n.x + entry.normal.y * n.y + entry.normal.z * n.z < MESH_FLAT_COSINE {
+			} else if entry.normal.x * n.x + entry.normal.y * n.y + entry.normal.z * n.z < flat_cosine {
 				entry.crease = true
 			}
 			entry.count += 1
@@ -104,6 +104,7 @@ mesh_data :: proc(corners: [][3]f64) -> (data: Model_Data, ok: bool) {
 	part.roughness = 0.6
 	append(&data.parts, part)
 	data.low, data.high = low, high
+	data.edges_made = true
 	// the feature edges, in the order their triangles gave them, so the same mesh always draws the same lines
 	listed := make(map[Edge_Key]bool, context.temp_allocator)
 	for i in 0 ..< triangles {
@@ -168,17 +169,40 @@ scene_add_mesh :: proc(s: ^Scene3, id: Model_Id, colour: maths.Colour) -> int {
 // Gives how many tubes it added.
 scene_add_wireframe :: proc(s: ^Scene3, id: Model_Id, width: f64, colour: maths.Colour) -> int {
 	data := model_data(id)
-	if data == nil || !(width > 0) || math.is_inf(width) {
+	if data == nil {
 		return 0
+	}
+	return add_edge_tubes(s, data.edges[:], identity4(), width, colour)
+}
+
+// Draws lines, each from one place to another in a space of their own, as tubes `width` across with a ball at each corner so a bend is
+// round. `to_shape` takes that space to the one under the scene's current transform. Gives how many tubes it added.
+@(private)
+add_edge_tubes :: proc(s: ^Scene3, edges: [][2][3]f32, to_shape: matrix[4, 4]f32, width: f64, colour: maths.Colour) -> int {
+	if !(width > 0) || math.is_inf(width) {
+		return 0
+	}
+	for r in 0 ..< 4 {
+		for c in 0 ..< 4 {
+			if math.is_nan(f64(to_shape[r, c])) || math.is_inf(f64(to_shape[r, c])) {
+				return 0
+			}
+		}
+	}
+	moved :: proc(m: matrix[4, 4]f32, p: [3]f32) -> [3]f64 {
+		return {
+			f64(m[0, 0] * p.x + m[0, 1] * p.y + m[0, 2] * p.z + m[0, 3]),
+			f64(m[1, 0] * p.x + m[1, 1] * p.y + m[1, 2] * p.z + m[1, 3]),
+			f64(m[2, 0] * p.x + m[2, 1] * p.y + m[2, 2] * p.z + m[2, 3]),
+		}
 	}
 	added := 0
 	corner_done := make(map[[3]i32]bool, context.temp_allocator)
-	for edge in data.edges {
+	for edge in edges {
 		if added >= MESH_MAX_EDGES {
 			break
 		}
-		from := [3]f64{f64(edge[0].x), f64(edge[0].y), f64(edge[0].z)}
-		to := [3]f64{f64(edge[1].x), f64(edge[1].y), f64(edge[1].z)}
+		from, to := moved(to_shape, edge[0]), moved(to_shape, edge[1])
 		along := to - from
 		length := math.sqrt(along.x * along.x + along.y * along.y + along.z * along.z)
 		if !(length > 0) {
@@ -197,4 +221,113 @@ scene_add_wireframe :: proc(s: ^Scene3, id: Model_Id, width: f64, colour: maths.
 		added += 1
 	}
 	return added
+}
+
+// How alike two triangles of a built-in shape must be for the edge they share to be left out: about a tenth of a degree. The four
+// corners of one of a sphere's squares lie on a circle, so its two triangles are in one plane and the diagonal between them is not drawn,
+// while the meridians between the squares, which differ by half a degree at the poles and by seven and a half at the equator, all are.
+SHAPE_FLAT_COSINE :: 0.999998
+
+@(private = "file")
+Shape_Edge_Key :: struct {
+	shape: Shape3,
+	a, b:  f64,
+}
+
+@(thread_local) @(private = "file") shape_geometry: Shape_Meshes
+@(thread_local) @(private = "file") shape_geometry_made: bool
+@(thread_local) @(private = "file") shape_edge_cache: map[Shape_Edge_Key][dynamic][2][3]f32
+
+// Lets go of the shapes' edges kept for wireframes.
+shape_edges_stop :: proc() {
+	for _, edges in shape_edge_cache {
+		delete(edges)
+	}
+	delete(shape_edge_cache)
+	shape_edge_cache = nil
+	if shape_geometry_made {
+		shape_meshes_destroy(&shape_geometry)
+		shape_geometry_made = false
+	}
+}
+
+// The edges of a built-in shape in its own space (a cube of side 1, a sphere of diameter 1, ...), as the shape is drawn with these
+// `params` (a capsule's stretch, a torus's tube): the lines where its faces meet at an angle. Kept for the next time; nothing for a model.
+shape_edges :: proc(shape: Shape3, params: [2]f64) -> [][2][3]f32 {
+	if shape == .Model {
+		return nil
+	}
+	key := Shape_Edge_Key{shape, params.x, params.y}
+	if found, ok := shape_edge_cache[key]; ok {
+		return found[:]
+	}
+	if !shape_geometry_made {
+		shape_geometry = build_shape_meshes()
+		shape_geometry_made = true
+	}
+	range := shape_geometry.ranges[shape]
+	corners := make([dynamic][3]f64, 0, int(range.index_count), context.temp_allocator)
+	for i in range.first_index ..< range.first_index + range.index_count {
+		v := shape_geometry.mesh.vertices[shape_geometry.mesh.indices[i]]
+		p := v.position + v.normal * f32(params.y) // as shape_world puts a corner in the shader
+		p.y += v.stretch * f32(params.x)
+		append(&corners, [3]f64{f64(p.x), f64(p.y), f64(p.z)})
+	}
+	data, ok := mesh_data(corners[:], f32(SHAPE_FLAT_COSINE))
+	if !ok {
+		return nil
+	}
+	edges := data.edges
+	data.edges = nil
+	model_data_destroy(&data)
+	if shape_edge_cache == nil {
+		shape_edge_cache = make(map[Shape_Edge_Key][dynamic][2][3]f32)
+	}
+	shape_edge_cache[key] = edges
+	return edges[:]
+}
+
+// Adds the edges of a built-in shape, drawn as `scene_add` would draw it, as tubes `width` across in `colour`.
+// Gives how many tubes it added.
+scene_add_shape_wireframe :: proc(s: ^Scene3, shape: Shape3, at, size: [3]f64, params: [2]f64, width: f64, colour: maths.Colour) -> int {
+	for v in ([?]f64{at.x, at.y, at.z, size.x, size.y, size.z, params.x, params.y}) {
+		if math.is_nan(v) || math.is_inf(v) {
+			return 0
+		}
+	}
+	m := translate4(f32(at.x), f32(at.y), f32(at.z)) * scale4(f32(size.x), f32(size.y), f32(size.z))
+	return add_edge_tubes(s, shape_edges(shape, params), m, width, colour)
+}
+
+// Adds the edges of a loaded model, drawn as `scene_add_loaded_model` would draw it, as tubes `width` across in `colour`. Its edges are
+// found from its triangles the first time. Gives how many tubes it added.
+scene_add_loaded_wireframe :: proc(s: ^Scene3, id: Model_Id, at: [3]f64, size: f64, width: f64, colour: maths.Colour) -> int {
+	data := model_data(id)
+	if data == nil || len(data.parts) == 0 {
+		return 0
+	}
+	for v in ([?]f64{at.x, at.y, at.z, size}) {
+		if math.is_nan(v) || math.is_inf(v) {
+			return 0
+		}
+	}
+	if !data.edges_made {
+		data.edges_made = true
+		corners := make([dynamic][3]f64, context.temp_allocator)
+		for part in data.parts {
+			for i in part.first_index ..< part.first_index + part.index_count {
+				p := data.vertices[data.indices[i]].position
+				append(&corners, [3]f64{f64(p.x), f64(p.y), f64(p.z)})
+			}
+		}
+		if found, ok := mesh_data(corners[:], f32(SHAPE_FLAT_COSINE)); ok {
+			append(&data.edges, ..found.edges[:])
+			found_copy := found
+			model_data_destroy(&found_copy)
+		}
+	}
+	centre, longest := model_extent(data)
+	k := size / f64(longest) if longest > 0 else 1
+	m := translate4(f32(at.x), f32(at.y), f32(at.z)) * scale4(f32(k), f32(k), f32(k)) * translate4(-centre.x, -centre.y, -centre.z)
+	return add_edge_tubes(s, data.edges[:], m, width, colour)
 }
