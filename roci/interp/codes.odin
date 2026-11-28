@@ -9,7 +9,7 @@ package interp
 import "../registry"
 import "base:runtime"
 
-Verb_Code :: enum u8 {
+Verb_Code :: enum u16 {
 	None,
 	Window,
 	Title,
