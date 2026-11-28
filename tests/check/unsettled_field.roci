@@ -1,0 +1,27 @@
+// A field read from a value whose kind is not known yet (`e` below, in a verb called before `crowd` holds
+// anything) settles with its value; it is not a mix of values that spreads to every list it is put into.
+crowd = []
+spawned = []
+ends = []
+learn make spot [
+  give { pos: spot + { 1, 1 }, hp: 3 }
+]
+learn split e [
+  repeat 2 [ add (make e.pos) to spawned ]
+]
+learn positions list [
+  out = []
+  for each e in list [ add e.pos to out ]
+  give out
+]
+for each e in crowd [ split e ]
+add (make { 5, 5 }) to crowd
+for each p in spawned [ add p to crowd ]
+ends = [ { 0, 0 } ]
+learn remember_ends [
+  got = positions crowd
+  ends = got
+]
+remember_ends
+print ends
+print (count ends)

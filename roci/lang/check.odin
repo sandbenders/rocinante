@@ -77,6 +77,7 @@ check :: proc(src: Source, verbs: []registry.Verb, extra_taught: []Taught_Verb =
 		c.shaders = make([dynamic]Named_Shader, allocator)
 		c.fullscreen = false
 		c.verb = nil
+		c.pending_fields = make([dynamic]Pending_Field, allocator)
 		collect_assignments(&c, parsed.program.stmts)
 		collect_learns(&c, parsed.program.stmts)
 		check_definitions_only(&c, parsed.program.stmts)
@@ -85,6 +86,7 @@ check :: proc(src: Source, verbs: []registry.Verb, extra_taught: []Taught_Verb =
 			append(&stmts, check_stmt(&c, s))
 		}
 		check_unused_verbs(&c)
+		settle_fields(&c)
 	}
 	all := make([dynamic]Diagnostic, 0, len(parsed.diagnostics) + len(c.diags), allocator)
 	append(&all, ..parsed.diagnostics)
@@ -209,6 +211,7 @@ Checker :: struct {
 	mem_types:     map[string]Type_Id,     // the kind of value kept under each name of `remember` (check_memory.odin)
 	scenes:        map[string]Span,        // every scene of the sketch, by name, and where it is written (check_scene.odin)
 	in_leave:      int,                    // inside an `on leave` block
+	pending_fields: [dynamic]Pending_Field, // fields read from values whose kind was not known yet, settled when their base is (see `settle_fields`)
 	sound_source:  bool,                   // the sketch plays, loads or listens to a sound somewhere: `level` and `bands` then have something to measure
 }
 
@@ -1252,6 +1255,45 @@ unknown_field :: proc(c: ^Checker, record: Type_Id, part: string, span: Span) {
 }
 
 // `base.part`: a part of a vector or colour, or a field of a record. Boxed values take any part.
+// A field read from a value of a kind not known at that moment, and the type made for it.
+Pending_Field :: struct {
+	base: Type_Id,
+	name: string,
+	type: Type_Id,
+}
+
+// Settles the fields read from values that had no kind yet, now that the whole sketch has been read: a value that is a
+// record gives its field's type to the place made for it, and a field of a value that is still unknown (or is not a
+// record) is a mix of values, as it always was. Settling one can make another's base known, so it goes on while it helps.
+@(private)
+settle_fields :: proc(c: ^Checker) {
+	for progress := true; progress; {
+		progress = false
+		for &p in c.pending_fields {
+			if p.base == T_NONE {
+				continue
+			}
+			base := c.types.items[resolve(c.types, p.base)]
+			if base.kind == .Variable {
+				continue
+			}
+			if base.kind == .Record {
+				if field, found := shape_field(c.types, base.a, p.name); found {
+					unify(c.types, p.type, field.type)
+				}
+			}
+			p.base = T_NONE
+			progress = true
+		}
+	}
+	for p in c.pending_fields {
+		if kind_of(c.types, p.type) == .Variable {
+			unify(c.types, p.type, T_BOXED)
+		}
+	}
+	clear(&c.pending_fields)
+}
+
 @(private)
 check_field :: proc(c: ^Checker, base: ^IR, part: string, span: Span) -> ^IR {
 	resolved := resolve(c.types, base.type)
@@ -1301,7 +1343,14 @@ check_field :: proc(c: ^Checker, base: ^IR, part: string, span: Span) -> ^IR {
 		}
 		unknown_field(c, resolved, part, span)
 		return error_ir(c, base.span)
-	case .Boxed, .Variable, .Error:
+	case .Variable:
+		// The kind of the value is not known yet (a verb called before the list it takes from has its records):
+		// the field is a place of its own whose kind is settled once the value's is, not a mix of values for ever,
+		// which would spread through everything that field is put into.
+		type := fresh(c.types)
+		append(&c.pending_fields, Pending_Field{base = base.type, name = part, type = type})
+		return new_ir(c, base.span, type, IR_Field{base = base, name = part})
+	case .Boxed, .Error:
 		return new_ir(c, base.span, T_BOXED if item.kind != .Error else T_ERROR, IR_Field{base = base, name = part})
 	}
 	note(c, .Bad_Field, span, part, describe(c.types, resolved), "Only vectors and colors have parts here.", fix(c, Span{span.file, span.start - 1, span.end}, ""))
