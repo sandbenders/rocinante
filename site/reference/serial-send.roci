@@ -1,0 +1,6 @@
+serial open "uno" baud 9600
+
+on serial open "uno" [
+  serial send "uno" "led on"
+  serial send "uno" [ 72 105 10 ]
+]

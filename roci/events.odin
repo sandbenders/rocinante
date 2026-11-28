@@ -41,6 +41,9 @@ Happening :: enum u8 {
 	Ws_Close, // a web socket closed
 	Sensor_Enter, // a body came into a zone the physics has (a shape with `sensor: true`)
 	Sensor_Leave, // and went out of it
+	Serial_Open, // a serial port was opened
+	Serial_Line, // a line of text arrived on a serial port
+	Serial_Close, // a serial port ended, or could not be opened
 }
 
 Happened :: struct {
@@ -51,7 +54,7 @@ Happened :: struct {
 	midi:   Midi_Message, // the key or controller, for the Midi_ kinds
 	osc:    Osc_Message, // the message, for Osc
 	udp:    Udp_Packet, // the datagram, for Udp
-	tcp:    Tcp_Message, // what happened on a connection, for the Tcp_ and Ws_ kinds
+	tcp:    Tcp_Message, // what happened on a connection, for the Tcp_ and Ws_ kinds, and on a serial port, for the Serial_ kinds (`from` is the port)
 	bodies: [2]Physics_Body, // the zone and then what came in or went out, for the Sensor_ kinds
 }
 

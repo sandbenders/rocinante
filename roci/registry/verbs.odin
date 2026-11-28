@@ -56,6 +56,11 @@ TCP_CONNECT_OPTIONS := []Option{
 	{"port", {.Number}, true},
 }
 
+SERIAL_OPEN_OPTIONS := []Option{
+	{"port", {.Text}, false},
+	{"baud", {.Number}, false},
+}
+
 TCP_LISTEN_OPTIONS := []Option{
 	{"port", {.Number}, true},
 }

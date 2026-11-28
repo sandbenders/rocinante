@@ -1,0 +1,8 @@
+── There is no serial port called `ghost` ────────────── sketch.roci:1:1
+
+1 │ serial send "ghost" "hello"
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+A port gets its label from the `serial open` that opened it, and loses it when it ends. Nothing was sent, and the sketch goes on.
+
+Open it first:  serial open "ghost" baud 115200

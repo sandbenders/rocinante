@@ -81,7 +81,7 @@ typedef struct {
 typedef enum { ROCI_KEY_DOWN, ROCI_MOUSE_DOWN, ROCI_MOUSE_UP, ROCI_TOUCH_DOWN, ROCI_TOUCH_UP, ROCI_RESIZE, ROCI_MOVE, ROCI_FOCUS,
 	ROCI_MIDI_DOWN = 9, ROCI_MIDI_UP, ROCI_MIDI_CONTROL, ROCI_OSC, ROCI_MIDI_BEND, ROCI_MIDI_PROGRAM, ROCI_MIDI_PRESSURE, ROCI_MIDI_START, ROCI_MIDI_STOP,
 	ROCI_ACTION_PRESS, ROCI_ACTION_RELEASE, ROCI_UDP = 20, ROCI_TCP_OPEN, ROCI_TCP_LINE, ROCI_TCP_CLOSE, ROCI_WEBSOCKET_OPEN, ROCI_WEBSOCKET, ROCI_WEBSOCKET_CLOSE,
-	ROCI_ZONE_ENTER, ROCI_ZONE_LEAVE } roci_event_kind;
+	ROCI_ZONE_ENTER, ROCI_ZONE_LEAVE, ROCI_SERIAL_OPEN, ROCI_SERIAL_LINE, ROCI_SERIAL_CLOSE } roci_event_kind;
 
 /* What a MIDI event says: the note (60 is middle C) and its velocity (0 to 100) for a key, the controller and its
  * value (0 to 100) for a knob or fader, the pitch wheel (bend, -100 to 100), the instrument chosen (program, 0 to
@@ -100,7 +100,7 @@ typedef struct { const char *address, *from, *text; double value; const roci_val
  * runs. */
 typedef struct { int to; const char *from; int port; const unsigned char *data; int size; const char *text; } roci_udp;
 
-/* What happened on a connection or a web socket (kinds 21 to 26): the label it was made under, the line or message of text that
+/* What happened on a connection, a web socket or a serial port (kinds 21 to 31; for a serial port from is its name): the label it was made under, the line or message of text that
  * arrived (or why the connection ended; empty for an opened one), who is at the other end and which client of a server it was (from 1).
  * Valid only while the handler runs. */
 typedef struct { const char *label, *text, *from; int client; } roci_tcp;
@@ -1762,6 +1762,21 @@ int roci_tcp_send(const char *label, const void *data, int size, int client);
 
 /* Ends the connection under a label, or a listener and all its clients, or for a listener one client (a number from 1; 0 for all). A connection says "tcp close" when it is over. Gives 1 when the label has a connection, and 0 when it has none. */
 int roci_tcp_close(const char *label, int client);
+
+/* Opens a serial port under a label of up to 64 letters. `port` is the name the system gives it ("/dev/ttyACM0", "COM3") or NULL for the first roci_serial_port_name lists, `baud` its speed in bits a second (9600, 57600, 115200). Nothing waits: roci_on "serial open" says when it is open and "serial close" says, with the reason, when it could not be opened or later ends. The same label to the same port and speed again changes nothing. Gives 1, or 0 for a label that is no name, a speed that is no whole number, no port to open or as many ports as a program may have (eight) already open. */
+int roci_serial_open(const char *label, const char *port, int baud);
+
+/* Sends `size` bytes to the device on the port under a label, exactly as given (a line of text needs its own newline). Gives 1, or 0 for a label no port has, nothing to send or a port that is not open. */
+int roci_serial_send(const char *label, const void *data, int size);
+
+/* Closes the port under a label; "serial close" says so as an event. Gives 1, or 0 for a label no port has. */
+int roci_serial_close(const char *label);
+
+/* How many serial ports this computer has, a board plugged in by USB first. */
+int roci_serial_port_count(void);
+
+/* The name of a serial port (counting from 0), which roci_serial_open takes as its port, or an empty text past the last. It stays valid until the next function that gives text back. */
+const char *roci_serial_port_name(int index);
 
 /* Makes a connection to a web socket address (ws:// or wss://) under a label of up to 64 letters, as a thread does: nothing waits, and "websocket open" says when it is made or "websocket close" why it could not be. The same label to the same address is left alone, to another address replaces it. Gives 1 when it is under way, and 0 when the label or the address is not valid or as many web sockets as a sketch may have are open. */
 int roci_websocket_connect(const char *label, const char *address);

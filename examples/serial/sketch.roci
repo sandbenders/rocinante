@@ -1,0 +1,44 @@
+// Serial: a board plugged into the computer, read as a line of numbers. An Arduino sketch that says
+// `Serial.println(analogRead(A0));` sends a line like "512" a few times a second, and `on serial "board"`
+// runs for each one, with `received.number` the reading (and `received.numbers` all of them when it
+// prints several, "512 17 1023"). `serial open "board" baud 115200` opens the first port this computer
+// lists, which is the board when one is plugged in, or name it: `port "/dev/ttyACM0"`; `serial ports`
+// lists them. A click sends a line back (`serial send`), which the Arduino reads with
+// `Serial.readStringUntil('\n')`. With no board, the sketch says so and shows the ports it found.
+window size 640 360 title "serial"
+
+readings = []
+status = "looking for a board..."
+ports = serial ports
+
+if (count ports) > 0 [
+  serial open "board" baud 115200
+] else [
+  status = "no board found: plug one in and save this file"
+]
+
+on serial open "board" [ status = "listening to " + received.from ]
+on serial close "board" [ status = "closed: " + received.text ]
+
+// Keeps the last 200 readings.
+on serial "board" [
+  add received.number to readings
+  if (count readings) > 200 [ remove (item 1 of readings) from readings ]
+]
+
+on mouse down [ serial send "board" "ping" ]
+
+draw [
+  background 24
+  fill white
+  text status at 20 20 size 20
+  fill 150
+  for i from 1 to count ports [
+    text (item i of ports) at 20 (50 + i * 20) size 14
+  ]
+  stroke gold
+  thickness 2
+  for i from 2 to count readings [
+    line from { 20 + (i - 1) * 3, 340 - (item (i - 1) of readings) / 1023 * 240 } to { 20 + i * 3, 340 - (item i of readings) / 1023 * 240 }
+  ]
+]

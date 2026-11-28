@@ -551,6 +551,17 @@ asset_verbs :: proc(g: ^Gen, e: ^lang.IR, c: lang.IR_Call, args: []string) -> (t
 		return fmt.aprintf("_ = roci.tcp_send(%s, transmute([]byte)rt.join(%s, \"\\n\"), %s)", args[0], args[1], client, allocator = context.temp_allocator), false, true
 	case "tcp close":
 		return fmt.aprintf("_ = roci.tcp_close(%s, rt.whole(%s))", args[0], maybe_or(g, c.options, "to", "0.0"), allocator = context.temp_allocator), false, true
+	case "serial open":
+		return fmt.aprintf("_ = roci.serial_open(%s, %s, %s)", args[0], maybe_or(g, c.options, "port", `""`), maybe_or(g, c.options, "baud", "9600.0"), allocator = context.temp_allocator), false, true
+	case "serial send":
+		if c.shape == 1 {
+			return fmt.aprintf("_ = roci.serial_send(%s, rt.bytes_of(%s))", args[0], args[1], allocator = context.temp_allocator), false, true
+		}
+		return fmt.aprintf("_ = roci.serial_send(%s, transmute([]byte)rt.join(%s, \"\\n\"))", args[0], args[1], allocator = context.temp_allocator), false, true
+	case "serial close":
+		return fmt.aprintf("_ = roci.serial_close(%s)", args[0], allocator = context.temp_allocator), false, true
+	case "serial ports":
+		return "rt.text_list(roci.serial_port_names(context.temp_allocator))", true, true
 	case "websocket connect":
 		return fmt.aprintf("_ = roci.websocket_connect(%s, %s)", args[0], maybe_or(g, c.options, "to", `""`), allocator = context.temp_allocator), false, true
 	case "websocket send":

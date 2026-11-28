@@ -1,0 +1,4 @@
+serial open "uno" baud 9600
+
+on key "x" [ serial close "uno" ]
+on serial close "uno" [ print received.text ]

@@ -1,0 +1,13 @@
+serial open "x" port "COM1" baud 9600
+serial send "x" "hi"
+serial send "x" [ 1 2 3 ]
+on serial open "x" [ print "open" ]
+on serial "x" [ print received.text ]
+on serial close "x" [ print received.text ]
+print (count serial ports)
+for each name in serial ports [ print name ]
+serial close "x"
+
+draw [
+  if frame is 3 [ print "frame three" ]
+]

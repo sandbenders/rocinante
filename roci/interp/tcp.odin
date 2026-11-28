@@ -26,6 +26,14 @@ received_record :: proc(it: ^Interp, type: lang.Type_Id, m: roci.Tcp_Message) ->
 	set(it, r, shape, "text", strings.clone(m.text, it.alloc))
 	set(it, r, shape, "from", strings.clone(m.from, it.alloc))
 	set(it, r, shape, "client", f64(m.client))
+	// the numbers in the line, as a device that prints its readings sends them
+	numbers := roci.parse_numbers(m.text, context.temp_allocator)
+	items := make([]Value, len(numbers), context.temp_allocator)
+	for n, i in numbers {
+		items[i] = n
+	}
+	set(it, r, shape, "number", numbers[0] if len(numbers) > 0 else 0.0)
+	set(it, r, shape, "numbers", new_list(it, ..items))
 	return r
 }
 

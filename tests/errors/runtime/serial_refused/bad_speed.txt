@@ -1,0 +1,8 @@
+── A serial port needs a speed ───────────────────────── sketch.roci:1:1
+
+1 │ serial open "uno" baud 9600.5
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+A speed is a whole number of bits a second, such as 9600, 57600 or 115200. Nothing was done, and the sketch goes on.
+
+For example:  serial open "uno" baud 115200

@@ -138,6 +138,17 @@ LANGUAGE_VERBS := []Verb{
 	{"tcp close", {
 		{{{"label", .Text}}, TCP_CLIENT_OPTIONS, .None},
 	}, "Ends a connection: `tcp close \"chat\"`, which then runs `on tcp close`. A listener and all its clients end, or with `to` one client: `tcp close \"server\" to 2`."},
+	{"serial open", {
+		{{{"label", .Text}}, SERIAL_OPEN_OPTIONS, .None},
+	}, "Opens a serial port, the wire to an Arduino or any device that talks in lines of text: `serial open \"uno\" baud 115200`. With no `port` it opens the first one this computer lists (a board plugged in by USB comes first), or name one: `port \"/dev/ttyACM0\"` on Linux, `port \"/dev/cu.usbmodem1101\"` on a Mac, `port \"COM3\"` on Windows (`serial ports` lists them). `baud` is the speed in bits a second and starts as 9600. The label names the port from now on, in `on serial \"uno\"` and `serial send \"uno\" \"hi\"`. Nothing waits: `on serial open` runs when it is open, and `on serial close` runs, with the reason, when it could not be opened or later ends. The same label to the same port and speed again changes nothing, which is what a reload does. Opening a port makes an Arduino start again, so it needs a moment before it answers. At most eight ports are open at once."},
+	{"serial send", {
+		{{{"label", .Text}, {"text", .Text}}, nil, .None},
+		{{{"label", .Text}, {"bytes", .List}}, nil, .None},
+	}, "Sends to the device on a serial port: `serial send \"uno\" \"led on\"`. A text goes as a line, with a newline after it, which is what `Serial.readStringUntil('\\n')` waits for; a list of numbers from 0 to 255 goes as exactly those bytes. A port that is not open yet or is over says so and sends nothing."},
+	{"serial close", {
+		{{{"label", .Text}}, nil, .None},
+	}, "Closes a serial port: `serial close \"uno\"`, which then runs `on serial close`."},
+	{"serial ports", {{{}, nil, .List}}, "The serial ports this computer has, as a list of text: a board plugged in by USB comes first. Each is a name `serial open` takes as its `port`: `print serial ports`."},
 	{"websocket connect", {
 		{{{"label", .Text}}, WEBSOCKET_CONNECT_OPTIONS, .None},
 	}, "Opens a web socket, a connection to a web server that carries messages both ways, the way a chat, a game or a live feed talks: `websocket connect \"feed\" to \"wss://example.org/live\"`. The address begins with ws:// or wss:// (the secure one). The label names it from now on, in `on websocket \"feed\"` and `websocket send \"feed\" \"hi\"`. Nothing waits: `on websocket open` runs when it is open, and `on websocket close` runs, with the reason, when it could not be opened or later closes. The same label to the same address again changes nothing, which is what a reload does. At most eight web sockets are open at once."},

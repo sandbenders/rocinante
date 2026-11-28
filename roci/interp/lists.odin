@@ -122,6 +122,10 @@ call_language :: proc(it: ^Interp, e: ^lang.IR, call: lang.IR_Call) -> Value {
 		udp_send_verb(it, e, call)
 	case .Tcp_Connect, .Tcp_Listen, .Tcp_Send, .Tcp_Close:
 		tcp_verb(it, e, call, code)
+	case .Serial_Open, .Serial_Send, .Serial_Close:
+		serial_verb(it, e, call, code)
+	case .Serial_Ports:
+		return serial_ports_verb(it)
 	case .Websocket_Connect, .Websocket_Send, .Websocket_Close:
 		websocket_verb(it, e, call, code)
 	case .Rumble:

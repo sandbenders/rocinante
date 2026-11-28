@@ -671,7 +671,7 @@ emit_on :: proc(g: ^Gen, s: ^lang.IR_Stmt, k: lang.IR_On) {
 			handler.arg = fmt.tprintf("happening.udp.to == int(%s)", port)
 			line(g, "_ = roci.udp_listen(%s)", port)
 		}
-	case "tcp", "tcp open", "tcp close", "websocket", "websocket open", "websocket close":
+	case "tcp", "tcp open", "tcp close", "websocket", "websocket open", "websocket close", "serial", "serial open", "serial close":
 		handler.event = happening_of(k.event)
 		if len(k.args) > 0 {
 			handler.arg = fmt.tprintf("happening.tcp.label == %s", expr(g, k.args[0]))
@@ -894,6 +894,9 @@ happening_of :: proc(name: string) -> string {
 	case "midi pressure":    return "Midi_Pressure"
 	case "midi start":       return "Midi_Start"
 	case "midi stop":        return "Midi_Stop"
+	case "serial":           return "Serial_Line"
+	case "serial open":      return "Serial_Open"
+	case "serial close":     return "Serial_Close"
 	case "tcp":              return "Tcp_Line"
 	case "tcp open":         return "Tcp_Open"
 	case "tcp close":        return "Tcp_Close"

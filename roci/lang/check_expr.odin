@@ -342,7 +342,7 @@ check_call :: proc(c: ^Checker, e: ^Expr, k: Call, as_stmt: bool) -> ^IR {
 		type = special
 	}
 	// lines and file names are text
-	if verb.name == "lines" || verb.name == "files" || verb.name == "midi outputs" || verb.name == "webcam cameras" {
+	if verb.name == "lines" || verb.name == "files" || verb.name == "midi outputs" || verb.name == "webcam cameras" || verb.name == "serial ports" {
 		type = list_of(c.types, T_TEXT)
 	}
 	// the bands of a sound are numbers

@@ -738,7 +738,7 @@ check_on :: proc(c: ^Checker, k: On) -> IR_Stmt_Kind {
 		midi := strings.has_prefix(k.event, "midi")
 		osc := k.event == "osc"
 		udp := k.event == "udp"
-		tcp := strings.has_prefix(k.event, "tcp") || strings.has_prefix(k.event, "websocket")
+		tcp := strings.has_prefix(k.event, "tcp") || strings.has_prefix(k.event, "websocket") || strings.has_prefix(k.event, "serial")
 		if touch {
 			c.in_touch += 1
 		}
@@ -1643,6 +1643,8 @@ received_type :: proc(c: ^Checker) -> Type_Id {
 		add_field(c.types, shape, "text", T_TEXT)
 		add_field(c.types, shape, "from", T_TEXT)
 		add_field(c.types, shape, "client", T_NUMBER)
+		add_field(c.types, shape, "number", T_NUMBER)
+		add_field(c.types, shape, "numbers", list_of(c.types, T_NUMBER))
 	}
 	return record_of(c.types, shape)
 }

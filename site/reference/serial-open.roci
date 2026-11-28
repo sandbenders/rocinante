@@ -1,0 +1,5 @@
+serial open "uno" baud 115200
+
+on serial open "uno" [ serial send "uno" "hello" ]
+on serial "uno" [ print received.text ]
+on serial close "uno" [ print received.text ]

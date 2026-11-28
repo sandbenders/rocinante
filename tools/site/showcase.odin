@@ -74,6 +74,7 @@ SHOWCASE := [?]Showcase_Entry{
 	{"data", 1, "Data", 2, 1},
 	{"dialogs", 1, "Dialogs", 2, 1},
 	{"websocket", 1, "Web sockets", 2, 1},
+	{"serial", 1, "Serial", 2, 1},
 	{"tcp", 1, "TCP", 2, 1},
 	{"udp", 1, "UDP", 2, 1},
 	{"webcam", 1, "Webcam", 2, 1},

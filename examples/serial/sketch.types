@@ -1,0 +1,3 @@
+readings: a list of numbers
+status: text
+ports: a list of text

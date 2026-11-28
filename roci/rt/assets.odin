@@ -736,6 +736,21 @@ bytes_list :: proc(data: []byte) -> ^List(f64) {
 	return out
 }
 
+// `received.numbers`: the numbers in a line of text (`roci.parse_numbers`), as a list.
+numbers_list :: proc(text: string) -> ^List(f64) {
+	out := new_list(f64)
+	for n in roci.parse_numbers(text, context.temp_allocator) {
+		add(n, out)
+	}
+	return out
+}
+
+// `received.number`: the first of them, 0 when there is none.
+first_number :: proc(text: string) -> f64 {
+	numbers := roci.parse_numbers(text, context.temp_allocator)
+	return numbers[0] if len(numbers) > 0 else 0
+}
+
 // The numbers of a list as the bytes of a message, each clamped to 0 to 255.
 bytes_of :: proc(list: ^List(f64)) -> []byte {
 	if list == nil {

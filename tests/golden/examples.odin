@@ -66,6 +66,7 @@ EXAMPLES := [?]Example{
 	{"city", 2, {1}}, // six buildings, a skyline and the road, every wall and roof a polygon
 	{"dialogs", 2, {1}}, // the picture from assets and the line about it (the dialogs are answered in the interpreter's test)
 	{"websocket", 2, {1}}, // the invitation to click and the empty list (the messages come in the interpreter's test)
+	{"serial", 2, {1}}, // no board in a headless run: the line that says so (the readings and the ports come in the interpreter's test)
 	{"tcp", 2, {1}}, // the invitation to click and the empty list (the connections and their lines come in the interpreter's test)
 	{"udp", 2, {1}}, // the invitation to click and the empty list (the datagrams come in the interpreter's test)
 	{"movie", 40, {1}}, // a movie of a Mandelbrot zoom two thirds of a second in, drawn as a picture, as the fill of a circle and of a bar, with its place in a bar below (a headless frame is a sixtieth of a second, so the picture is the same everywhere)

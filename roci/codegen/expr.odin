@@ -623,7 +623,7 @@ builtin_record :: proc(g: ^Gen, e: ^lang.IR, name: string) -> string {
 		case "packet":
 			fmt.sbprintf(&b, "\td := rt.happening.udp\n\treturn rt.new_record(%s{{%s}}%s)\n}}\n\n", record, record_fields(g, e.type, {{"text", "rt.keep(d.text)"}, {"from", "rt.keep(d.from)"}, {"port", "f64(d.port)"}, {"bytes", "rt.bytes_list(d.data)"}}), trace_arg(g, record))
 		case "received":
-			fmt.sbprintf(&b, "\tm := rt.happening.tcp\n\treturn rt.new_record(%s{{%s}}%s)\n}}\n\n", record, record_fields(g, e.type, {{"text", "rt.keep(m.text)"}, {"from", "rt.keep(m.from)"}, {"client", "f64(m.client)"}}), trace_arg(g, record))
+			fmt.sbprintf(&b, "\tm := rt.happening.tcp\n\treturn rt.new_record(%s{{%s}}%s)\n}}\n\n", record, record_fields(g, e.type, {{"text", "rt.keep(m.text)"}, {"from", "rt.keep(m.from)"}, {"client", "f64(m.client)"}, {"number", "rt.first_number(m.text)"}, {"numbers", "rt.numbers_list(m.text)"}}), trace_arg(g, record))
 		case "finger":
 			fmt.sbprintf(&b, "\tf := rt.happening.finger\n\treturn rt.new_record(%s{{%s}}%s)\n}}\n\n", record, record_fields(g, e.type, {{"id", "f64(f.id)"}, {"pos", "f.pos"}, {"start", "f.start"}, {"pressure", "f.pressure"}}), trace_arg(g, record))
 		}
