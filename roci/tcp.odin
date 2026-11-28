@@ -356,8 +356,8 @@ tcp_step :: proc() {
 		tcp_release_entry(entry)
 		for key, _ in tcp_entries {
 			if key == label {
+				delete_key(&tcp_entries, key) // the entry goes first: `label` may be this very key, which is not to be read once let go of
 				delete(key, allocator)
-				delete_key(&tcp_entries, label)
 				break
 			}
 		}

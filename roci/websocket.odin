@@ -247,8 +247,8 @@ websocket_step :: proc() {
 		websocket_release(websocket_entries[label])
 		for key, _ in websocket_entries {
 			if key == label {
+				delete_key(&websocket_entries, key) // the entry goes first: `label` may be this very key, which is not to be read once let go of
 				delete(key, allocator)
-				delete_key(&websocket_entries, label)
 				break
 			}
 		}
