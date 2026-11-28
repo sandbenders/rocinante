@@ -51,6 +51,10 @@ typedef struct { int id; roci_vec2 pos, start; double pressure; } roci_finger;
 /* How far in from each side of a window the screen is free of what a phone keeps for itself, in the window's units. */
 typedef struct { double top, bottom, left, right; } roci_insets;
 
+/* The turtle of the current window: where it is, the three directions it faces, its angle on the screen, whether its pen is down and
+ * whether it walks the 3D scene. */
+typedef struct { roci_vec3 pos, forward, up, right; double angle; int down, in_space; } roci_turtle;
+
 /* How roci_link holds two bodies. kind is "hinge", "rod", "spring", "weld", "wheel" or "slider" (NULL keeps the kind a link
  * has, and a new link is a hinge). Each option is used only when its has_ field is not 0: the others are what the link has
  * or the usual. at, to and axis are in the window's pixels; low and high are degrees for a hinge and pixels for the
@@ -1813,6 +1817,9 @@ roci_vec3 roci_accelerometer(void);
 
 /* How fast a phone or a tablet is turning, in degrees a second about the screen's own axes (x to the right, y down, z into the screen, clockwise as the person sees it positive about z). { 0, 0, 0 } on a computer, which has no gyroscope. */
 roci_vec3 roci_gyroscope(void);
+
+/* Where the current window's turtle is: its position (the third number is 0 for the flat turtle), the three directions it faces (forward, up and right, which for a flat turtle are the way it faces in the window's plane, the way out of the window and its right side), its angle in degrees clockwise from up on the screen, whether its pen is down, and whether it is the turtle in space. The turtle starts every frame in the middle of the window, or at the origin facing up the screen in space. */
+roci_turtle roci_turtle_state(void);
 
 /* Makes a connection to a web socket address (ws:// or wss://) under a label of up to 64 letters, as a thread does: nothing waits, and "websocket open" says when it is made or "websocket close" why it could not be. The same label to the same address is left alone, to another address replaces it. Gives 1 when it is under way, and 0 when the label or the address is not valid or as many web sockets as a sketch may have are open. */
 int roci_websocket_connect(const char *label, const char *address);

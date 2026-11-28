@@ -2003,6 +2003,36 @@ test_a_name_that_hides_a_verb_where_arguments_follow_is_an_error :: proc(t: ^tes
 }
 
 @(test)
+test_the_turtle_is_read_in_space_when_the_sketch_says_turtle_space :: proc(t: ^testing.T) {
+	// a flat sketch reads a position of two numbers and the angle, as always
+	flat := check_text("p = turtle.pos\na = turtle.angle\nforward 10\n")
+	testing.expect_value(t, len(flat.checked.diagnostics), 0)
+	expect_errors(t, "print turtle.forward", {.Unknown_Field})
+	// one that says `turtle space` has three numbers and the three directions, even in a line above it
+	expect_errors(t, "p = turtle.pos\nf = turtle.forward\nu = turtle.up\nr = turtle.right\nturtle space\nforward 10\n", {})
+	expect_errors(t, "draw [\n  turtle space\n  forward 10\n  print turtle.forward\n  print turtle.pos.z\n]\n", {})
+	// and the words are right for what they are: vectors of three, not numbers
+	expect_errors(t, "turtle space\nx = turtle.forward * 2\nprint x", {})
+	expect_errors(t, "turtle space\nprint turtle.up.nothing", {.Bad_Field})
+}
+
+@(test)
+test_says_turtle_space_finds_the_word_where_a_line_or_a_block_starts :: proc(t: ^testing.T) {
+	says :: proc(text: string) -> bool {
+		src := make_source("t.roci", text, 0, context.temp_allocator)
+		return says_turtle_space(src, lex(src, context.temp_allocator))
+	}
+	testing.expect(t, says("turtle space\n"))
+	testing.expect(t, says("draw [\n  turtle space\n]\n"))
+	testing.expect(t, says("draw [ turtle space ]\n"))
+	testing.expect(t, says("x = 1\nturtle space"))
+	testing.expect(t, !says("print turtle.pos\n"))
+	testing.expect(t, !says("print turtle space\n")) // in the middle of a line it is not the verb
+	testing.expect(t, !says("show turtle\n"))
+	testing.expect(t, !says(""))
+}
+
+@(test)
 test_a_name_a_verb_gives_a_value_is_the_verbs_own_and_hides_nothing_elsewhere :: proc(t: ^testing.T) {
 	box :: "box = { pos: { 10, 10 }, size: { 50, 50 } }\n"
 	// `inside` is a name in the verb that gives it a value, and the built-in verb everywhere else

@@ -2220,6 +2220,32 @@ print turtle.angle`
 }
 
 @(test)
+test_the_turtle_in_space_is_read_with_three_numbers_and_its_directions :: proc(t: ^testing.T) {
+	text := `window size 200 100
+print turtle.pos
+print turtle.forward
+print turtle.right
+turtle space
+print turtle.pos
+forward 100
+up 90
+forward 50
+print turtle.pos
+print turtle.forward
+print turtle.up
+print turtle.angle
+pen up
+print turtle.down
+home
+print turtle.pos`
+	p := run_text(t, text)
+	defer finish(p)
+	// flat first: the middle of the window, facing up the screen, with a z of 0; then in space from the origin
+	testing.expect_value(t, printed(p), "{ 100, 50, 0 }\n{ 0, -1, 0 }\n{ 1, 0, 0 }\n{ 0, 0, 0 }\n{ 0, -100, 50 }\n{ 0, 0, 1 }\n{ 0, 1, 0 }\n0\nfalse\n{ 0, 0, 0 }")
+	testing.expect_value(t, len(p.errors), 0)
+}
+
+@(test)
 test_the_turtle_read_in_draw_is_the_one_of_this_frame :: proc(t: ^testing.T) {
 	text := `window size 200 100
 draw [

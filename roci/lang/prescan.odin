@@ -281,3 +281,19 @@ use_file_path :: proc(from, written: string, allocator := context.allocator) -> 
 	}
 	return strings.clone(text, allocator)
 }
+
+// Whether the files say `turtle space` anywhere, at the start of a line or of a block: the one word that makes a window's turtle
+// walk the 3D scene (`up`, `down` and `roll` turn nothing before it). A sketch that does has the turtle in space to read, so
+// `turtle` is a record of that kind for the whole sketch, found before checking since a read written above the line must know it.
+says_turtle_space :: proc(src: Source, lexed: Lexed) -> bool {
+	tokens := lexed.tokens
+	for i := 0; i + 1 < len(tokens); i += 1 {
+		if tokens[i].kind != .Name || span_text(src, tokens[i].span) != "turtle" || tokens[i + 1].kind != .Name || span_text(src, tokens[i + 1].span) != "space" {
+			continue
+		}
+		if i == 0 || tokens[i - 1].kind == .Newline || tokens[i - 1].kind == .Open_Square {
+			return true
+		}
+	}
+	return false
+}

@@ -1,0 +1,24 @@
+// A sketch that says `turtle space` reads the turtle with a position of three numbers and the directions it faces, flat or in space.
+print turtle.pos
+print turtle.forward
+print turtle.up
+print turtle.right
+right 90
+print turtle.angle
+print turtle.forward
+turtle space
+print turtle.pos
+print turtle.forward
+forward 100
+print turtle.pos
+up 90
+forward 50
+print turtle.pos
+print turtle.forward
+print turtle.up
+roll 90
+print turtle.right
+print turtle.angle
+print turtle.down
+pen up
+print turtle.down

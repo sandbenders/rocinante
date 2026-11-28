@@ -478,9 +478,10 @@ test_the_turtle3d_example_grows_a_tree :: proc(t: ^testing.T) {
 	p := run_text(t, example_text("turtle3d"), 2)
 	defer finish(p)
 	items := roci.scene_items(first_window())
-	// branches of 6 generations, three at each fork, a tube and a ball for each, and the floor
+	// branches of 6 generations, three at each fork, a tube and a ball for each, the floor, and a blossom at the end of each of the last
+	// twigs, put where the turtle is read to be
 	branches := 1 + 3 + 9 + 27 + 81 + 243
-	testing.expect_value(t, len(items), branches * 2 + 1)
+	testing.expect_value(t, len(items), branches * 2 + 1 + 243)
 	testing.expect(t, roci.shadows_of(first_window()), "it asks for shadows")
 	testing.expect_value(t, len(p.errors), 0)
 }

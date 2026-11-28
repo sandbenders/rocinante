@@ -127,6 +127,12 @@ mix_origin_of :: proc(ts: ^Types, id: Type_Id) -> (origin: Mix_Origin, found: bo
 	return
 }
 
+// How many numbers a vector type holds, or 0 for a type that is not a vector.
+vector_size :: proc(ts: ^Types, id: Type_Id) -> int {
+	item := ts.items[resolve(ts, id)]
+	return item.a if item.kind == .Vector else 0
+}
+
 vector_of :: proc(ts: ^Types, size: int) -> Type_Id {
 	return intern(ts, .Vector, size)
 }

@@ -150,6 +150,42 @@ test_the_c_transforms_and_the_turtle_in_space_draw :: proc(t: ^testing.T) {
 }
 
 @(test)
+test_the_c_turtle_is_read_flat_and_in_space :: proc(t: ^testing.T) {
+	begin()
+	defer finish()
+	w := window(200, 100)
+	draw(proc() {
+		flat := abi_turtle_state()
+		abi_test_flat = flat
+		abi_right(90)
+		abi_forward(10)
+		abi_test_turned = abi_turtle_state()
+		abi_turtle_space()
+		abi_forward(30)
+		abi_up(90)
+		abi_pen_up()
+		abi_test_space = abi_turtle_state()
+	})
+	step()
+	_ = w
+	flat, turned, space := abi_test_flat, abi_test_turned, abi_test_space
+	testing.expect_value(t, flat.pos, Abi_Vec3{100, 50, 0})
+	testing.expect_value(t, flat.forward, Abi_Vec3{0, -1, 0})
+	testing.expect_value(t, flat.up, Abi_Vec3{0, 0, 1})
+	testing.expect_value(t, flat.right, Abi_Vec3{1, 0, 0})
+	testing.expect(t, flat.down == 1 && flat.in_space == 0 && flat.angle == 0)
+	testing.expect_value(t, turned.angle, 90)
+	testing.expect_value(t, turned.forward, Abi_Vec3{1, 0, 0})
+	testing.expect_value(t, turned.pos, Abi_Vec3{110, 50, 0})
+	testing.expect_value(t, space.pos, Abi_Vec3{0, -30, 0})
+	testing.expect_value(t, space.forward, Abi_Vec3{0, 0, 1})
+	testing.expect(t, space.in_space == 1 && space.down == 0, "in space, with the pen up")
+}
+
+@(thread_local)
+abi_test_flat, abi_test_turned, abi_test_space: Abi_Turtle
+
+@(test)
 test_the_c_mesh_is_kept_and_drawn_solid_or_as_a_wireframe :: proc(t: ^testing.T) {
 	begin()
 	defer finish()

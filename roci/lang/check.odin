@@ -49,6 +49,7 @@ check :: proc(src: Source, verbs: []registry.Verb, extra_taught: []Taught_Verb =
 		scenes      = make(map[string]Span, 8, allocator),
 		data_files  = make(map[string]Data_Found, 4, allocator),
 		data_sites  = make(map[string]int, 8, allocator),
+		turtle_space = says_turtle_space(src, parsed.lexed),
 	}
 	// Two passes. A field assigned anywhere in the sketch belongs to the shape of the
 	// record, even to a line above it, so the first pass only settles
@@ -212,6 +213,7 @@ Checker :: struct {
 	scenes:        map[string]Span,        // every scene of the sketch, by name, and where it is written (check_scene.odin)
 	in_leave:      int,                    // inside an `on leave` block
 	pending_fields: [dynamic]Pending_Field, // fields read from values whose kind was not known yet, settled when their base is (see `settle_fields`)
+	turtle_space:  bool,                   // the files say `turtle space` somewhere, so the record `turtle` is the one for the turtle in space
 	sound_source:  bool,                   // the sketch plays, loads or listens to a sound somewhere: `level` and `bands` then have something to measure
 }
 
@@ -1545,9 +1547,15 @@ turtle_type :: proc(c: ^Checker) -> Type_Id {
 	if !known {
 		shape = new_shape(c.types, c.alloc)
 		c.sites[TURTLE_SITE] = shape
-		add_field(c.types, shape, "pos", vector_of(c.types, 2))
+		// a sketch with the turtle in space reads it in space: `pos` has a third number, and the three directions it faces are there too
+		add_field(c.types, shape, "pos", vector_of(c.types, 3 if c.turtle_space else 2))
 		add_field(c.types, shape, "angle", T_NUMBER)
 		add_field(c.types, shape, "down", T_BOOLEAN)
+		if c.turtle_space {
+			add_field(c.types, shape, "forward", vector_of(c.types, 3))
+			add_field(c.types, shape, "up", vector_of(c.types, 3))
+			add_field(c.types, shape, "right", vector_of(c.types, 3))
+		}
 	}
 	return record_of(c.types, shape)
 }

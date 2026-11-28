@@ -455,6 +455,7 @@ abi_table_init :: proc "contextless" () {
 	abi_serial_group(&all)
 	abi_firmata_group(&all)
 	abi_motion_group(&all)
+	abi_turtle_group(&all)
 	abi_websocket_group(&all)
 	ABI_TABLE = all[:]
 }
@@ -615,6 +616,10 @@ typedef struct { int id; roci_vec2 pos, start; double pressure; } roci_finger;
 
 /* How far in from each side of a window the screen is free of what a phone keeps for itself, in the window's units. */
 typedef struct { double top, bottom, left, right; } roci_insets;
+
+/* The turtle of the current window: where it is, the three directions it faces, its angle on the screen, whether its pen is down and
+ * whether it walks the 3D scene. */
+typedef struct { roci_vec3 pos, forward, up, right; double angle; int down, in_space; } roci_turtle;
 
 /* How roci_link holds two bodies. kind is "hinge", "rod", "spring", "weld", "wheel" or "slider" (NULL keeps the kind a link
  * has, and a new link is a hinge). Each option is used only when its has_ field is not 0: the others are what the link has

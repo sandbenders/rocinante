@@ -654,7 +654,12 @@ builtin_record :: proc(g: ^Gen, e: ^lang.IR, name: string) -> string {
 		fmt.sbprintf(&b, "%s :: proc() -> ^%s {{\n", helper, record)
 		switch name {
 		case "turtle":
-			fmt.sbprintf(&b, "\tstate := roci.turtle_state()\n\treturn rt.new_record(%s{{%s}}%s)\n}}\n\n", record, record_fields(g, e.type, {{"pos", "state.pos"}, {"angle", "state.angle"}, {"down", "state.down"}}), trace_arg(g, record))
+			// a sketch with the turtle in space reads a position of three numbers, and the directions it faces
+			pos := "state.pos"
+			if field, found := lang.shape_field(g.types, g.types.items[lang.resolve(g.types, e.type)].a, "pos"); found && lang.vector_size(g.types, field.type) == 3 {
+				pos = "state.pos3"
+			}
+			fmt.sbprintf(&b, "\tstate := roci.turtle_state()\n\treturn rt.new_record(%s{{%s}}%s)\n}}\n\n", record, record_fields(g, e.type, {{"pos", pos}, {"angle", "state.angle"}, {"down", "state.down"}, {"forward", "state.forward"}, {"up", "state.up"}, {"right", "state.right"}}), trace_arg(g, record))
 		case "safe":
 			fmt.sbprintf(&b, "\ta := roci.safe_area()\n\treturn rt.new_record(%s{{%s}}%s)\n}}\n\n", record, record_fields(g, e.type, {{"top", "a.top"}, {"bottom", "a.bottom"}, {"left", "a.left"}, {"right", "a.right"}}), trace_arg(g, record))
 		case "scene":

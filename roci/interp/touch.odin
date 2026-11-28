@@ -49,13 +49,27 @@ turtle_record :: proc(it: ^Interp, type: lang.Type_Id) -> Value {
 	state := roci.turtle_state()
 	r := new_record(it, shape)
 	if at := field_index(it, shape, "pos"); at >= 0 {
-		r.fields[at] = vec2(state.pos)
+		// a sketch with the turtle in space reads a position of three numbers
+		if field, found := lang.shape_field(it.types, shape, "pos"); found && lang.vector_size(it.types, field.type) == 3 {
+			r.fields[at] = vec3(state.pos3)
+		} else {
+			r.fields[at] = vec2(state.pos)
+		}
 	}
 	if at := field_index(it, shape, "angle"); at >= 0 {
 		r.fields[at] = state.angle
 	}
 	if at := field_index(it, shape, "down"); at >= 0 {
 		r.fields[at] = state.down
+	}
+	if at := field_index(it, shape, "forward"); at >= 0 {
+		r.fields[at] = vec3(state.forward)
+	}
+	if at := field_index(it, shape, "up"); at >= 0 {
+		r.fields[at] = vec3(state.up)
+	}
+	if at := field_index(it, shape, "right"); at >= 0 {
+		r.fields[at] = vec3(state.right)
 	}
 	return r
 }
