@@ -1,0 +1,39 @@
+// A taught verb may give its own parameters new values; the caller's stay as they were (numbers, vectors and text
+// are copied), while a record's fields are shared as they always are.
+learn bump n [
+  n = n + 1
+  give n
+]
+learn nudge spot [
+  spot.x = spot.x + 10
+  give spot
+]
+learn shout word [
+  word = word + "!"
+  repeat 2 [ word = word + "?" ]
+  if (count word) > 3 [ word = word + "." ]
+  give word
+]
+learn hurt e [
+  e.hp = e.hp - 1
+  e.name = "hurt"
+]
+learn enlarge size with amount 2 [
+  size = size + amount
+  give size
+]
+a = 5
+v = { 1, 2 }
+w = "hey"
+r = { hp: 3, name: "fresh" }
+print (bump a)
+print a
+print (nudge v)
+print v
+print (shout w)
+print w
+hurt r
+print r.hp
+print r.name
+print (enlarge 10)
+print (enlarge 10 amount 5)

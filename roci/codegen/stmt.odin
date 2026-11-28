@@ -516,11 +516,14 @@ kind_of_symbol :: proc(g: ^Gen, sym: ^lang.Symbol) -> lang.Type_Kind {
 
 // Writes a package-level procedure for a block: `signature` is everything after the name.
 @(private)
-emit_proc :: proc(g: ^Gen, name, signature: string, body: lang.IR_Block, locals: []^lang.Symbol = nil, gives: bool = false) {
+emit_proc :: proc(g: ^Gen, name, signature: string, body: lang.IR_Block, locals: []^lang.Symbol = nil, gives: bool = false, assigned: []^lang.Symbol = nil) {
 	saved_body, saved_indent, saved_line := g.body, g.indent, g.comment_line
 	g.body = strings.builder_make(context.temp_allocator)
 	g.indent = 1
 	g.comment_line = -1
+	for sym in assigned {
+		line(g, "%[0]s := %[0]s", name_of(g, sym))
+	}
 	for sym in locals {
 		type, ok := odin_type(g, sym.type, sym.first_write, sym.name)
 		if ok && type != "" {
@@ -832,19 +835,23 @@ emit_instance :: proc(g: ^Gen, instance: ^lang.IR_Instance) {
 	// the names the verb makes for itself
 	locals := make([dynamic]^lang.Symbol, context.temp_allocator)
 	collect_locals(instance.body, &locals)
+	// the parameters it gives a new value: Odin's parameters cannot be assigned, so each is copied into a name of its own first
+	assigned := make([dynamic]^lang.Symbol, context.temp_allocator)
+	collect_locals(instance.body, &assigned, .Parameter)
 	saved := g.in_verb
 	g.in_verb = instance
-	emit_proc(g, name, signature, instance.body, locals[:], instance.gives)
+	emit_proc(g, name, signature, instance.body, locals[:], instance.gives, assigned[:])
 	g.in_verb = saved
 }
 
-// The names a verb's body makes (`Local`), each once, in the order they are first assigned.
+// The names a verb's body makes (`Local`), each once, in the order they are first assigned; with `.Parameter`, the
+// parameters it gives a new value or a new part (`n = n + 1`, `spot.x = 3`).
 @(private)
-collect_locals :: proc(block: lang.IR_Block, out: ^[dynamic]^lang.Symbol) {
+collect_locals :: proc(block: lang.IR_Block, out: ^[dynamic]^lang.Symbol, kind := lang.Symbol_Kind.Local) {
 	for s in block.stmts {
 		#partial switch k in s.kind {
 		case lang.IR_Assign:
-			if k.target.kind == .Local && len(k.fields) == 0 {
+			if k.target.kind == kind && (len(k.fields) == 0 || kind == .Parameter) {
 				seen := false
 				for known in out {
 					seen ||= known == k.target
@@ -854,24 +861,24 @@ collect_locals :: proc(block: lang.IR_Block, out: ^[dynamic]^lang.Symbol) {
 				}
 			}
 		case lang.IR_If:
-			collect_locals(k.body, out)
-			collect_locals(k.else_body, out)
+			collect_locals(k.body, out, kind)
+			collect_locals(k.else_body, out, kind)
 		case lang.IR_Repeat:
-			collect_locals(k.body, out)
+			collect_locals(k.body, out, kind)
 		case lang.IR_While:
-			collect_locals(k.body, out)
+			collect_locals(k.body, out, kind)
 		case lang.IR_For:
-			collect_locals(k.body, out)
+			collect_locals(k.body, out, kind)
 		case lang.IR_For_Each:
-			collect_locals(k.body, out)
+			collect_locals(k.body, out, kind)
 		case lang.IR_With:
-			collect_locals(k.body, out)
+			collect_locals(k.body, out, kind)
 		case lang.IR_Expr_Stmt:
 			// `push [ ... ]` and `draw into canvas [ ... ]` are calls whose argument is a block: the names it makes belong to the verb too
 			if call, is_call := k.expr.kind.(lang.IR_Call); is_call {
 				for arg in call.args {
 					if value, is_block := arg.kind.(lang.IR_Block_Value); is_block {
-						collect_locals(value.block, out)
+						collect_locals(value.block, out, kind)
 					}
 				}
 			}
