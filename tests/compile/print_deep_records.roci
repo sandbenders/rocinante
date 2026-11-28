@@ -1,0 +1,10 @@
+// A record that holds its own kind is shown eight levels down and then as three dots, as the interpreter shows it.
+top = { v: 0, kids: [ ] }
+node = top
+for level from 1 to 11 [
+  child = { v: level, kids: [ ] }
+  add child to node.kids
+  node = child
+]
+print top
+print { tree: top, n: 1 }

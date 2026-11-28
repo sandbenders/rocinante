@@ -92,6 +92,46 @@ show_table :: proc(table: ^Table($V), allocator := context.temp_allocator) -> st
 	return strings.to_string(b)
 }
 
+// How a record reads when it is shown: `{ hp: 3, name: n }`, the fields in the order of its shape, each already shown.
+show_record_text :: proc(names, texts: []string, allocator := context.temp_allocator) -> string {
+	b := strings.builder_make(allocator)
+	strings.write_string(&b, "{")
+	for name, i in names {
+		strings.write_string(&b, ", " if i > 0 else " ")
+		strings.write_string(&b, name)
+		strings.write_string(&b, ": ")
+		strings.write_string(&b, texts[i])
+	}
+	strings.write_string(&b, " }")
+	return strings.to_string(b)
+}
+
+// How a list reads when it is shown, its items already shown: `[ 1 2 3 ]`, and `[ ]` for none.
+show_items_text :: proc(texts: []string, allocator := context.temp_allocator) -> string {
+	b := strings.builder_make(allocator)
+	strings.write_string(&b, "[")
+	for text in texts {
+		strings.write_string(&b, " ")
+		strings.write_string(&b, text)
+	}
+	strings.write_string(&b, " ]")
+	return strings.to_string(b)
+}
+
+// How a table reads when it is shown, its values already shown: `{ "cat": 3, "dog": 1 }`.
+show_table_text :: proc(names, texts: []string, allocator := context.temp_allocator) -> string {
+	b := strings.builder_make(allocator)
+	strings.write_string(&b, "{")
+	for name, i in names {
+		strings.write_string(&b, ", " if i > 0 else " ")
+		strings.write_quoted_string(&b, name)
+		strings.write_string(&b, ": ")
+		strings.write_string(&b, texts[i])
+	}
+	strings.write_string(&b, " }")
+	return strings.to_string(b)
+}
+
 // `a + b` where one side is text: both sides as text, joined, in the frame's memory.
 join :: proc(a, b: string) -> string {
 	return strings.concatenate({a, b}, context.temp_allocator)

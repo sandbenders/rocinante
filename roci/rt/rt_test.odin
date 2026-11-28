@@ -41,6 +41,23 @@ test_values_join_to_text_as_they_print :: proc(t: ^testing.T) {
 }
 
 @(test)
+test_records_lists_and_tables_are_put_together_from_shown_parts :: proc(t: ^testing.T) {
+	// a record: its fields in order, one space inside the brackets, and nothing but the brackets for none
+	testing.expect_value(t, show_record_text({"hp", "name"}, {"3", "n"}), "{ hp: 3, name: n }")
+	testing.expect_value(t, show_record_text({"only"}, {"a list"}), "{ only: a list }")
+	testing.expect_value(t, show_record_text({}, {}), "{ }")
+	testing.expect_value(t, show_record_text({"b"}, {""}), "{ b:  }") // a field of no text, as the interpreter shows it
+	// a list: a space before each item
+	testing.expect_value(t, show_items_text({"1", "2", "3"}), "[ 1 2 3 ]")
+	testing.expect_value(t, show_items_text({"{ 1, 2 }"}), "[ { 1, 2 } ]")
+	testing.expect_value(t, show_items_text({}), "[ ]")
+	// a table: its names in quotes, escaped
+	testing.expect_value(t, show_table_text({"cat", "dog"}, {"3", "1"}), "{ \"cat\": 3, \"dog\": 1 }")
+	testing.expect_value(t, show_table_text({"a \"b\""}, {"1"}), "{ \"a \\\"b\\\"\": 1 }")
+	testing.expect_value(t, show_table_text({}, {}), "{ }")
+}
+
+@(test)
 test_a_division_by_zero_is_zero_and_a_remainder_takes_the_divisors_sign :: proc(t: ^testing.T) {
 	testing.expect_value(t, divide(7, 2), 3.5)
 	testing.expect_value(t, divide(7, 0), 0)

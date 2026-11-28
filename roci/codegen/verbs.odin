@@ -369,13 +369,16 @@ verb_call :: proc(g: ^Gen, e: ^lang.IR, c: lang.IR_Call) -> (text: string, gives
 		case .Number, .Boolean, .Text, .Vector:
 			return fmt.aprintf("fmt.println(rt.show(%s, context.temp_allocator))", args[0], allocator = context.temp_allocator), false
 		case .List, .Table:
-			if !printable(g, c.args[0].type) {
-				break
+			if printable(g, c.args[0].type) {
+				return fmt.aprintf("fmt.println(rt.show(%s, context.temp_allocator))", args[0], allocator = context.temp_allocator), false
 			}
-			return fmt.aprintf("fmt.println(rt.show(%s, context.temp_allocator))", args[0], allocator = context.temp_allocator), false
 		}
-		refuse(g, e.span, fmt.tprintf("`print` of %s", lang.describe(g.types, c.args[0].type)))
-		return "", false
+		// a record, a list or a table of anything, a colour, a picture: shown by the procedures made for its type
+		printed, shown := show_value(g, c.args[0].type, args[0], "0", e.span)
+		if !shown {
+			return "", false
+		}
+		return fmt.aprintf("fmt.println(%s)", printed, allocator = context.temp_allocator), false
 	case "count":
 		#partial switch kind_of(g, c.args[0]) {
 		case .List:

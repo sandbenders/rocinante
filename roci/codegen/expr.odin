@@ -521,8 +521,11 @@ shown :: proc(g: ^Gen, e: ^lang.IR) -> string {
 	case .Number, .Boolean, .Text, .Vector:
 		return fmt.aprintf("rt.show(%s)", expr(g, e), allocator = context.temp_allocator)
 	}
-	refuse(g, e.span, fmt.tprintf("%s joined to text", lang.describe(g.types, e.type)))
-	return "\"\""
+	joined, ok := show_value(g, e.type, expr(g, e), "0", e.span, "%s joined to text")
+	if !ok {
+		return "\"\""
+	}
+	return joined
 }
 
 // The place a division is written, which says so when its divisor is 0.

@@ -133,6 +133,21 @@ test_list_blocks_become_procedures_with_plain_loops :: proc(t: ^testing.T) {
 }
 
 @(test)
+test_a_record_is_shown_by_a_procedure_made_for_its_type :: proc(t: ^testing.T) {
+	result := compile("r = { hp: 3, name: \"n\", pos: { 1, 2 }, tags: [ 1 2 ] }\nprint r\nprint [ r r ]\nprint (\"it: \" + r)\nprint red\n")
+	testing.expectf(t, len(result.problems) == 0, "a record is printed: %v", result.problems)
+	testing.expect(t, strings.contains(result.source, "rt.show_record_text([]string{\"hp\", \"name\", \"pos\", \"tags\"}"), "the fields are shown in the order of the shape")
+	testing.expect(t, strings.contains(result.source, "rt.show_items_text("), "a list of records is shown item by item")
+	testing.expect(t, strings.contains(result.source, "\"...\" if depth + 1 > 8"), "a value is cut off eight levels down")
+	testing.expect(t, strings.contains(result.source, "rt.show_box(rt.Box("), "a colour is shown as the interpreter shows it")
+	// one procedure for a type, however often it is shown
+	twice := compile("r = { hp: 3 }\nprint r\nprint r\nprint [ r ]\n")
+	testing.expect_value(t, strings.count(twice.source, ":: proc(x: ^Record_1, depth: int) -> string"), 1)
+	// what cannot be shown is still refused, by name
+	refused_for(t, "x = table\nprint x\n", "table")
+}
+
+@(test)
 test_a_shared_list_of_a_mix_says_where_the_mix_began :: proc(t: ^testing.T) {
 	// a list written with items of different kinds
 	refused_for(t, "nums = [ 1 2 ]\nmixed = [ 1 \"a\" ]\nnums = mixed\n", "the mix began at line 2, column 9: the items of this list are of different kinds")

@@ -1,0 +1,18 @@
+// Records, lists of records, tables, colours and text joined to them are shown the way the interpreter shows them.
+learn partial flag [
+  if flag [ give { a: 1, n: 5, v: { 1, 2 }, l: [ 1 ], k: red } ]
+  give { a: 2 }
+]
+r = { hp: 3, name: "n", pos: { 1, 2 }, tint: red, ok: true, tags: [ 1 2 ], inner: { z: 5 } }
+print r
+print [ r r ]
+print (partial false)
+print (partial true)
+t = table
+put t "a" 1
+put t "b" 2
+print { box: t, items: [ { q: 1 } { q: 2 } ] }
+print ("record: " + r)
+print red
+print [ red blue ]
+print { when: { 1, 2, 3 }, words: [ "a" "b" ] }
