@@ -474,6 +474,44 @@ test_the_space_turtle_starts_each_frame_flat :: proc(t: ^testing.T) {
 }
 
 @(test)
+test_a_gradient_fill_paints_a_solid_with_a_picture_of_its_colors_and_a_flat_fill_puts_it_back :: proc(t: ^testing.T) {
+	p := run_text(t, `draw [
+  fill [ red blue ]
+  sphere at 0 0 0 radius 20
+  box at 50 0 0 size 20
+  fill [ lime yellow ] in rgb
+  cylinder at 100 0 0 radius 10 height 30
+  fill green
+  sphere at 0 50 0 radius 20
+  fill [ red blue ]
+  plane at 0 100 0 size 50 50 as wireframe
+]
+`, 1)
+	defer finish(p)
+	items := roci.scene_items(first_window())
+	testing.expect(t, len(items) >= 4, "the solids are there")
+	testing.expect(t, items[0].texture != 0, "a gradient is a picture on the solid")
+	testing.expect_value(t, items[1].texture, items[0].texture) // the same gradient is the same picture
+	testing.expect(t, items[2].texture != 0 && items[2].texture != items[0].texture, "another gradient is another picture")
+	testing.expect_value(t, items[3].texture, roci.Image(0)) // a plain fill paints with its color
+	testing.expect_value(t, items[3].colour, [4]f32{0, 128.0 / 255, 0, 1})
+	testing.expect_value(t, len(p.errors), 0)
+}
+
+@(test)
+test_the_solid_gradients_example_fills_five_solids_with_one_gradient_and_a_sphere_with_another :: proc(t: ^testing.T) {
+	p := run_text(t, example_text("solid_gradients"), 2)
+	defer finish(p)
+	items := roci.scene_items(first_window())
+	testing.expect_value(t, len(items), 6)
+	for item in items[:5] {
+		testing.expect_value(t, item.texture, items[0].texture) // one gradient, one picture
+	}
+	testing.expect(t, items[0].texture != 0 && items[5].texture != 0 && items[5].texture != items[0].texture, "another gradient for the sphere below")
+	testing.expect_value(t, len(p.errors), 0)
+}
+
+@(test)
 test_the_turtle3d_example_grows_a_tree :: proc(t: ^testing.T) {
 	p := run_text(t, example_text("turtle3d"), 2)
 	defer finish(p)

@@ -23,8 +23,15 @@ add_shape3 :: proc(shape: gfx.Shape3, at, size: [3]f64, look: Look, params := [2
 			// its edges as tubes as wide as the thickness, in the fill
 			gfx.scene_add_shape_wireframe(&list.scene, shape, at, size, params, f64(max(list.style.thickness, 0.5)), fill_with_alpha(list))
 		} else {
-			// a picture as the fill paints the solid with it, over the shape's own coordinates (the mode words of the flat fills do not apply)
-			gfx.scene_add(&list.scene, shape, at, size, fill_with_alpha(list), params, list.style.fill_image.image)
+			// a picture as the fill paints the solid with it, over the shape's own coordinates (the mode words of the flat fills do not apply);
+			// a gradient is painted the same way, as a picture of its colors from the bottom of the solid to its top
+			texture := list.style.fill_image.image
+			if texture == 0 && list.style.fill_paint.id != 0 {
+				if made, ok := gfx.solid_gradient_picture(list.gradients[list.style.fill_paint.id - 1]); ok {
+					texture = made
+				}
+			}
+			gfx.scene_add(&list.scene, shape, at, size, fill_with_alpha(list), params, texture)
 		}
 	}
 	end_look(list, opened)

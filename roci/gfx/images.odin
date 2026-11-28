@@ -310,5 +310,7 @@ images_stop :: proc() {
 		reader^ = 0
 	}
 	images_clock = 0
+	delete(solid_gradients) // the pictures it names went with the store
+	solid_gradients = nil
 	image_epoch += 1
 }

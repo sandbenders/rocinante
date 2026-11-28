@@ -1,0 +1,24 @@
+// A gradient as the fill of a solid. `fill [ navy cyan white ]` works in space as it does flat: the colors are spread from the
+// bottom of the solid to its top and lit like any other color, so a sphere, a box, a cylinder, a cone and a capsule each show the
+// same sky, from deep blue to white. A longer list, or `in rgb` (the mix is in Oklab unless asked), gives more bands: the low sun
+// here is lighting a red to yellow sphere. The solids turn so the light moves over them. Drag to look round.
+window size 760 420 title "gradients on solids"
+
+draw [
+  background (rgb 14 16 30)
+  light ambient fill (rgb 80 84 110)
+  light sun from -0.5 -0.7 0.6 fill (rgb 255 244 228)
+  push [
+    turn (frame * 0.7) around y
+    fill [ navy cyan white ]
+    sphere at -215 0 0 radius 55
+    box at -108 0 0 size 100
+    cylinder at 0 0 0 radius 45 height 110
+    cone at 108 0 0 radius 48 height 110
+    capsule at 215 0 0 radius 36 height 110
+  ]
+  fill [ red orange yellow ] in rgb
+  sphere at 0 140 0 radius 40
+  fill white
+  text "drag to look round" at 20 20
+]

@@ -603,7 +603,14 @@ build_shape_meshes :: proc() -> Shape_Meshes {
 		base := u32(len(m.vertices))
 		for corner in ([4][2]f32{{-1, -1}, {1, -1}, {1, 1}, {-1, 1}}) {
 			p := n * 0.5 + a * (corner.x * 0.5) + b * (corner.y * 0.5)
-			append(&m.vertices, Vertex3{p, n, 0, {corner.x * 0.5 + 0.5, 0.5 - corner.y * 0.5}, {}, {255, 255, 255, 255}}) // each face holds the whole picture
+			// each face holds the whole picture. A side face has it upright, its top the picture's top (the solid's y grows down the
+			// screen, as the sphere's and the cylinder's coordinates do) and its left to right as seen from outside; the top and the bottom
+			// have it along their own two sides
+			uv := [2]f32{corner.x * 0.5 + 0.5, 0.5 - corner.y * 0.5}
+			if n.y == 0 {
+				uv = {0.5 + p.x * n.z - p.z * n.x, 0.5 + p.y}
+			}
+			append(&m.vertices, Vertex3{p, n, 0, uv, {}, {255, 255, 255, 255}})
 		}
 		append(&m.indices, base, base + 1, base + 2, base, base + 2, base + 3)
 	}

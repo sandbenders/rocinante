@@ -186,6 +186,26 @@ test_the_c_turtle_is_read_flat_and_in_space :: proc(t: ^testing.T) {
 abi_test_flat, abi_test_turned, abi_test_space: Abi_Turtle
 
 @(test)
+test_a_c_gradient_fill_paints_a_solid_from_the_bottom_to_the_top :: proc(t: ^testing.T) {
+	begin()
+	defer finish()
+	w := window(200, 200)
+	draw(proc() {
+		colours := [2]Abi_Color{{1, 0, 0, 1}, {0, 0, 1, 1}}
+		gradient := abi_gradient(raw_data(colours[:]), 2, 0, 0, 0, nil, 50, 50)
+		abi_fill_gradient(gradient)
+		abi_sphere(0, 0, 0, 20)
+		abi_fill({0, 1, 0, 1})
+		abi_sphere(50, 0, 0, 20)
+	})
+	step()
+	items := scene_items(w)
+	testing.expect_value(t, len(items), 2)
+	testing.expect(t, items[0].texture != 0, "the gradient is a picture on the solid")
+	testing.expect_value(t, items[1].texture, gfx.Image_Id(0))
+}
+
+@(test)
 test_the_c_mesh_is_kept_and_drawn_solid_or_as_a_wireframe :: proc(t: ^testing.T) {
 	begin()
 	defer finish()
