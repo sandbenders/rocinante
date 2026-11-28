@@ -1,0 +1,17 @@
+// A name a verb gives a value, when it is also a built-in verb (`inside`), is that verb's own: the built-in still
+// works everywhere else in the sketch, and inside the verb the word reads as the name.
+box = { pos: { 10, 10 }, size: { 50, 50 } }
+learn keep_in spot [
+  inside = { clamp spot.x 0 100, clamp spot.y 0 100 }
+  give inside
+]
+learn twice n [
+  total = n
+  for count from 1 to 2 [ total = total + 1 ]
+  give total
+]
+print (keep_in { 150, -20 })
+if inside { 20, 20 } box [ print "in" ] else [ print "out" ]
+if inside { 90, 20 } box [ print "in" ] else [ print "out" ]
+print (twice 1)
+print (count [ 1 2 3 ])

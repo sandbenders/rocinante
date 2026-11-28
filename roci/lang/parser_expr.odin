@@ -66,8 +66,9 @@ is_shadowed :: proc(p: ^Parser, word: string) -> bool {
 	if part, found := part_of(p.src, cur(p).span.start); found {
 		library = part.library
 	}
+	at := cur(p).span.start
 	for o in p.own {
-		if o.name == word && o.library == library {
+		if o.name == word && o.library == library && (o.to == 0 || at >= o.from && at < o.to) {
 			return true
 		}
 	}
@@ -93,8 +94,9 @@ hide_hint :: proc(p: ^Parser) {
 		return
 	}
 	line := 0
+	at := cur(p).span.start
 	for o in p.own {
-		if o.name == word {
+		if o.name == word && (o.to == 0 || at >= o.from && at < o.to) {
 			line = o.line
 		}
 	}

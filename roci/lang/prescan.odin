@@ -149,6 +149,9 @@ Own_Name :: struct {
 	name:    string,
 	library: string,
 	line:    int,
+	// Where the name is the sketch's own: the body of the verb `learn` teaches that gives it a value (a verb's own names stay its own,
+	// so one does not hide a built-in verb in the rest of the sketch), or, with `to` of 0, everywhere in its files.
+	from, to: int,
 }
 
 // Every name given a value anywhere in the files, found before the parser reads them: a name at the start of
@@ -157,7 +160,7 @@ Own_Name :: struct {
 own_names :: proc(src: Source, lexed: Lexed, verbs: []registry.Verb, allocator := context.allocator) -> [dynamic]Own_Name {
 	found := make([dynamic]Own_Name, allocator)
 	tokens := lexed.tokens
-	add :: proc(found: ^[dynamic]Own_Name, src: Source, verbs: []registry.Verb, token: Token) {
+	add :: proc(found: ^[dynamic]Own_Name, src: Source, verbs: []registry.Verb, token: Token, from, to: int) {
 		name := span_text(src, token.span)
 		if registry.cannot_be_name(name) {
 			return
@@ -170,20 +173,49 @@ own_names :: proc(src: Source, lexed: Lexed, verbs: []registry.Verb, allocator :
 			library = part.library
 		}
 		for o in found^ {
-			if o.name == name && o.library == library {
+			if o.name == name && o.library == library && o.from == from && o.to == to {
 				return
 			}
 		}
-		append(found, Own_Name{name = name, library = library, line = position_of(src, token.span.start).line})
+		append(found, Own_Name{name = name, library = library, line = position_of(src, token.span.start).line, from = from, to = to})
 	}
+	// The body of the verb being walked: from its opening bracket to its closing one, in bytes (nothing outside a verb).
+	body_from, body_to, body_end := 0, 0, 0 // `body_end` is the index of the token that closes it
 	for i := 0; i < len(tokens); i += 1 {
 		t := tokens[i]
 		if t.kind != .Name {
 			continue
 		}
+		if i > body_end {
+			body_from, body_to = 0, 0
+		}
 		starts := i == 0 || tokens[i - 1].kind == .Newline || tokens[i - 1].kind == .Open_Square
+		if starts && span_text(src, t.span) == "learn" {
+			depth := 0
+			for j := i + 1; j < len(tokens) && tokens[j].kind != .Newline || depth > 0 && j < len(tokens); j += 1 {
+				#partial switch tokens[j].kind {
+				case .Open_Square:
+					if depth == 0 {
+						body_from = tokens[j].span.start
+					}
+					depth += 1
+				case .Close_Square:
+					depth -= 1
+					if depth == 0 && body_from != 0 {
+						body_to, body_end = tokens[j].span.end, j
+					}
+				}
+				if body_to != 0 {
+					break
+				}
+			}
+			if body_to == 0 {
+				body_from = 0 // a verb that is never closed: its names are the file's, as before
+			}
+			continue
+		}
 		if starts && i + 1 < len(tokens) && tokens[i + 1].kind == .Equals {
-			add(&found, src, verbs, t)
+			add(&found, src, verbs, t, body_from, body_to)
 			continue
 		}
 		if span_text(src, t.span) == "for" && i + 2 < len(tokens) && starts {
@@ -192,7 +224,7 @@ own_names :: proc(src: Source, lexed: Lexed, verbs: []registry.Verb, allocator :
 				j += 1
 			}
 			if j < len(tokens) && tokens[j].kind == .Name {
-				add(&found, src, verbs, tokens[j])
+				add(&found, src, verbs, tokens[j], body_from, body_to)
 			}
 		}
 	}

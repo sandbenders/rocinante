@@ -1963,6 +1963,20 @@ test_a_name_that_hides_a_verb_where_arguments_follow_is_an_error :: proc(t: ^tes
 }
 
 @(test)
+test_a_name_a_verb_gives_a_value_is_the_verbs_own_and_hides_nothing_elsewhere :: proc(t: ^testing.T) {
+	box :: "box = { pos: { 10, 10 }, size: { 50, 50 } }\n"
+	// `inside` is a name in the verb that gives it a value, and the built-in verb everywhere else
+	expect_errors(t, box + "learn keep_in spot [\n  inside = { clamp spot.x 0 100, clamp spot.y 0 100 }\n  give inside\n]\nif inside { 20, 20 } box [ print 1 ]\nprint (keep_in { 150, 5 })", {})
+	// the same when the verb is the last thing in the file and when another verb comes after it
+	expect_errors(t, box + "learn a x [\n  inside = x\n  give inside\n]\nlearn b p [\n  if inside p box [ print 1 ]\n]\nb { 20, 20 }\nprint (a 1)", {})
+	// a name the sketch gives a value outside every verb still hides the verb, in the verbs too
+	expect_errors(t, "count = 0\nherd = [ 1 2 3 ]\nlearn f [\n  n = count herd\n  give n\n]\nprint (f)", {.Name_Hides_Verb})
+	// and one given in a verb hides it for the rest of that verb
+	expect_errors(t, "herd = [ 1 2 3 ]\nlearn f [\n  count = 0\n  n = count herd\n  give n\n]\nprint (f)", {.Name_Hides_Verb})
+	expect_errors(t, "herd = [ 1 2 3 ]\nlearn f [\n  count = 0\n  give count\n]\nprint (f)\nprint (count herd)", {})
+}
+
+@(test)
 test_a_library_keeps_the_words_of_the_language_whatever_the_sketch_names_its_values :: proc(t: ^testing.T) {
 	files := []File_Text{
 		{name = "libs/stars/stars.roci", library = "stars", text = "learn tally xs [\n  give count xs\n]\n"},
