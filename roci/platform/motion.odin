@@ -93,12 +93,35 @@ orientation_angle :: proc(o: sdl.DisplayOrientation) -> (turns: int, known: bool
 }
 
 // How far a window's screen is turned from its device's natural orientation.
+//
+// On an iPhone SDL's orientation cannot be believed: an app that is locked to portrait (it never turns) was told that its screen
+// was in landscape, so every reading came a quarter turn out (found 2026-11-28 on an iPhone 13 Pro, where SDL said landscape and the
+// natural orientation portrait for a window that was upright). So there the window's own shape is checked against it, by `settled_rotation`.
 display_rotation :: proc(window: ^sdl.Window) -> Rotation {
 	display := sdl.GetDisplayForWindow(window)
 	current, current_known := orientation_angle(sdl.GetCurrentDisplayOrientation(display))
 	natural, natural_known := orientation_angle(sdl.GetNaturalDisplayOrientation(display))
-	if !current_known || !natural_known {
-		return .Natural
+	turns := 0
+	if current_known && natural_known {
+		turns = (current - natural + 4) % 4
 	}
-	return Rotation((current - natural + 4) % 4)
+	when ODIN_PLATFORM_SUBTARGET_IOS {
+		width, height: i32
+		if natural_known && sdl.GetWindowSize(window, &width, &height) && width != height {
+			return settled_rotation(turns, natural % 2 == 1, width > height)
+		}
+	}
+	return Rotation(turns)
+}
+
+// The turn of a screen from SDL's quarter turns and the shape of the window: a window that is as tall as the device naturally is
+// can only be upright or upside down (turns 0 or 2), and one that is not can only be turned a quarter either way (1 or 3), so SDL's
+// answer is used when it fits the window, and where it does not the window wins: upright for the first, a quarter turn for the second
+// (which of the two quarter turns it is, only SDL could say).
+settled_rotation :: proc(turns: int, natural_landscape, window_landscape: bool) -> Rotation {
+	swapped := natural_landscape != window_landscape
+	if (turns % 2 == 1) == swapped {
+		return Rotation(turns)
+	}
+	return .Quarter if swapped else .Natural
 }
