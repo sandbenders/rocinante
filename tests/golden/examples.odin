@@ -66,6 +66,7 @@ EXAMPLES := [?]Example{
 	{"city", 2, {1}}, // six buildings, a skyline and the road, every wall and roof a polygon
 	{"dialogs", 2, {1}}, // the picture from assets and the line about it (the dialogs are answered in the interpreter's test)
 	{"websocket", 2, {1}}, // the invitation to click and the empty list (the messages come in the interpreter's test)
+	{"arduino", 2, {1}}, // no board in a headless run: the line that says so and the shape with the pins at rest (the conversation with a board comes in the interpreter's test)
 	{"serial", 2, {1}}, // no board in a headless run: the line that says so (the readings and the ports come in the interpreter's test)
 	{"tcp", 2, {1}}, // the invitation to click and the empty list (the connections and their lines come in the interpreter's test)
 	{"udp", 2, {1}}, // the invitation to click and the empty list (the datagrams come in the interpreter's test)

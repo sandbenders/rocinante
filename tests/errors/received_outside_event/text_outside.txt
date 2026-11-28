@@ -1,8 +1,8 @@
-── `received` only works inside on tcp, on websocket or on serial ─── sketch.roci:2:8
+── `received` only works inside on tcp, on websocket, on serial, on firmata or on pin ─── sketch.roci:2:8
 
 2 │   text received.text at 20 20
   │        ^^^^^^^^^^^^^
 
-`received` is what has just happened on a connection or a port, so it means something only in the block of `on tcp`, `on websocket` or `on serial` (or their `open` and `close` forms), which name the label.
+`received` is what has just happened on a connection, a port or a board, so it means something only in the block of `on tcp`, `on websocket`, `on serial`, `on firmata` or `on pin` (or their `open` and `close` forms), which name the label.
 
 For example:  on tcp "chat" [ text received.text at 20 20 ]

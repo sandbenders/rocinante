@@ -1,0 +1,52 @@
+// Arduino: a board that runs StandardFirmata (load it once from the Arduino IDE, File, Examples, Firmata) has its
+// pins in the sketch. `firmata connect "uno"` finds the board, and an Arduino takes a second or two to start after it, so
+// `on firmata open` says when it has answered. `pin "uno" 13 as output` chooses what a pin does and `pin "uno" 13 to true`
+// drives it; `pin "uno" "A0"` is what an analog input reads, from 0 to 100 (a knob wired to A0), and a button between pin 2
+// and ground, set `as pullup`, reads 0 while it is pressed. Here the knob sizes the circle, the button turns it red, the
+// LED on pin 13 is on while the mouse is down, and a PWM pin 9 (an LED on it) is as bright as the mouse is far right.
+// With no board plugged in, the sketch says so.
+window size 640 360 title "arduino"
+
+status = "looking for a board..."
+ports = serial ports
+
+if (count ports) > 0 [
+  firmata connect "uno"
+] else [
+  status = "no board found: plug in an Arduino and save this file"
+]
+
+linked = false
+
+// The pins are set up when the board has answered, which is when it can say whether it has them.
+on firmata open "uno" [
+  linked = true
+  status = "connected to " + received.from
+  pin "uno" 13 as output
+  pin "uno" 9 as pwm
+  pin "uno" "A0" as analog
+  pin "uno" 2 as pullup
+]
+
+on firmata close "uno" [
+  linked = false
+  status = "the board is gone: " + received.text
+]
+
+draw [
+  background 24
+  if linked [
+    pin "uno" 13 to (held "left")
+    pin "uno" 9 to (mouse.x / width * 100)
+  ]
+  knob = pin "uno" "A0"
+  fill gold
+  if linked [
+    if (pin "uno" 2) < 50 [ fill tomato ]
+  ]
+  circle at 320 190 radius (20 + knob * 1.2)
+  fill white
+  text status at 20 20 size 18
+  fill 150
+  text ("A0 " + (round knob)) at 20 330 size 16
+]

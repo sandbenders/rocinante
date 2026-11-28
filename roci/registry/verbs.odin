@@ -56,6 +56,11 @@ TCP_CONNECT_OPTIONS := []Option{
 	{"port", {.Number}, true},
 }
 
+PIN_OPTIONS := []Option{
+	{"as", {.Name}, false},
+	{"to", {.Any}, false},
+}
+
 SERIAL_OPEN_OPTIONS := []Option{
 	{"port", {.Text}, false},
 	{"baud", {.Number}, false},

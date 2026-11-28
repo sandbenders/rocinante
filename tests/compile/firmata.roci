@@ -1,0 +1,18 @@
+firmata connect "uno" port "COM3"
+pin "uno" 13 as output
+pin "uno" "A0" as analog
+pin "uno" 13 to true
+pin "uno" 9 as pwm
+pin "uno" 9 to 40
+pin "uno" 2 as pullup
+print (pin "uno" "A0")
+print (pin "uno" 13)
+on firmata open "uno" [ print "open" ]
+on pin "uno" 2 [ print received.number ]
+on pin "uno" "A0" [ print received.text ]
+on firmata close "uno" [ print received.text ]
+firmata close "uno"
+
+draw [
+  if frame is 3 [ print "frame three" ]
+]

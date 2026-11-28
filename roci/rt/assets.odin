@@ -743,6 +743,31 @@ bytes_list :: proc(data: []byte) -> ^List(f64) {
 	return out
 }
 
+// A pin as a sketch wrote it, for the board verbs: a number, or text such as "A0"; one that is no pin is pin -1, which no board has.
+pin_number :: proc(n: f64) -> roci.Pin_Ref {
+	pin, ok := roci.pin_from_number(n)
+	return pin if ok else roci.Pin_Ref{number = -1}
+}
+
+pin_text :: proc(text: string) -> roci.Pin_Ref {
+	pin, ok := roci.pin_from_text(text)
+	return pin if ok else roci.Pin_Ref{number = -1}
+}
+
+// Whether a pin's happening is for the pin an `on pin` names, by its number or by its name.
+pin_matches_number :: proc(happening: roci.Happened, n: f64) -> bool {
+	return f64(happening.tcp.client) == n
+}
+
+pin_matches_text :: proc(happening: roci.Happened, text: string) -> bool {
+	want, ok := roci.pin_from_text(text)
+	if !ok {
+		return false
+	}
+	named, _ := roci.pin_from_text(happening.tcp.from)
+	return want == named || (!want.analog && want.number == happening.tcp.client)
+}
+
 // `received.numbers`: the numbers in a line of text (`roci.parse_numbers`), as a list.
 numbers_list :: proc(text: string) -> ^List(f64) {
 	out := new_list(f64)

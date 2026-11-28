@@ -341,6 +341,10 @@ check_call :: proc(c: ^Checker, e: ^Expr, k: Call, as_stmt: bool) -> ^IR {
 	if special, handled := list_verb_type(c, verb, e, k, args[:], options); handled {
 		type = special
 	}
+	// a pin with `as` or `to` sets it and gives nothing; with neither it is the reading
+	if verb.name == "pin" && len(options) > 0 {
+		type = T_NONE
+	}
 	// lines and file names are text
 	if verb.name == "lines" || verb.name == "files" || verb.name == "midi outputs" || verb.name == "webcam cameras" || verb.name == "serial ports" {
 		type = list_of(c.types, T_TEXT)

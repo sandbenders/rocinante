@@ -1,0 +1,1 @@
+firmata connect "uno" baud 57600.5

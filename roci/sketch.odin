@@ -234,6 +234,7 @@ shutdown :: proc() {
 	udp_stop()
 	tcp_stop()
 	serial_stop()
+	firmata_stop()
 	websocket_stop()
 	sounds_stop()
 	webcam_stop()

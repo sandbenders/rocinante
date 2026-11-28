@@ -64,6 +64,7 @@ WORD_CHOICES := []Word_Choices{
 	{"synth", "wave", {"sine", "triangle", "square", "saw", "noise"}},
 	{"turn", "around", {"x", "y", "z"}},
 	{"link", "as", {"hinge", "rod", "spring", "weld", "wheel", "slider"}},
+	{"pin", "as", {"input", "output", "pullup", "analog", "pwm", "servo"}},
 	{"window", "cursor", CURSOR_WORDS},
 	{"set", "cursor", CURSOR_WORDS},
 	{"fill", "as", GRADIENT_KINDS},

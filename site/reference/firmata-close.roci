@@ -1,0 +1,4 @@
+firmata connect "uno"
+
+on key "x" [ firmata close "uno" ]
+on firmata close "uno" [ print received.text ]

@@ -671,10 +671,14 @@ emit_on :: proc(g: ^Gen, s: ^lang.IR_Stmt, k: lang.IR_On) {
 			handler.arg = fmt.tprintf("happening.udp.to == int(%s)", port)
 			line(g, "_ = roci.udp_listen(%s)", port)
 		}
-	case "tcp", "tcp open", "tcp close", "websocket", "websocket open", "websocket close", "serial", "serial open", "serial close":
+	case "tcp", "tcp open", "tcp close", "websocket", "websocket open", "websocket close", "serial", "serial open", "serial close", "firmata open", "firmata close", "pin":
 		handler.event = happening_of(k.event)
 		if len(k.args) > 0 {
 			handler.arg = fmt.tprintf("happening.tcp.label == %s", expr(g, k.args[0]))
+		}
+		if k.event == "pin" && len(k.args) > 1 {
+			matcher := "rt.pin_matches_number" if kind_of(g, k.args[1]) == .Number else "rt.pin_matches_text"
+			handler.arg = fmt.tprintf("%s && %s(happening, %s)", handler.arg, matcher, expr(g, k.args[1]))
 		}
 	case "enter", "leave":
 		handler.kind = .Scene_Event
@@ -897,6 +901,9 @@ happening_of :: proc(name: string) -> string {
 	case "serial":           return "Serial_Line"
 	case "serial open":      return "Serial_Open"
 	case "serial close":     return "Serial_Close"
+	case "firmata open":     return "Firmata_Open"
+	case "firmata close":    return "Firmata_Close"
+	case "pin":              return "Pin_Change"
 	case "tcp":              return "Tcp_Line"
 	case "tcp open":         return "Tcp_Open"
 	case "tcp close":        return "Tcp_Close"

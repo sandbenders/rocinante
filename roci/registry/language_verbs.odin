@@ -149,6 +149,15 @@ LANGUAGE_VERBS := []Verb{
 		{{{"label", .Text}}, nil, .None},
 	}, "Closes a serial port: `serial close \"uno\"`, which then runs `on serial close`."},
 	{"serial ports", {{{}, nil, .List}}, "The serial ports this computer has, as a list of text: a board plugged in by USB comes first. Each is a name `serial open` takes as its `port`: `print serial ports`."},
+	{"firmata connect", {
+		{{{"board", .Text}}, SERIAL_OPEN_OPTIONS, .None},
+	}, "Connects to an Arduino, or any board that runs StandardFirmata, so a sketch can read and drive its pins: `firmata connect \"uno\"`. With no `port` it uses the first serial port this computer lists (a board plugged in by USB comes first); `baud` starts as 57600, which is StandardFirmata's. The label names the board from now on, in `pin \"uno\" 13 to true` and `on pin \"uno\" 2`. Nothing waits: an Arduino starts again when it is connected and takes a second or two to answer, and `on firmata open` runs when it has, and `on firmata close` runs, with the reason, when it never answers or is unplugged. What a sketch asks of pins before the board has answered is kept and done as soon as it has, in order, so a sketch can set its pins at the top. The same label to the same port again changes nothing. At most four boards. Load StandardFirmata onto the board once from the Arduino IDE (File, Examples, Firmata)."},
+	{"firmata close", {
+		{{{"board", .Text}}, nil, .None},
+	}, "Disconnects from a board: `firmata close \"uno\"`, which then runs `on firmata close`."},
+	{"pin", {
+		{{{"board", .Text}, {"pin", .Any}}, PIN_OPTIONS, .Number},
+	}, "A pin of a board connected with `firmata connect`. A pin is its number on the board (13 is the Uno's LED) or, for an analog input, a text such as \"A0\". With `as` it chooses what the pin does, and with `to` it drives it; with neither, it is what the pin reads now. `pin \"uno\" 13 as output` and `pin \"uno\" 13 to true` (a number of 50 or more is high too); `pin \"uno\" \"A0\" as analog` and then `pin \"uno\" \"A0\"` is a number from 0 to 100; `pin \"uno\" 9 as pwm` and `pin \"uno\" 9 to 40` dims an LED to 40; `pin \"uno\" 10 as servo` and `to 90` turns a servo to 90 degrees; `pin \"uno\" 2 as pullup` reads 0 or 100 (a button to ground reads 0 when pressed). `as` is input, output, pullup, analog, pwm or servo. A pin the board cannot make that, or a pin that is not there, says so. Before the board has answered a read is 0."},
 	{"websocket connect", {
 		{{{"label", .Text}}, WEBSOCKET_CONNECT_OPTIONS, .None},
 	}, "Opens a web socket, a connection to a web server that carries messages both ways, the way a chat, a game or a live feed talks: `websocket connect \"feed\" to \"wss://example.org/live\"`. The address begins with ws:// or wss:// (the secure one). The label names it from now on, in `on websocket \"feed\"` and `websocket send \"feed\" \"hi\"`. Nothing waits: `on websocket open` runs when it is open, and `on websocket close` runs, with the reason, when it could not be opened or later closes. The same label to the same address again changes nothing, which is what a reload does. At most eight web sockets are open at once."},

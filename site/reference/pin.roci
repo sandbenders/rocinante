@@ -1,0 +1,13 @@
+firmata connect "uno"
+pin "uno" 13 as output
+pin "uno" 9 as pwm
+pin "uno" "A0" as analog
+
+draw [
+  background 20
+  pin "uno" 13 to (frame % 60 < 30)
+  pin "uno" 9 to (mouse.x / width * 100)
+  circle at 320 180 radius (pin "uno" "A0") fill gold
+]
+
+on pin "uno" 2 [ print received.number ]

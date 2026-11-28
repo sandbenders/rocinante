@@ -126,6 +126,10 @@ call_language :: proc(it: ^Interp, e: ^lang.IR, call: lang.IR_Call) -> Value {
 		serial_verb(it, e, call, code)
 	case .Serial_Ports:
 		return serial_ports_verb(it)
+	case .Firmata_Connect, .Firmata_Close:
+		firmata_verb(it, e, call, code)
+	case .Pin:
+		return pin_verb(it, e, call)
 	case .Websocket_Connect, .Websocket_Send, .Websocket_Close:
 		websocket_verb(it, e, call, code)
 	case .Rumble:

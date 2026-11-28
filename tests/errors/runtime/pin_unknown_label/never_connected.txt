@@ -1,0 +1,8 @@
+── There is no board called `ghost` ──────────────────── sketch.roci:1:1
+
+1 │ pin "ghost" 13 as output
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^
+
+A board gets its label from the `firmata connect` that connected it, and loses it when it is disconnected or never answers. Nothing was done, and the sketch goes on.
+
+Connect it first:  firmata connect "ghost"

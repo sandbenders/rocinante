@@ -81,7 +81,10 @@ typedef struct {
 typedef enum { ROCI_KEY_DOWN, ROCI_MOUSE_DOWN, ROCI_MOUSE_UP, ROCI_TOUCH_DOWN, ROCI_TOUCH_UP, ROCI_RESIZE, ROCI_MOVE, ROCI_FOCUS,
 	ROCI_MIDI_DOWN = 9, ROCI_MIDI_UP, ROCI_MIDI_CONTROL, ROCI_OSC, ROCI_MIDI_BEND, ROCI_MIDI_PROGRAM, ROCI_MIDI_PRESSURE, ROCI_MIDI_START, ROCI_MIDI_STOP,
 	ROCI_ACTION_PRESS, ROCI_ACTION_RELEASE, ROCI_UDP = 20, ROCI_TCP_OPEN, ROCI_TCP_LINE, ROCI_TCP_CLOSE, ROCI_WEBSOCKET_OPEN, ROCI_WEBSOCKET, ROCI_WEBSOCKET_CLOSE,
-	ROCI_ZONE_ENTER, ROCI_ZONE_LEAVE, ROCI_SERIAL_OPEN, ROCI_SERIAL_LINE, ROCI_SERIAL_CLOSE } roci_event_kind;
+	ROCI_ZONE_ENTER, ROCI_ZONE_LEAVE, ROCI_SERIAL_OPEN, ROCI_SERIAL_LINE, ROCI_SERIAL_CLOSE, ROCI_FIRMATA_OPEN, ROCI_PIN, ROCI_FIRMATA_CLOSE } roci_event_kind;
+
+/* A pin of a board is a number from 0 (13 is an Uno's LED), or ROCI_A(n) for the analog input An (ROCI_A(0) is A0). */
+#define ROCI_A(n) (1000 + (n))
 
 /* What a MIDI event says: the note (60 is middle C) and its velocity (0 to 100) for a key, the controller and its
  * value (0 to 100) for a knob or fader, the pitch wheel (bend, -100 to 100), the instrument chosen (program, 0 to
@@ -100,7 +103,7 @@ typedef struct { const char *address, *from, *text; double value; const roci_val
  * runs. */
 typedef struct { int to; const char *from; int port; const unsigned char *data; int size; const char *text; } roci_udp;
 
-/* What happened on a connection, a web socket or a serial port (kinds 21 to 31; for a serial port from is its name): the label it was made under, the line or message of text that
+/* What happened on a connection, a web socket or a serial port (kinds 21 to 34; for a serial port from is its name, for a pin client is its number, from its name and text its reading): the label it was made under, the line or message of text that
  * arrived (or why the connection ended; empty for an opened one), who is at the other end and which client of a server it was (from 1).
  * Valid only while the handler runs. */
 typedef struct { const char *label, *text, *from; int client; } roci_tcp;
@@ -1789,6 +1792,21 @@ int roci_serial_port_count(void);
 
 /* The name of a serial port (counting from 0), which roci_serial_open takes as its port, or an empty text past the last. It stays valid until the next function that gives text back. */
 const char *roci_serial_port_name(int index);
+
+/* Connects to a board that runs StandardFirmata under a label of up to 64 letters. `port` is the serial port's name or NULL for the first roci_serial_port_name lists, `baud` its speed (StandardFirmata's is 57600). Nothing waits: an Arduino starts again when it is connected, and roci_on "firmata open" says when it has answered and its pins are usable; "firmata close" says, with the reason, when it never answers or is unplugged. What is asked of pins before then is done in order the moment it has. The same label to the same port again changes nothing. Gives 1, or 0 for a label that is no name, a speed that is no whole number, no port or as many boards (four) already connected. */
+int roci_firmata_connect(const char *label, const char *port, int baud);
+
+/* Disconnects from the board under a label; "firmata close" says so as an event. Gives 1, or 0 for a label no board has. */
+int roci_firmata_close(const char *label);
+
+/* Sets what a pin does: "input", "output", "pullup", "analog", "pwm" or "servo". Gives 1, or 0 for a label no board has, a pin that is not there, a mode the board says the pin cannot have or a mode that is none of those. */
+int roci_pin_mode(const char *label, int pin, const char *mode);
+
+/* Drives a pin: for an output, 50 and over is high and less is low; for a PWM pin 0 to 100; for a servo degrees from 0 to 180. Gives 1, or 0 for a label no board has, a pin that is not there or one that is not an output, a PWM pin or a servo. */
+int roci_pin_write(const char *label, int pin, double value);
+
+/* What a pin reads now: 0 or 100 for a digital input, 0 to 100 for an analog one, what was last written for an output; 0 for a board that has not answered, or a pin it does not have. */
+double roci_pin_read(const char *label, int pin);
 
 /* Makes a connection to a web socket address (ws:// or wss://) under a label of up to 64 letters, as a thread does: nothing waits, and "websocket open" says when it is made or "websocket close" why it could not be. The same label to the same address is left alone, to another address replaces it. Gives 1 when it is under way, and 0 when the label or the address is not valid or as many web sockets as a sketch may have are open. */
 int roci_websocket_connect(const char *label, const char *address);

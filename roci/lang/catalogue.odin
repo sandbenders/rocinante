@@ -128,6 +128,8 @@ Message_Id :: enum u8 {
 	Tcp_Refused,
 	Serial_Unknown_Label,
 	Serial_Refused,
+	Pin_Unknown_Label,
+	Pin_Refused,
 	Midi_Out_Missing,
 	Osc_Port_Busy,
 	Osc_Address_Bad,
@@ -506,8 +508,8 @@ CATALOGUE := [Message_Id]Entry{
 	.Udp_Data_Bad = {.Error, "A datagram needs {a}",
 		"{b} This datagram was not sent, and the sketch goes on.",
 		"For example:", "{d}"},
-	.Received_Outside_Event = {.Error, "`received` only works inside on tcp, on websocket or on serial",
-		"`received` is what has just happened on a connection or a port, so it means something only in the block of `on tcp`, `on websocket` or `on serial` (or their `open` and `close` forms), which name the label.",
+	.Received_Outside_Event = {.Error, "`received` only works inside on tcp, on websocket, on serial, on firmata or on pin",
+		"`received` is what has just happened on a connection, a port or a board, so it means something only in the block of `on tcp`, `on websocket`, `on serial`, `on firmata` or `on pin` (or their `open` and `close` forms), which name the label.",
 		"For example:", "{d}"},
 	.Websocket_Address_Bad = {.Error, "A web socket address begins with ws:// or wss://, and `{a}` does not",
 		"The address of a web socket looks like `wss://example.org/live`, with `wss` for the secure kind most servers want. No connection was made.",
@@ -534,6 +536,12 @@ CATALOGUE := [Message_Id]Entry{
 		"A port gets its label from the `serial open` that opened it, and loses it when it ends. Nothing was sent, and the sketch goes on.",
 		"Open it first:", "{d}"},
 	.Serial_Refused = {.Error, "A serial port needs {a}",
+		"{b} Nothing was done, and the sketch goes on.",
+		"For example:", "{d}"},
+	.Pin_Unknown_Label = {.Error, "There is no board called `{a}`",
+		"A board gets its label from the `firmata connect` that connected it, and loses it when it is disconnected or never answers. Nothing was done, and the sketch goes on.",
+		"Connect it first:", "{d}"},
+	.Pin_Refused = {.Error, "A pin needs {a}",
 		"{b} Nothing was done, and the sketch goes on.",
 		"For example:", "{d}"},
 	.Osc_Port_Busy = {.Error, "Another program is listening on port {a}",
@@ -829,7 +837,7 @@ has_errors :: proc(diagnostics: []Diagnostic) -> bool {
 // gives one, so the tests of the checker's messages leave them to the interpreter.
 is_runtime :: proc(id: Message_Id) -> bool {
 	#partial switch id {
-	case .Index_Out_Of_Range, .Division_By_Zero, .Recursion_Too_Deep, .Runs_Too_Long, .Expect_Failed, .Font_Missing, .Font_Licence, .Image_Missing, .Image_Unreadable, .Movie_Unreadable, .Sound_Missing, .Sound_Unreadable, .Soundfont_Unreadable, .Preset_Missing, .Field_Missing, .Constant_Not_Made, .Sound_Effect_Missing, .Effect_Setting_Unknown, .Midi_Out_Missing, .Input_Unknown, .Osc_Port_Busy, .Udp_Port_Busy, .Udp_Host_Unknown, .Udp_Data_Bad, .Tcp_Port_Busy, .Tcp_Host_Unknown, .Tcp_Unknown_Label, .Tcp_Refused, .Serial_Unknown_Label, .Serial_Refused, .Websocket_Address_Bad, .Websocket_Unknown_Label, .Websocket_Refused, .Osc_Address_Bad, .Osc_Host_Unknown, .Osc_Unsupported, .Webcam_Unavailable, .Model_Missing, .Model_Unreadable, .Model_Texture, .Svg_Missing, .Svg_Unreadable, .Svg_Lost, .Save_Failed, .Save_Approximate, .File_Not_Read, .Open_Failed, .Record_Failed, .Widget_Twice, .Tab_Outside_Tabs, .Key_Unknown, .Return_Nothing, .Memory_Mismatch, .Too_Many_Lights, .Turtle_Flat, .Body_Not_Lasting, .Body_Refused, .Link_Refused, .Picture_Size, .Picture_Too_Big, .Pixels_Unavailable, .Not_A_Canvas, .Canvas_Size, .Shader_Missing, .Shader_Broken, .Shader_Value:
+	case .Index_Out_Of_Range, .Division_By_Zero, .Recursion_Too_Deep, .Runs_Too_Long, .Expect_Failed, .Font_Missing, .Font_Licence, .Image_Missing, .Image_Unreadable, .Movie_Unreadable, .Sound_Missing, .Sound_Unreadable, .Soundfont_Unreadable, .Preset_Missing, .Field_Missing, .Constant_Not_Made, .Sound_Effect_Missing, .Effect_Setting_Unknown, .Midi_Out_Missing, .Input_Unknown, .Osc_Port_Busy, .Udp_Port_Busy, .Udp_Host_Unknown, .Udp_Data_Bad, .Tcp_Port_Busy, .Tcp_Host_Unknown, .Tcp_Unknown_Label, .Tcp_Refused, .Serial_Unknown_Label, .Serial_Refused, .Pin_Unknown_Label, .Pin_Refused, .Websocket_Address_Bad, .Websocket_Unknown_Label, .Websocket_Refused, .Osc_Address_Bad, .Osc_Host_Unknown, .Osc_Unsupported, .Webcam_Unavailable, .Model_Missing, .Model_Unreadable, .Model_Texture, .Svg_Missing, .Svg_Unreadable, .Svg_Lost, .Save_Failed, .Save_Approximate, .File_Not_Read, .Open_Failed, .Record_Failed, .Widget_Twice, .Tab_Outside_Tabs, .Key_Unknown, .Return_Nothing, .Memory_Mismatch, .Too_Many_Lights, .Turtle_Flat, .Body_Not_Lasting, .Body_Refused, .Link_Refused, .Picture_Size, .Picture_Too_Big, .Pixels_Unavailable, .Not_A_Canvas, .Canvas_Size, .Shader_Missing, .Shader_Broken, .Shader_Value:
 		return true
 	case:
 		return false

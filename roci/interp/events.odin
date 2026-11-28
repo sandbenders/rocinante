@@ -110,6 +110,9 @@ event_name :: proc(kind: roci.Happening) -> string {
 	case .Serial_Open: return "serial open"
 	case .Serial_Line: return "serial"
 	case .Serial_Close: return "serial close"
+	case .Firmata_Open: return "firmata open"
+	case .Pin_Change: return "pin"
+	case .Firmata_Close: return "firmata close"
 	case .Midi_Bend:  return "midi bend"
 	case .Midi_Program: return "midi program"
 	case .Midi_Pressure: return "midi pressure"
@@ -246,8 +249,16 @@ event_arg_matches :: proc(p: ^Interp, h: Handler, happening: roci.Happened) -> b
 	want := as_text(eval(p, h.args[0]))
 	p.alloc, p.frame = saved_alloc, saved_frame
 	#partial switch happening.kind {
-	case .Tcp_Open, .Tcp_Line, .Tcp_Close, .Ws_Open, .Ws_Message, .Ws_Close, .Serial_Open, .Serial_Line, .Serial_Close:
+	case .Tcp_Open, .Tcp_Line, .Tcp_Close, .Ws_Open, .Ws_Message, .Ws_Close, .Serial_Open, .Serial_Line, .Serial_Close, .Firmata_Open, .Firmata_Close:
 		return want == happening.tcp.label
+	case .Pin_Change:
+		if want != happening.tcp.label {
+			return false
+		}
+		if len(h.args) > 1 {
+			return pin_event_matches(p, h.args[1], happening)
+		}
+		return true
 	}
 	if happening.kind == .Osc {
 		return oscp.match(want, happening.osc.address)

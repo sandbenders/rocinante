@@ -563,6 +563,28 @@ asset_verbs :: proc(g: ^Gen, e: ^lang.IR, c: lang.IR_Call, args: []string) -> (t
 		return fmt.aprintf("_ = roci.serial_close(%s)", args[0], allocator = context.temp_allocator), false, true
 	case "serial ports":
 		return "rt.text_list(roci.serial_port_names(context.temp_allocator))", true, true
+	case "firmata connect":
+		return fmt.aprintf("_ = roci.firmata_connect(%s, %s, %s)", args[0], maybe_or(g, c.options, "port", `""`), maybe_or(g, c.options, "baud", "57600.0"), allocator = context.temp_allocator), false, true
+	case "firmata close":
+		return fmt.aprintf("_ = roci.firmata_close(%s)", args[0], allocator = context.temp_allocator), false, true
+	case "pin":
+		pin := fmt.tprintf("%s(%s)", "rt.pin_number" if kind_of(g, c.args[1]) == .Number else "rt.pin_text", args[1])
+		if mode := option(c.options, "as"); mode != nil {
+			word, is_word := word_of(mode.args[0])
+			if !is_word {
+				refuse(g, e.span, "`pin` `as` something that is not one of its words")
+				return "", false, true
+			}
+			return fmt.aprintf("_ = roci.firmata_pin_mode(%s, %s, .%s)", args[0], pin, capitalise(word), allocator = context.temp_allocator), false, true
+		}
+		if to := option(c.options, "to"); to != nil {
+			value := expr(g, to.args[0])
+			if kind_of(g, to.args[0]) == .Boolean {
+				value = fmt.tprintf("(100.0 if %s else 0.0)", value)
+			}
+			return fmt.aprintf("_ = roci.firmata_pin_write(%s, %s, %s)", args[0], pin, value, allocator = context.temp_allocator), false, true
+		}
+		return fmt.aprintf("roci.firmata_pin_read(%s, %s)", args[0], pin, allocator = context.temp_allocator), true, true
 	case "websocket connect":
 		return fmt.aprintf("_ = roci.websocket_connect(%s, %s)", args[0], maybe_or(g, c.options, "to", `""`), allocator = context.temp_allocator), false, true
 	case "websocket send":

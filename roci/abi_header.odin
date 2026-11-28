@@ -151,6 +151,9 @@ ABI_LANGUAGE := [?]Abi_Language{
 	{"serial open", "roci_serial_open", ""},
 	{"serial send", "roci_serial_send", ""},
 	{"serial close", "roci_serial_close", ""},
+	{"firmata connect", "roci_firmata_connect", ""},
+	{"firmata close", "roci_firmata_close", ""},
+	{"pin", "roci_pin_mode roci_pin_write roci_pin_read", ""},
 	{"serial ports", "roci_serial_port_count roci_serial_port_name", ""},
 	{"tcp connect", "roci_tcp_connect", ""},
 	{"tcp listen", "roci_tcp_listen", ""},
@@ -450,6 +453,7 @@ abi_table_init :: proc "contextless" () {
 	abi_udp_group(&all)
 	abi_tcp_group(&all)
 	abi_serial_group(&all)
+	abi_firmata_group(&all)
 	abi_websocket_group(&all)
 	ABI_TABLE = all[:]
 }
@@ -641,7 +645,10 @@ typedef struct {
 typedef enum { ROCI_KEY_DOWN, ROCI_MOUSE_DOWN, ROCI_MOUSE_UP, ROCI_TOUCH_DOWN, ROCI_TOUCH_UP, ROCI_RESIZE, ROCI_MOVE, ROCI_FOCUS,
 	ROCI_MIDI_DOWN = 9, ROCI_MIDI_UP, ROCI_MIDI_CONTROL, ROCI_OSC, ROCI_MIDI_BEND, ROCI_MIDI_PROGRAM, ROCI_MIDI_PRESSURE, ROCI_MIDI_START, ROCI_MIDI_STOP,
 	ROCI_ACTION_PRESS, ROCI_ACTION_RELEASE, ROCI_UDP = 20, ROCI_TCP_OPEN, ROCI_TCP_LINE, ROCI_TCP_CLOSE, ROCI_WEBSOCKET_OPEN, ROCI_WEBSOCKET, ROCI_WEBSOCKET_CLOSE,
-	ROCI_ZONE_ENTER, ROCI_ZONE_LEAVE, ROCI_SERIAL_OPEN, ROCI_SERIAL_LINE, ROCI_SERIAL_CLOSE } roci_event_kind;
+	ROCI_ZONE_ENTER, ROCI_ZONE_LEAVE, ROCI_SERIAL_OPEN, ROCI_SERIAL_LINE, ROCI_SERIAL_CLOSE, ROCI_FIRMATA_OPEN, ROCI_PIN, ROCI_FIRMATA_CLOSE } roci_event_kind;
+
+/* A pin of a board is a number from 0 (13 is an Uno's LED), or ROCI_A(n) for the analog input An (ROCI_A(0) is A0). */
+#define ROCI_A(n) (1000 + (n))
 
 /* What a MIDI event says: the note (60 is middle C) and its velocity (0 to 100) for a key, the controller and its
  * value (0 to 100) for a knob or fader, the pitch wheel (bend, -100 to 100), the instrument chosen (program, 0 to
@@ -660,7 +667,7 @@ typedef struct { const char *address, *from, *text; double value; const roci_val
  * runs. */
 typedef struct { int to; const char *from; int port; const unsigned char *data; int size; const char *text; } roci_udp;
 
-/* What happened on a connection, a web socket or a serial port (kinds 21 to 31; for a serial port from is its name): the label it was made under, the line or message of text that
+/* What happened on a connection, a web socket or a serial port (kinds 21 to 34; for a serial port from is its name, for a pin client is its number, from its name and text its reading): the label it was made under, the line or message of text that
  * arrived (or why the connection ended; empty for an opened one), who is at the other end and which client of a server it was (from 1).
  * Valid only while the handler runs. */
 typedef struct { const char *label, *text, *from; int client; } roci_tcp;

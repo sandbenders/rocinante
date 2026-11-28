@@ -1,0 +1,8 @@
+firmata connect "uno"
+
+on firmata open "uno" [
+  pin "uno" 13 as output
+  print "the board is ready"
+]
+
+on firmata close "uno" [ print received.text ]

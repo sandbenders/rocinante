@@ -1,0 +1,4 @@
+status: text
+ports: a list of text
+linked: true or false
+knob: a number

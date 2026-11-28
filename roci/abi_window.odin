@@ -318,7 +318,7 @@ abi_touch :: proc "c" (index: c.int) -> Abi_Touch {
 // ---- events ----
 
 Abi_Event :: struct {
-	kind:   c.int, // 0 key, 1 mouse down, 2 mouse up, 3 touch down, 4 touch up, 5 resize, 6 move, 7 focus, 9 midi down, 10 midi up, 11 midi control, 12 osc, 13 midi bend, 14 midi program, 15 midi pressure, 16 midi start, 17 midi stop, 18 press, 19 release, 20 udp, 21 tcp open, 22 tcp line, 23 tcp close, 24 websocket open, 25 websocket, 26 websocket close, 27 zone enter, 28 zone leave, 29 serial open, 30 serial, 31 serial close
+	kind:   c.int, // 0 key, 1 mouse down, 2 mouse up, 3 touch down, 4 touch up, 5 resize, 6 move, 7 focus, 9 midi down, 10 midi up, 11 midi control, 12 osc, 13 midi bend, 14 midi program, 15 midi pressure, 16 midi start, 17 midi stop, 18 press, 19 release, 20 udp, 21 tcp open, 22 tcp line, 23 tcp close, 24 websocket open, 25 websocket, 26 websocket close, 27 zone enter, 28 zone leave, 29 serial open, 30 serial, 31 serial close, 32 firmata open, 33 pin, 34 firmata close
 	window: c.int,
 	name:   cstring, // the key's name, or the mouse button's
 	finger: Abi_Touch,
@@ -392,7 +392,7 @@ abi_handlers: [dynamic]Abi_Handler
 @(private)
 abi_is_link_event :: proc(kind: Happening) -> bool {
 	#partial switch kind {
-	case .Tcp_Open, .Tcp_Line, .Tcp_Close, .Ws_Open, .Ws_Message, .Ws_Close, .Serial_Open, .Serial_Line, .Serial_Close:
+	case .Tcp_Open, .Tcp_Line, .Tcp_Close, .Ws_Open, .Ws_Message, .Ws_Close, .Serial_Open, .Serial_Line, .Serial_Close, .Firmata_Open, .Pin_Change, .Firmata_Close:
 		return true
 	}
 	return false
@@ -433,6 +433,9 @@ abi_event_name :: proc(kind: Happening) -> string {
 	case .Serial_Open: return "serial open"
 	case .Serial_Line: return "serial"
 	case .Serial_Close: return "serial close"
+	case .Firmata_Open: return "firmata open"
+	case .Pin_Change: return "pin"
+	case .Firmata_Close: return "firmata close"
 	}
 	return ""
 }

@@ -44,6 +44,9 @@ Happening :: enum u8 {
 	Serial_Open, // a serial port was opened
 	Serial_Line, // a line of text arrived on a serial port
 	Serial_Close, // a serial port ended, or could not be opened
+	Firmata_Open, // a board answered and told what its pins can do
+	Pin_Change, // a pin of a board reads something new
+	Firmata_Close, // a board is gone, or never answered
 }
 
 Happened :: struct {

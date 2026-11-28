@@ -1,0 +1,8 @@
+── A pin needs a speed ───────────────────────────────── sketch.roci:1:1
+
+1 │ firmata connect "uno" baud 57600.5
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+A speed is a whole number of bits a second, and StandardFirmata's is 57600. Nothing was done, and the sketch goes on.
+
+For example:  firmata connect "uno" baud 57600
