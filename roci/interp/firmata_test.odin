@@ -4,6 +4,7 @@ package interp
 import "core:testing"
 
 import "../"
+import "../platform"
 
 // What an Uno-like board says when asked: its sketch, then eighteen pins (2 to 13 digital, 3, 5, 6, 9, 10 and 11 PWM, 9 and 10 servos, 14 to 17
 // the analog inputs A0 to A3) and which are analog.
@@ -206,5 +207,16 @@ test_the_arduino_example_sets_its_pins_when_the_board_answers_and_follows_the_kn
 	roci.step()
 	testing.expect_value(t, as_number(global_named(p, "knob")), 100)
 	testing.expect(t, has_run(written(), {0xF5, 13, 0}), "the LED is off: no button of the mouse is down")
+	testing.expect(t, !has_run(written(), {0xF5, 13, 1}))
+	// the left arrow key is not the mouse button
+	window := platform.Window_Id(first_window())
+	roci.step({platform.Key_Changed{window = window, scancode = .LEFT, down = true}})
+	roci.step()
+	testing.expect(t, !has_run(written(), {0xF5, 13, 1}), "the left arrow does not light the LED")
+	roci.step({platform.Key_Changed{window = window, scancode = .LEFT, down = false}})
+	// the left button of the mouse does, for as long as it is held
+	roci.step({platform.Mouse_Button_Changed{window = window, button = .Left, down = true}})
+	roci.step()
+	testing.expect(t, has_run(written(), {0xF5, 13, 1}), "the LED is on while the left mouse button is held")
 	testing.expect_value(t, len(p.errors), 0)
 }

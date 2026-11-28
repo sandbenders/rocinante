@@ -36,7 +36,7 @@ on firmata close "uno" [
 draw [
   background 24
   if linked [
-    pin "uno" 13 to (held "left")
+    pin "uno" 13 to (held "mouse left")
     pin "uno" 9 to (mouse.x / width * 100)
   ]
   knob = pin "uno" "A0"
