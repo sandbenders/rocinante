@@ -29,7 +29,7 @@ Type_Kind :: enum u8 {
 	List,     // `a` is the element's type
 	Table,    // `a` is the type of its values (its keys are text)
 	Record,   // `a` is the shape's number
-	Boxed,    // the fallback for what inference cannot decide: any value, checked while the sketch runs
+	Boxed,    // the fallback for what inference cannot decide: any value, checked while the sketch runs; `a` is 0, or one more than the number of the place it began (`Types.origins`)
 	Variable, // `a` is the variable's number
 }
 
@@ -42,6 +42,14 @@ Types :: struct {
 	items:    [dynamic]Type,
 	bindings: [dynamic]Type_Id, // by variable number; 0 while not bound (id 0 is Error)
 	shapes:   [dynamic]Shape,
+	origins:  [dynamic]Mix_Origin, // where each kind of mix began, by the number a Boxed type carries (less one)
+}
+
+// Where a mix of values began and why, so what is said about a list that holds a mix can point at the place and not only at the list.
+// The span is empty when the mix comes from no line of the sketch (a data file, what is sent to a window).
+Mix_Origin :: struct {
+	span:   Span,
+	reason: string,
 }
 
 // A field of a record shape and what it holds.
@@ -75,7 +83,7 @@ T_IMAGE :: Type_Id(10)
 T_SOUND :: Type_Id(11)
 
 types_init :: proc(allocator := context.allocator) -> Types {
-	ts := Types{items = make([dynamic]Type, allocator), bindings = make([dynamic]Type_Id, allocator), shapes = make([dynamic]Shape, allocator)}
+	ts := Types{items = make([dynamic]Type, allocator), bindings = make([dynamic]Type_Id, allocator), shapes = make([dynamic]Shape, allocator), origins = make([dynamic]Mix_Origin, allocator)}
 	for kind in ([]Type_Kind{.Error, .None, .Number, .Text, .Boolean, .Colour, .Gradient, .Window, .Block, .Boxed, .Image, .Sound}) {
 		append(&ts.items, Type{kind = kind})
 	}
@@ -91,6 +99,32 @@ intern :: proc(ts: ^Types, kind: Type_Kind, a := 0) -> Type_Id {
 	}
 	append(&ts.items, Type{kind = kind, a = a})
 	return Type_Id(len(ts.items) - 1)
+}
+
+// A mix of values that began here, for this reason: the Boxed type of its own that remembers it. The same place and reason give the
+// same type, and every Boxed type is a mix as far as checking goes, so only what is said about it differs.
+mix_at :: proc(ts: ^Types, span: Span, reason: string) -> Type_Id {
+	for origin, i in ts.origins {
+		if origin.span == span && origin.reason == reason {
+			return intern(ts, .Boxed, i + 1)
+		}
+	}
+	append(&ts.origins, Mix_Origin{span = span, reason = strings.clone(reason, ts.origins.allocator)}) // the reason may be made in temporary memory
+	return intern(ts, .Boxed, len(ts.origins))
+}
+
+// Where the mix a type holds began, if it is known: the type is a mix, or a list or table of one.
+mix_origin_of :: proc(ts: ^Types, id: Type_Id) -> (origin: Mix_Origin, found: bool) {
+	item := ts.items[resolve(ts, id)]
+	#partial switch item.kind {
+	case .List, .Table:
+		return mix_origin_of(ts, Type_Id(item.a))
+	case .Boxed:
+		if item.a > 0 && item.a <= len(ts.origins) {
+			return ts.origins[item.a - 1], true
+		}
+	}
+	return
 }
 
 vector_of :: proc(ts: ^Types, size: int) -> Type_Id {

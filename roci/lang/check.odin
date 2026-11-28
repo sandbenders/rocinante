@@ -603,7 +603,7 @@ check_stmt :: proc(c: ^Checker, s: ^Stmt) -> ^IR_Stmt {
 		case .Variable:
 			unify(c.types, list.type, list_of(c.types, element))
 		case .Error, .Boxed:
-			element = T_BOXED if kind_of(c.types, list.type) == .Boxed else T_ERROR
+			element = resolve(c.types, list.type) if kind_of(c.types, list.type) == .Boxed else T_ERROR
 		case:
 			// A table is walked by its names: `for each name in (keys counts)`.
 			walk_as := fmt.tprintf("(keys %s)", text_at(c, k.list.span)) if kind_of(c.types, list.type) == .Table else "[ 1 2 3 ]"
@@ -1260,6 +1260,7 @@ Pending_Field :: struct {
 	base: Type_Id,
 	name: string,
 	type: Type_Id,
+	span: Span,
 }
 
 // Settles the fields read from values that had no kind yet, now that the whole sketch has been read: a value that is a
@@ -1288,7 +1289,7 @@ settle_fields :: proc(c: ^Checker) {
 	}
 	for p in c.pending_fields {
 		if kind_of(c.types, p.type) == .Variable {
-			unify(c.types, p.type, T_BOXED)
+			unify(c.types, p.type, mix_at(c.types, p.span, fmt.tprintf("`%s` is read from a value whose kind the checker never learns", p.name)))
 		}
 	}
 	clear(&c.pending_fields)
@@ -1348,10 +1349,10 @@ check_field :: proc(c: ^Checker, base: ^IR, part: string, span: Span) -> ^IR {
 		// the field is a place of its own whose kind is settled once the value's is, not a mix of values for ever,
 		// which would spread through everything that field is put into.
 		type := fresh(c.types)
-		append(&c.pending_fields, Pending_Field{base = base.type, name = part, type = type})
+		append(&c.pending_fields, Pending_Field{base = base.type, name = part, type = type, span = span})
 		return new_ir(c, base.span, type, IR_Field{base = base, name = part})
 	case .Boxed, .Error:
-		return new_ir(c, base.span, T_BOXED if item.kind != .Error else T_ERROR, IR_Field{base = base, name = part})
+		return new_ir(c, base.span, resolved if item.kind == .Boxed else T_ERROR, IR_Field{base = base, name = part})
 	}
 	note(c, .Bad_Field, span, part, describe(c.types, resolved), "Only vectors and colors have parts here.", fix(c, Span{span.file, span.start - 1, span.end}, ""))
 	return error_ir(c, base.span)
@@ -1660,7 +1661,7 @@ osc_type :: proc(c: ^Checker) -> Type_Id {
 		add_field(c.types, shape, "from", T_TEXT)
 		add_field(c.types, shape, "text", T_TEXT)
 		add_field(c.types, shape, "value", T_NUMBER)
-		add_field(c.types, shape, "args", list_of(c.types, T_BOXED))
+		add_field(c.types, shape, "args", list_of(c.types, mix_at(c.types, Span{}, "`args` holds every value a message carried, which may be of different kinds")))
 	}
 	return record_of(c.types, shape)
 }

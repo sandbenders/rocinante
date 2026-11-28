@@ -7,6 +7,8 @@
 // senders knows its type too.
 package lang
 
+import "core:fmt"
+
 // The name a `send` or a handler names its window by, or "*" when it is anything
 // else (a call, a list item): such a send could reach any window.
 @(private)
@@ -44,10 +46,10 @@ message_type :: proc(c: ^Checker, key: string) -> Type_Id {
 	star, has_star := c.msg_types["*"]
 	switch {
 	case c.msg_mixed[key] || c.msg_mixed["*"]:
-		return T_BOXED
+		return mix_at(c.types, Span{}, fmt.tprintf("the windows are sent different kinds of values (`%s`)", key))
 	case has_own && has_star:
 		if !unify(c.types, own, star) {
-			return T_BOXED
+			return mix_at(c.types, Span{}, fmt.tprintf("`%s` and what is sent to every window are of different kinds", key))
 		}
 		return own
 	case has_own:

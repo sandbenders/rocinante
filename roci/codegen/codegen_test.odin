@@ -133,6 +133,20 @@ test_list_blocks_become_procedures_with_plain_loops :: proc(t: ^testing.T) {
 }
 
 @(test)
+test_a_shared_list_of_a_mix_says_where_the_mix_began :: proc(t: ^testing.T) {
+	// a list written with items of different kinds
+	refused_for(t, "nums = [ 1 2 ]\nmixed = [ 1 \"a\" ]\nnums = mixed\n", "the mix began at line 2, column 9: the items of this list are of different kinds")
+	// the mix kept through a field
+	refused_for(t, "box = { items: [ 1 \"a\" ] }\nnums = [ 1 2 ]\nnums = box.items\n", "the mix began at line 1, column 16: the items of this list are of different kinds")
+	// and through an item taken out of it and put in a new list
+	refused_for(t, "m = [ 1 \"a\" ]\nv = item 1 of m\nlst = [ v v ]\nnums = [ 1 2 ]\nnums = lst\n", "the mix began at line 1, column 5: the items of this list are of different kinds")
+	// the other way round: a list of one kind put in a name that holds a mix
+	refused_for(t, "mixed = [ 1 \"a\" ]\nnums = [ 1 2 ]\nmixed = nums\n", "the mix began at line 1, column 9: the items of this list are of different kinds")
+	// a mix that comes from no line of the sketch says what it is instead
+	refused_for(t, "nums = [ 1 2 ]\non osc \"/x\" [\n  nums = osc.args\n]\n", "the mix began where `args` holds every value a message carried")
+}
+
+@(test)
 test_what_cannot_be_compiled_yet_is_refused_with_its_name_and_never_half_done :: proc(t: ^testing.T) {
 	refused_for(t, "xs = [ 1 \"a\" ]\nys = xs\nzs = [ 1 2 ]\nys = zs\nprint (collect ys [ it ])\n", "is shared with")
 	// the two lists are named, with where each starts and what it holds, and the problem is marked so `roci check` can say it

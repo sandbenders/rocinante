@@ -346,7 +346,7 @@ check_taught_call :: proc(c: ^Checker, e: ^Expr, k: Call, as_stmt: bool) -> ^IR 
 	}
 	if !known {
 		// Taught in another file: its body is not here to check.
-		return new_ir(c, e.span, T_BOXED, IR_Call{taught = k.taught, args = args[:], options = options[:]})
+		return new_ir(c, e.span, mix_at(c.types, e.span, "this verb is taught in another file, so what it gives is not known here"), IR_Call{taught = k.taught, args = args[:], options = options[:]})
 	}
 	arg_types := make([]Type_Id, len(args), context.temp_allocator)
 	for a, i in args {
@@ -355,7 +355,7 @@ check_taught_call :: proc(c: ^Checker, e: ^Expr, k: Call, as_stmt: bool) -> ^IR 
 			// A verb that calls itself with a bigger value each time (`learn f x [ f [ x ] ]`) would
 			// have a version for every size, for ever: past this depth the values are mixed, as
 			// where inference cannot decide, and the one version that makes calls itself.
-			arg_types[i] = T_BOXED
+			arg_types[i] = mix_at(c.types, e.span, "this verb calls itself with a bigger value each time")
 		}
 	}
 	inst := instantiate(c, decl, arg_types, false)

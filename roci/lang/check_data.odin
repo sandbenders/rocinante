@@ -48,7 +48,7 @@ data_load_type :: proc(c: ^Checker, e: ^Expr, name: ^IR, options: []IR_Option) -
 		return T_TEXT, true
 	}
 	if data_reader == nil {
-		return T_BOXED, true
+		return mix_at(c.types, name.span, "the data file is not read here, so what it holds is not known"), true
 	}
 	// the sheet of a spreadsheet is part of what is read
 	sheet := ""
@@ -57,7 +57,7 @@ data_load_type :: proc(c: ^Checker, e: ^Expr, name: ^IR, options: []IR_Option) -
 			if text, is_literal := o.args[0].kind.(IR_Text); is_literal {
 				sheet = text.value
 			} else {
-				return T_BOXED, true
+				return mix_at(c.types, name.span, "the sheet of the data file is worked out while the sketch runs"), true
 			}
 		}
 	}
@@ -114,7 +114,7 @@ type_of_datum :: proc(c: ^Checker, d: data.Datum, path: string) -> Type_Id {
 		inner := strings.concatenate({path, "[]"}, context.temp_allocator)
 		for item in x {
 			if !unify(c.types, element, type_of_datum(c, item, inner)) {
-				element = T_BOXED
+				element = mix_at(c.types, Span{}, fmt.tprintf("the items of `%s` in the data file are of different kinds", path))
 			}
 		}
 		return list_of(c.types, element)
@@ -137,5 +137,5 @@ type_of_datum :: proc(c: ^Checker, d: data.Datum, path: string) -> Type_Id {
 		}
 		return record_of(c.types, shape)
 	}
-	return T_BOXED
+	return mix_at(c.types, Span{}, fmt.tprintf("`%s` in the data file is a value the checker does not read", path))
 }

@@ -116,7 +116,7 @@ check_list :: proc(c: ^Checker, e: ^Expr, k: List_Lit) -> ^IR {
 	}
 	// Different kinds in one list are allowed: the list holds mixed values.
 	if mixed {
-		element = T_BOXED
+		element = mix_at(c.types, e.span, "the items of this list are of different kinds")
 	}
 	return new_ir(c, e.span, list_of(c.types, element), IR_List{items = items[:]})
 }
@@ -132,7 +132,7 @@ check_unary :: proc(c: ^Checker, e: ^Expr, k: Unary) -> ^IR {
 	case .Variable:
 		unify(c.types, operand.type, T_BOOLEAN if k.op == .Not else T_NUMBER)
 	case .Boxed:
-		return new_ir(c, e.span, T_BOXED, IR_Unary{op = k.op, operand = operand})
+		return new_ir(c, e.span, resolve(c.types, operand.type), IR_Unary{op = k.op, operand = operand})
 	case .Boolean:
 		if k.op == .Not {
 			return new_ir(c, e.span, T_BOOLEAN, IR_Unary{op = k.op, operand = operand})
@@ -211,7 +211,7 @@ binary_type :: proc(c: ^Checker, op: Binary_Op, l, r: Type_Id) -> (Type_Id, bool
 		return resolve(c.types, l), true
 	}
 	if lk == .Boxed || rk == .Boxed {
-		return T_BOXED, true
+		return resolve(c.types, l if lk == .Boxed else r), true
 	}
 	if op == .Add && (lk == .Text || rk == .Text) {
 		return T_TEXT, true

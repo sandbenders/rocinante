@@ -389,7 +389,23 @@ shared_mix_message :: proc(g: ^Gen, e: ^lang.IR, k: lang.IR_Convert) -> string {
 	if from == nil && k.into == nil {
 		have, want = lang.describe(g.types, k.value.type), lang.describe(g.types, e.type)
 	}
-	return fmt.aprintf("%s is shared with %s, and a list cannot be both a mix of values and a list of one kind when the sketch is compiled; make the items of both one kind (look for where the mix starts: an item of a different kind, or a field that is a number in one record and text in another)", have, want, allocator = context.temp_allocator)
+	start := "make the items of both one kind"
+	// the mix is in one of the two lists: where it began is known to the type that holds it
+	origin, found := lang.mix_origin_of(g.types, k.value.type)
+	if !found {
+		origin, found = lang.mix_origin_of(g.types, e.type)
+	}
+	if found {
+		if origin.span.end > origin.span.start {
+			file, line := line_in_file(g.src, origin.span)
+			_, column := position(g.src, origin.span)
+			at := fmt.tprintf("line %d, column %d", line, column) if file == "" else fmt.tprintf("%s, line %d, column %d", file, line, column)
+			start = fmt.tprintf("the mix began at %s: %s; make the items of both one kind", at, origin.reason)
+		} else {
+			start = fmt.tprintf("the mix began where %s; make the items of both one kind", origin.reason)
+		}
+	}
+	return fmt.aprintf("%s is shared with %s, and a list cannot be both a mix of values and a list of one kind when the sketch is compiled; %s", have, want, start, allocator = context.temp_allocator)
 }
 
 // A value that is going to be kept (put in a name, a record or a list): a text made while the frame ran

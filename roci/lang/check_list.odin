@@ -21,7 +21,7 @@ element_of :: proc(c: ^Checker, list: Type_Id) -> Type_Id {
 		unify(c.types, list, list_of(c.types, element))
 		return element
 	case .Boxed:
-		return T_BOXED
+		return resolve(c.types, list)
 	}
 	return T_ERROR
 }
@@ -277,7 +277,7 @@ table_values :: proc(c: ^Checker, table: Type_Id) -> Type_Id {
 		unify(c.types, table, table_of(c.types, values))
 		return values
 	case .Boxed:
-		return T_BOXED
+		return resolve(c.types, table)
 	}
 	return T_ERROR
 }

@@ -95,6 +95,46 @@ test_unify_treats_errors_and_boxed_values_as_fitting_everything :: proc(t: ^test
 }
 
 @(test)
+test_a_mix_remembers_where_it_began :: proc(t: ^testing.T) {
+	ts := types_init(context.temp_allocator)
+	here, there := Span{0, 4, 9}, Span{0, 20, 25}
+	a := mix_at(&ts, here, "one reason")
+	b := mix_at(&ts, there, "one reason")
+	c := mix_at(&ts, here, "another reason")
+	// the same place and reason are the same type, and any other is a type of its own
+	testing.expect_value(t, mix_at(&ts, here, "one reason"), a)
+	testing.expect(t, a != b && a != c && b != c)
+	for type in ([]Type_Id{a, b, c}) {
+		testing.expect_value(t, kind_of(&ts, type), Type_Kind.Boxed)
+	}
+	// the reason is kept even when the text it was made from goes
+	text := fmt.aprintf("made %d", 7)
+	d := mix_at(&ts, there, text)
+	delete(text)
+	origin, found := mix_origin_of(&ts, d)
+	testing.expect(t, found)
+	testing.expect_value(t, origin.reason, "made 7")
+	testing.expect_value(t, origin.span, there)
+	// found through a list, a table and a name that stands for it, and not for what is no mix or has no origin
+	origin, found = mix_origin_of(&ts, list_of(&ts, a))
+	testing.expect(t, found && origin.span == here && origin.reason == "one reason")
+	origin, found = mix_origin_of(&ts, table_of(&ts, list_of(&ts, b)))
+	testing.expect(t, found && origin.span == there)
+	variable := fresh(&ts)
+	testing.expect(t, unify(&ts, variable, a))
+	_, found = mix_origin_of(&ts, variable)
+	testing.expect(t, found)
+	_, found = mix_origin_of(&ts, list_of(&ts, T_NUMBER))
+	testing.expect(t, !found)
+	_, found = mix_origin_of(&ts, T_BOXED)
+	testing.expect(t, !found)
+	// every mix fits every type, whatever its origin
+	testing.expect(t, unify(&ts, a, b))
+	testing.expect(t, unify(&ts, a, T_NUMBER))
+	testing.expect(t, unify(&ts, list_of(&ts, a), list_of(&ts, T_TEXT)))
+}
+
+@(test)
 test_vectors_unify_only_with_the_same_size_and_lists_by_element :: proc(t: ^testing.T) {
 	ts := types_init(context.temp_allocator)
 	v2, v3 := vector_of(&ts, 2), vector_of(&ts, 3)
