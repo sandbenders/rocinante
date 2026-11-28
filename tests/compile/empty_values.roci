@@ -1,0 +1,9 @@
+// A list or table nothing ever put anything in has no kind of item to know, and shows as empty.
+print { empty: [ ] }
+nothing = [ ]
+print nothing
+print (count nothing)
+t = table
+print t
+box = { items: [ ], n: 1 }
+print box

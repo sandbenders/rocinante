@@ -143,8 +143,9 @@ test_a_record_is_shown_by_a_procedure_made_for_its_type :: proc(t: ^testing.T) {
 	// one procedure for a type, however often it is shown
 	twice := compile("r = { hp: 3 }\nprint r\nprint r\nprint [ r ]\n")
 	testing.expect_value(t, strings.count(twice.source, ":: proc(x: ^Record_1, depth: int) -> string"), 1)
-	// what cannot be shown is still refused, by name
-	refused_for(t, "x = table\nprint x\n", "table")
+	// an empty list or table nothing ever put anything in is shown as empty
+	empty := compile("print { items: [ ], n: 1 }\nnothing = table\nprint nothing\n")
+	testing.expectf(t, len(empty.problems) == 0, "an empty list and table are printed: %v", empty.problems)
 }
 
 @(test)
@@ -168,19 +169,19 @@ test_what_cannot_be_compiled_yet_is_refused_with_its_name_and_never_half_done ::
 	refused_for(t, "nums = [ 1 2 ]\nmixed = [ 1 \"a\" ]\nnums = mixed\n", "`mixed` (a list of mixed values, first given a value at line 2) is shared with `nums` (a list of numbers, first given a value at line 1)")
 	result := compile("nums = [ 1 2 ]\nmixed = [ 1 \"a\" ]\nnums = mixed\n")
 	testing.expect(t, len(result.problems) == 1 && result.problems[0].shared, "a shared list of a mix is marked")
-	other := compile("x = table\n")
-	testing.expect(t, len(other.problems) > 0, "a table is refused")
+	other := compile("scene \"a\" [ draw [ scene \"b\" [ ] ] ]\n")
+	testing.expect(t, len(other.problems) > 0, "a scene inside a draw is refused")
 	for problem in other.problems {
-		testing.expect(t, !problem.shared, "a table is not a shared list")
+		testing.expect(t, !problem.shared, "a scene inside a draw is not a shared list")
 	}
 	refused_for(t, "scene \"a\" [ draw [ scene \"b\" [ ] ] ]\n", "another block")
-	refused_for(t, "x = table\n", "table")
+	refused_for(t, "nums = [ 1 2 ]\nmixed = [ 1 \"a\" ]\nnums = mixed\n", "is shared with")
 	refused_for(t, "draw [ push [ circle at 1 1 radius 1 ] ]\nevery 1 second [ draw [ circle at 1 1 radius 1 ] ]\n", "inside another block")
 }
 
 @(test)
 test_every_problem_is_said_not_just_the_first :: proc(t: ^testing.T) {
-	result := compile("scene \"a\" [ draw [ scene \"b\" [ ] ] ]\nx = table\ndraw [ push [ circle at 1 1 radius 1 ] ]\nevery 1 second [ draw [ circle at 1 1 radius 1 ] ]\n")
+	result := compile("scene \"a\" [ draw [ scene \"b\" [ ] ] ]\nnums = [ 1 2 ]\nmixed = [ 1 \"a\" ]\nnums = mixed\ndraw [ push [ circle at 1 1 radius 1 ] ]\nevery 1 second [ draw [ circle at 1 1 radius 1 ] ]\n")
 	testing.expect(t, len(result.problems) >= 3, "three things to say")
 }
 

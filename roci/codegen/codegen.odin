@@ -377,14 +377,14 @@ odin_type :: proc(g: ^Gen, t: lang.Type_Id, span: lang.Span, what: string) -> (n
 	case .Gradient: return "^rt.Gradient_Box", true
 	case .Boxed:   return "rt.Box", true
 	case .Table:
-		value, value_ok := odin_type(g, lang.Type_Id(item.a), span, what)
+		value, value_ok := held_type(g, lang.Type_Id(item.a), span, what)
 		if !value_ok {
 			return "", false
 		}
 		return fmt.aprintf("^rt.Table(%s)", value, allocator = context.temp_allocator), true
 	case .Vector:  return fmt.aprintf("[%d]f64", item.a, allocator = context.temp_allocator), true
 	case .List:
-		element, element_ok := odin_type(g, lang.Type_Id(item.a), span, what)
+		element, element_ok := held_type(g, lang.Type_Id(item.a), span, what)
 		if !element_ok {
 			return "", false
 		}
@@ -396,6 +396,16 @@ odin_type :: proc(g: ^Gen, t: lang.Type_Id, span: lang.Span, what: string) -> (n
 	}
 	refuse(g, span, fmt.tprintf("`%s` holds %s, which compiled sketches cannot hold yet", what, describe_type(g, resolved)))
 	return "", false
+}
+
+// The Odin type of what a list or a table holds. A list nothing was ever added to (`[ ]`, never used) has no kind of item to know, and
+// it has no items either, so it holds numbers.
+@(private)
+held_type :: proc(g: ^Gen, t: lang.Type_Id, span: lang.Span, what: string) -> (name: string, ok: bool) {
+	if lang.kind_of(g.types, t) == .Variable {
+		return "f64", true
+	}
+	return odin_type(g, t, span, what)
 }
 
 @(private)
