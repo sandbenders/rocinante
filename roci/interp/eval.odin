@@ -219,6 +219,12 @@ builtin_value :: proc(it: ^Interp, name: string) -> Value {
 		return roci.the_speakers()
 	case "pmouse":
 		return vec2(roci.pmouse())
+	case "accelerometer":
+		v := roci.accelerometer()
+		return Vec{n = 3, v = {v.x, v.y, v.z, 0}}
+	case "gyroscope":
+		v := roci.gyroscope()
+		return Vec{n = 3, v = {v.x, v.y, v.z, 0}}
 	case "time":
 		return roci.time_now()
 	case "frame":

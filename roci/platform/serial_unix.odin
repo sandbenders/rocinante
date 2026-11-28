@@ -18,24 +18,24 @@ import "core:sys/posix"
 serial_speed :: proc(baud: int) -> (speed: posix.speed_t, ok: bool) {
 	when ODIN_OS == .Linux {
 		switch baud {
-		case 1200:    return 0o11, true
-		case 2400:    return 0o13, true
-		case 4800:    return 0o14, true
-		case 9600:    return 0o15, true
-		case 19200:   return 0o16, true
-		case 38400:   return 0o17, true
-		case 57600:   return 0o10001, true
-		case 115200:  return 0o10002, true
-		case 230400:  return 0o10003, true
-		case 460800:  return 0o10004, true
-		case 500000:  return 0o10005, true
-		case 576000:  return 0o10006, true
-		case 921600:  return 0o10007, true
-		case 1000000: return 0o10010, true
-		case 1500000: return 0o10012, true
-		case 2000000: return 0o10013, true
+		case 1200:    return posix.speed_t(0o11), true
+		case 2400:    return posix.speed_t(0o13), true
+		case 4800:    return posix.speed_t(0o14), true
+		case 9600:    return posix.speed_t(0o15), true
+		case 19200:   return posix.speed_t(0o16), true
+		case 38400:   return posix.speed_t(0o17), true
+		case 57600:   return posix.speed_t(0o10001), true
+		case 115200:  return posix.speed_t(0o10002), true
+		case 230400:  return posix.speed_t(0o10003), true
+		case 460800:  return posix.speed_t(0o10004), true
+		case 500000:  return posix.speed_t(0o10005), true
+		case 576000:  return posix.speed_t(0o10006), true
+		case 921600:  return posix.speed_t(0o10007), true
+		case 1000000: return posix.speed_t(0o10010), true
+		case 1500000: return posix.speed_t(0o10012), true
+		case 2000000: return posix.speed_t(0o10013), true
 		}
-		return 0, false
+		return posix.speed_t(0), false
 	} else {
 		return posix.speed_t(baud), baud > 0
 	}

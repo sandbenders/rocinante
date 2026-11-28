@@ -454,6 +454,7 @@ abi_table_init :: proc "contextless" () {
 	abi_tcp_group(&all)
 	abi_serial_group(&all)
 	abi_firmata_group(&all)
+	abi_motion_group(&all)
 	abi_websocket_group(&all)
 	ABI_TABLE = all[:]
 }

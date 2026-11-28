@@ -1,0 +1,12 @@
+a = accelerometer
+g = gyroscope
+print a
+print g
+print (a.x + a.y + a.z + g.x + g.y + g.z)
+
+draw [
+  if frame is 2 [
+    print accelerometer.z
+    print gyroscope.z
+  ]
+]

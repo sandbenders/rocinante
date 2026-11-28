@@ -1,0 +1,47 @@
+// Tilt: a ball rolls the way the phone is tilted. `accelerometer` is which way gravity pulls on the phone, as three
+// numbers in the units of gravity and the screen's own axes (x to the right, y down, z into the screen), so tilting it
+// to the right makes x positive and the ball roll right, and it follows the screen when it turns to landscape.
+// `gyroscope` is how fast it is turning, in degrees a second, here shown as a needle. A computer has neither (both
+// read { 0, 0, 0 }), so the mouse tilts the picture instead: its distance from the middle of the window is the tilt.
+window size 400 700 title "tilt"
+
+ball = { pos: { 200, 350 }, vel: { 0, 0 } }
+RADIUS = 26
+
+draw [
+  background 24
+  pull = accelerometer
+  if (abs pull.x) + (abs pull.y) + (abs pull.z) is 0 [
+    pull = { (mouse.x - width / 2) / width * 2, (mouse.y - height / 2) / height * 2, 0 }
+  ]
+  ball.vel = (ball.vel + { pull.x, pull.y } * 0.7) * 0.985
+  ball.pos = ball.pos + ball.vel
+  if ball.pos.x < RADIUS [
+    ball.pos = { RADIUS, ball.pos.y }
+    ball.vel = { 0 - ball.vel.x * 0.5, ball.vel.y }
+  ]
+  if ball.pos.x > width - RADIUS [
+    ball.pos = { width - RADIUS, ball.pos.y }
+    ball.vel = { 0 - ball.vel.x * 0.5, ball.vel.y }
+  ]
+  if ball.pos.y < RADIUS [
+    ball.pos = { ball.pos.x, RADIUS }
+    ball.vel = { ball.vel.x, 0 - ball.vel.y * 0.5 }
+  ]
+  if ball.pos.y > height - RADIUS [
+    ball.pos = { ball.pos.x, height - RADIUS }
+    ball.vel = { ball.vel.x, 0 - ball.vel.y * 0.5 }
+  ]
+  fill gold
+  circle at ball.pos radius RADIUS
+  // the needle turns as the phone turns about the line of sight, 90 degrees for 90 degrees a second
+  push [
+    move { width / 2, 60 }
+    turn gyroscope.z
+    stroke tomato
+    thickness 4
+    line from { 0, 0 } to { 0, 0 - 30 }
+  ]
+  fill 150
+  text ("gravity " + (round (pull.x * 100) / 100) + " " + (round (pull.y * 100) / 100)) at 20 (height - 30) size 16
+]

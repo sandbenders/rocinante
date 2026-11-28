@@ -1,0 +1,3 @@
+ball: a record with pos and vel
+RADIUS: a number
+pull: a vector of 3 numbers

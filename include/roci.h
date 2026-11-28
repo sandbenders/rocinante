@@ -1808,6 +1808,12 @@ int roci_pin_write(const char *label, int pin, double value);
 /* What a pin reads now: 0 or 100 for a digital input, 0 to 100 for an analog one, what was last written for an output; 0 for a board that has not answered, or a pin it does not have. */
 double roci_pin_read(const char *label, int pin);
 
+/* Which way gravity pulls on a phone or a tablet, in the units of gravity and the screen's own axes (x to the right, y down, z into the screen): { 0, 0, 1 } lying flat and face up, { 0, 1, 0 } held upright, a positive x when tilted to the right. It follows the screen when it turns to landscape. { 0, 0, 0 } on a computer, which has no accelerometer. */
+roci_vec3 roci_accelerometer(void);
+
+/* How fast a phone or a tablet is turning, in degrees a second about the screen's own axes (x to the right, y down, z into the screen, clockwise as the person sees it positive about z). { 0, 0, 0 } on a computer, which has no gyroscope. */
+roci_vec3 roci_gyroscope(void);
+
 /* Makes a connection to a web socket address (ws:// or wss://) under a label of up to 64 letters, as a thread does: nothing waits, and "websocket open" says when it is made or "websocket close" why it could not be. The same label to the same address is left alone, to another address replaces it. Gives 1 when it is under way, and 0 when the label or the address is not valid or as many web sockets as a sketch may have are open. */
 int roci_websocket_connect(const char *label, const char *address);
 

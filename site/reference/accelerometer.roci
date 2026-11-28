@@ -1,0 +1,9 @@
+ball = { 200, 150 }
+speed = { 0, 0 }
+
+draw [
+  background 20
+  speed = (speed + { accelerometer.x, accelerometer.y } * 0.7) * 0.985
+  ball = ball + speed
+  circle at ball radius 26 fill gold
+]

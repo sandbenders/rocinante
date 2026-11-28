@@ -81,7 +81,7 @@ KEYWORDS := [?]string{
 
 // Built-in values: names that stand for a value and take no arguments.
 VALUES := [?]string{
-	"anywhere", "chosen", "clipboard", "false", "finger", "fps", "frame", "gamepad", "gamepads", "height", "joysticks", "key", "language", "mic", "midi", "mouse", "osc", "packet", "pi", "platform", "pmouse", "pressed", "received", "reply", "safe", "scene", "screens", "speakers", "tau", "time", "touches", "true", "turtle", "webcam", "wheel", "width",
+	"accelerometer", "anywhere", "chosen", "clipboard", "false", "finger", "fps", "frame", "gamepad", "gamepads", "gyroscope", "height", "joysticks", "key", "language", "mic", "midi", "mouse", "osc", "packet", "pi", "platform", "pmouse", "pressed", "received", "reply", "safe", "scene", "screens", "speakers", "tau", "time", "touches", "true", "turtle", "webcam", "wheel", "width",
 }
 
 // What each built-in value is, for the checker. `size` is
@@ -94,7 +94,9 @@ Value_Def :: struct {
 }
 
 VALUE_DEFS := [?]Value_Def{
+	{"accelerometer", .Vector, 3, "Which way gravity pulls on a phone or a tablet, and how hard it is shaken, as three numbers in the units of gravity and the screen's own axes: x to the right, y down, z into the screen. Lying flat and face up it is { 0, 0, 1 }, held upright in front of you it is { 0, 1, 0 }, and tilted to the right x is positive, so a ball that moves by `accelerometer.x` and `accelerometer.y` rolls the way the phone is tilted. It follows the screen when it turns to landscape. A computer has no accelerometer and reads { 0, 0, 0 }, as does a phone's headless run."},
 	{"anywhere", .Vector, 2, "A random point in the window, different each time it is read."},
+	{"gyroscope", .Vector, 3, "How fast a phone or a tablet is turning, as three numbers in degrees a second about the screen's own axes: x to the right, y down, z into the screen, a turn that looks clockwise to you being positive about z (as `turn` counts). It follows the screen when it turns to landscape. A computer has no gyroscope and reads { 0, 0, 0 }."},
 	{"reply", .Record, 0, "The answer a `fetch` block runs for: `reply.status` (the number the server answered with, 0 when nothing came), `reply.ok` (true for a status from 200 to 299), `reply.text` (what came, as text), `reply.problem` (why nothing came, empty otherwise) and `reply.picture` (what came as a picture, when the fetch said `as picture`). Outside a `fetch` block it is an answer with a status of 0."},
 	{"chosen", .Text, 0, "The path the player chose, inside the block of an `ask file`, `ask folder` or `ask save`: the whole path, with the folders it is in. It is empty text anywhere else."},
 	{"clipboard", .Text, 0, "The text on the computer's clipboard, empty when there is none or when it holds something that is not text: `pasted = clipboard`. `copy to clipboard` puts text there."},

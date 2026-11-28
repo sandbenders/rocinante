@@ -51,7 +51,7 @@ REFERENCE_SECTIONS := []Reference_Section{
 		"scene", "go", "visit", "return",
 	}},
 	{"Input", "The mouse, the keyboard, fingers, gamepads and joysticks, as values a sketch reads.", {
-		"mouse", "pmouse", "pressed", "wheel", "key", "held", "finger", "touches", "gamepad", "gamepads", "joysticks", "rumble", "bind", "direction",
+		"mouse", "pmouse", "accelerometer", "gyroscope", "pressed", "wheel", "key", "held", "finger", "touches", "gamepad", "gamepads", "joysticks", "rumble", "bind", "direction",
 	}},
 	{"Time and animation", "Time, frames, and values that move smoothly from one place to another.", {
 		"time", "frame", "fps", "tween", "ease",

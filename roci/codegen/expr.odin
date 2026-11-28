@@ -150,6 +150,8 @@ builtin :: proc(g: ^Gen, e: ^lang.IR, name: string) -> string {
 	case "height":  return "roci.height()"
 	case "mouse":   return "roci.mouse()"
 	case "pmouse":  return "roci.pmouse()"
+	case "accelerometer": return "roci.accelerometer()"
+	case "gyroscope": return "roci.gyroscope()"
 	case "wheel":   return "roci.wheel()"
 	case "time":    return "roci.time_now()"
 	case "frame":   return "f64(roci.frame_count())"

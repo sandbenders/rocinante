@@ -1,0 +1,10 @@
+draw [
+  background 20
+  push [
+    move { 200, 150 }
+    turn gyroscope.z
+    stroke tomato
+    thickness 4
+    line from { 0, 0 } to { 0, -60 }
+  ]
+]
