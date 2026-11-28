@@ -366,6 +366,32 @@ list_element :: proc(g: ^Gen, list: lang.Type_Id) -> lang.Type_Id {
 	return lang.Type_Id(g.types.items[lang.resolve(g.types, list)].a)
 }
 
+// What is said when a list is shared between a place that holds a mix of values and one that holds one kind (the interpreter
+// does not mind; the compiled sketch keeps the two differently, so one list cannot be both): the two lists by name, where each
+// is first given a value, and what each holds.
+@(private)
+shared_mix_message :: proc(g: ^Gen, e: ^lang.IR, k: lang.IR_Convert) -> string {
+	named :: proc(g: ^Gen, sym: ^lang.Symbol, type: lang.Type_Id) -> string {
+		what := lang.describe(g.types, type)
+		if sym == nil {
+			return what
+		}
+		file, line := line_in_file(g.src, sym.first_write)
+		place := fmt.tprintf("line %d", line) if file == "" else fmt.tprintf("%s, line %d", file, line)
+		return fmt.tprintf("`%s` (%s, first given a value at %s)", sym.name, what, place)
+	}
+	from: ^lang.Symbol
+	#partial switch inner in k.value.kind {
+	case lang.IR_Load:
+		from = inner.symbol
+	}
+	have, want := named(g, from, k.value.type), named(g, k.into, e.type)
+	if from == nil && k.into == nil {
+		have, want = lang.describe(g.types, k.value.type), lang.describe(g.types, e.type)
+	}
+	return fmt.aprintf("%s is shared with %s, and a list cannot be both a mix of values and a list of one kind when the sketch is compiled; make the items of both one kind (look for where the mix starts: an item of a different kind, or a field that is a number in one record and text in another)", have, want, allocator = context.temp_allocator)
+}
+
 // A value that is going to be kept (put in a name, a record or a list): a text made while the frame ran
 // is copied into memory that lasts, the way the interpreter copies it into the sketch's long memory.
 @(private)
@@ -397,7 +423,7 @@ convert :: proc(g: ^Gen, e: ^lang.IR, k: lang.IR_Convert) -> string {
 		// is right for a list made on the spot and wrong for one that is shared, so that is said
 		#partial switch inner in k.value.kind {
 		case lang.IR_Load, lang.IR_Field:
-			refuse(g, e.span, "a list shared between a place that holds a mix of values and one that holds one kind")
+			append(&g.problems, Problem{span = e.span, what = shared_mix_message(g, e, k), shared = true})
 			return "nil"
 		}
 		from, to := list_element(g, k.value.type), list_element(g, e.type)

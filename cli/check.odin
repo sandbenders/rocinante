@@ -5,6 +5,7 @@
 package main
 
 import "../roci/folder"
+import "../roci/codegen"
 import "../roci/lang"
 import "../roci/registry"
 import "../tools/term"
@@ -49,6 +50,21 @@ check_files :: proc(name: string, files: []lang.File_Text, show_tree: bool, show
 		case .Hint:    result.hints += 1
 		}
 	}
+	// A sketch the checker accepts and the interpreter runs may still share a list between a place that holds a mix of values and one that
+	// holds one kind, which a compiled sketch cannot do: it is said here, so it is not found out when the sketch is packaged.
+	if result.errors == 0 {
+		generated := codegen.generate(&checked.program, src, codegen.Options{sketch = "check"}, allocator)
+		shared := make([dynamic]codegen.Problem, allocator)
+		for problem in generated.problems {
+			if problem.shared {
+				append(&shared, problem)
+			}
+		}
+		if len(shared) > 0 {
+			result.warnings += len(shared)
+			result.report = strings.concatenate({result.report, "\n" if result.report != "" else "", say_shared_lists(shared[:], src, allocator)}, allocator)
+		}
+	}
 	if show_tree {
 		result.tree = lang.dump(src, checked.parsed.program, allocator)
 	}
@@ -57,6 +73,23 @@ check_files :: proc(name: string, files: []lang.File_Text, show_tree: bool, show
 	}
 	result.summary = summarise(name, result)
 	return result
+}
+
+// The lists a compiled sketch cannot share, a message each: the sketch runs, but `roci run --compile` and `roci package` would refuse it.
+@(private)
+say_shared_lists :: proc(problems: []codegen.Problem, src: lang.Source, allocator := context.temp_allocator) -> string {
+	b := strings.builder_make(allocator)
+	fmt.sbprintf(&b, "This sketch runs, but it cannot be compiled yet: a list is shared between a place that holds a mix of values and one that holds one kind.\n\n")
+	for p in problems {
+		file, line := codegen.line_in_file(src, p.span)
+		_, column := codegen.position(src, p.span)
+		if file != "" {
+			fmt.sbprintf(&b, "  %s, line %d, column %d: %s\n", file, line, column, p.what)
+		} else {
+			fmt.sbprintf(&b, "  line %d, column %d: %s\n", line, column, p.what)
+		}
+	}
+	return strings.to_string(b)
 }
 
 @(private)

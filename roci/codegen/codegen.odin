@@ -21,8 +21,9 @@ import "core:strings"
 
 // A line of the sketch the compiler cannot do yet, and what it is.
 Problem :: struct {
-	span: lang.Span,
-	what: string,
+	span:   lang.Span,
+	what:   string,
+	shared: bool, // a list shared between a place that holds a mix of values and one that holds one kind: the sketch runs, and `roci check` says it cannot be compiled
 }
 
 Options :: struct {
@@ -144,6 +145,20 @@ generate :: proc(program: ^lang.IR_Program, src: lang.Source, options: Options, 
 	}
 	second, _ := generate_pass(program, src, options, found, allocator)
 	return second
+}
+
+// The file a span is in (empty when the sketch is one file) and its line counted from the start of that file: the files of a
+// sketch are joined, so the line of the joined text is not the line a person sees.
+line_in_file :: proc(src: lang.Source, span: lang.Span) -> (file: string, line: int) {
+	joined, _ := position(src, span)
+	line = joined
+	for part in src.parts {
+		if part.start <= span.start {
+			file = part.name
+			line = joined - part.first_line + 1
+		}
+	}
+	return
 }
 
 @(private)

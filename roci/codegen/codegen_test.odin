@@ -134,7 +134,16 @@ test_list_blocks_become_procedures_with_plain_loops :: proc(t: ^testing.T) {
 
 @(test)
 test_what_cannot_be_compiled_yet_is_refused_with_its_name_and_never_half_done :: proc(t: ^testing.T) {
-	refused_for(t, "xs = [ 1 \"a\" ]\nys = xs\nzs = [ 1 2 ]\nys = zs\nprint (collect ys [ it ])\n", "shared between")
+	refused_for(t, "xs = [ 1 \"a\" ]\nys = xs\nzs = [ 1 2 ]\nys = zs\nprint (collect ys [ it ])\n", "is shared with")
+	// the two lists are named, with where each starts and what it holds, and the problem is marked so `roci check` can say it
+	refused_for(t, "nums = [ 1 2 ]\nmixed = [ 1 \"a\" ]\nnums = mixed\n", "`mixed` (a list of mixed values, first given a value at line 2) is shared with `nums` (a list of numbers, first given a value at line 1)")
+	result := compile("nums = [ 1 2 ]\nmixed = [ 1 \"a\" ]\nnums = mixed\n")
+	testing.expect(t, len(result.problems) == 1 && result.problems[0].shared, "a shared list of a mix is marked")
+	other := compile("x = table\n")
+	testing.expect(t, len(other.problems) > 0, "a table is refused")
+	for problem in other.problems {
+		testing.expect(t, !problem.shared, "a table is not a shared list")
+	}
 	refused_for(t, "scene \"a\" [ draw [ scene \"b\" [ ] ] ]\n", "another block")
 	refused_for(t, "x = table\n", "table")
 	refused_for(t, "draw [ push [ circle at 1 1 radius 1 ] ]\nevery 1 second [ draw [ circle at 1 1 radius 1 ] ]\n", "inside another block")

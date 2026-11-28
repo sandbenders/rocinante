@@ -68,6 +68,26 @@ make_sketch :: proc(name, text: string) -> string {
 }
 
 @(test)
+test_check_says_what_a_sketch_that_runs_cannot_be_compiled_for :: proc(t: ^testing.T) {
+	// a list shared between a mix of values and one kind runs in the interpreter and is refused by the compiler: check says so, as a warning
+	mixed := check_files("mix.roci", {{name = "mix.roci", text = "nums = [ 1 2 ]\nmixed = [ 1 \"a\" ]\nnums = mixed\nprint (count nums)\n"}}, false)
+	testing.expect_value(t, mixed.errors, 0)
+	testing.expect_value(t, mixed.warnings, 1)
+	testing.expect(t, strings.contains(mixed.report, "cannot be compiled yet"), mixed.report)
+	testing.expect(t, strings.contains(mixed.report, "line 3, column 8: `mixed` (a list of mixed values, first given a value at line 2)"), mixed.report)
+	testing.expect_value(t, mixed.summary, "mix.roci: 1 warning")
+	// a sketch that compiles, and one the compiler cannot do for another reason, is not warned
+	fine := check_files("fine.roci", {{name = "fine.roci", text = "xs = [ 1 2 ]\nys = xs\nprint (count ys)\n"}}, false)
+	testing.expect_value(t, fine.warnings, 0)
+	testing.expect_value(t, fine.summary, "fine.roci: no problems")
+	table := check_files("table.roci", {{name = "table.roci", text = "x = table\nput x \"a\" 1\n"}}, false)
+	testing.expect_value(t, table.warnings, 0)
+	// a sketch with an error says that and nothing more
+	broken := check_files("broken.roci", {{name = "broken.roci", text = "circel 1 2 3\n"}}, false)
+	testing.expect(t, !strings.contains(broken.report, "cannot be compiled yet"), broken.report)
+}
+
+@(test)
 test_run_check_exit_codes :: proc(t: ^testing.T) {
 	out, err: strings.Builder
 	strings.builder_init(&out, context.temp_allocator)

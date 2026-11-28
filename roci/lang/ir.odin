@@ -145,6 +145,7 @@ IR_Block_Value :: struct {
 // goes to: made by the code generator where a mix of values meets a place of one kind, never by the checker.
 IR_Convert :: struct {
 	value: ^IR,
+	into:  ^Symbol, // the name the value is put in, when it is a name (for what is said when a list cannot be shared)
 }
 
 IR_Error :: struct {}

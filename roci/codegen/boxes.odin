@@ -14,6 +14,7 @@ import "../registry"
 @(private)
 Boxer :: struct {
 	g:        ^Gen,
+	into:     ^lang.Symbol, // the name the value being conformed is going to, when there is one
 	instance: ^lang.IR_Instance, // the version of a taught verb being walked
 }
 
@@ -71,7 +72,7 @@ conformed :: proc(b: ^Boxer, e: ^lang.IR, slot: lang.Type_Id) -> ^lang.IR {
 		// two lists whose items are boxes in one and of one kind in the other
 		from, to := kind_of_type(b.g, holds_of(b.g, e.type)), kind_of_type(b.g, holds_of(b.g, slot))
 		if is_value_kind(from) && is_value_kind(to) && (from == .Boxed) != (to == .Boxed) {
-			return new_clone(lang.IR{span = e.span, type = lang.resolve(b.g.types, slot), kind = lang.IR_Convert{value = e}}, context.temp_allocator)
+			return new_clone(lang.IR{span = e.span, type = lang.resolve(b.g.types, slot), kind = lang.IR_Convert{value = e, into = b.into}}, context.temp_allocator)
 		}
 		return e
 	}
@@ -118,7 +119,9 @@ box_stmt :: proc(b: ^Boxer, s: ^lang.IR_Stmt) {
 	switch &k in s.kind {
 	case lang.IR_Assign:
 		box_expr(b, k.value)
+		b.into = k.target if len(k.fields) == 0 else nil
 		k.value = conformed(b, k.value, slot_of_assignment(b, k))
+		b.into = nil
 	case lang.IR_Expr_Stmt:
 		box_expr(b, k.expr)
 	case lang.IR_If:
