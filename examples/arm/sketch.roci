@@ -1,0 +1,34 @@
+// A hierarchy in space, with no new verbs. A part that rides on another is written inside the other's `push`: whatever
+// `move` and `turn` did to the parent has already happened to it, so it follows without being told. Here a body turns,
+// an arm rises from it, a forearm from the arm and so on; `limb` is taught once and draws the rest of the
+// chain inside itself, each part a little more bent than the last. Where the parts meet is the joint, at the top of each
+// part, which is what it turns about. Move the mouse across the window to change how far the arm bends.
+window size 640 420 title "arm"
+
+learn limb parts length [
+  if parts > 0 [
+    push [
+      turn bend around z
+      box at 0 (length / 2) 0 size 16 length 16 fill (hsb (parts * 50) 170 235)
+      move 0 length 0
+      sphere at 0 0 0 radius 11 fill white
+      limb (parts - 1) (length * 0.8)
+    ]
+  ]
+]
+
+draw [
+  background (rgb 16 20 38)
+  plane at 0 150 0 size 700 700 fill (rgb 44 54 92)
+  bend = 20 + (mouse.x / width) * 50
+  push [
+    move 0 100 0
+    turn (frame * 0.6) around y
+    box at 0 0 0 size 60 80 60 fill (rgb 255 190 80)
+    move 40 (0 - 30) 0
+    turn 180 around z
+    limb 4 80
+  ]
+  fill white
+  text "move the mouse to bend the arm" at 20 20
+]

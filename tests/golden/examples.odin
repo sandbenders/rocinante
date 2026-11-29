@@ -133,6 +133,7 @@ EXAMPLES := [?]Example{
 	{"solid_gradients", 30, {1}}, // a sphere, a box, a cylinder, a cone and a capsule filled with one gradient from the bottom to the top of each, and a red to yellow sphere below them, lit by a low sun
 	{"mesh_corners", 30, {1}}, // a square wearing a board of colored squares by the places its corners are pinned to on the picture, and a turning cube of eight colors, both listed once and used by number
 	{"svg_solid", 30, {1}}, // the badge of the vector example pushed back into a thick turning solid and a thin one beside it, lit and casting their shadows, the ring a hole
+	{"arm", 30, {1}}, // a turning body with an arm of four limbs on it, each carried by the one before in nested push blocks and bent 20 degrees at every joint
 	{"textured", 30, {1}}, // a board of colored squares made by the sketch, painted over a box, a sphere, a cone, a cylinder, a capsule, a torus, an icosphere and a plane by `fill`
 	{"lamp", 30, {1}}, // a warm point light circling among six pillars, a sphere and a turning torus, every shadow swinging away from it
 	{"pedals", 30, {1}}, // the sixteen switches, overdrive and delay on, and the bars of the chord it starts with

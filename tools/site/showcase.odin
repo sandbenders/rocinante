@@ -163,6 +163,7 @@ SHOWCASE := [?]Showcase_Entry{
 	{"wireframe", 7, "Wireframe", 30, 1},
 	{"mesh_corners", 7, "What a corner can have", 30, 1},
 	{"svg_solid", 7, "A drawing as a solid", 30, 1},
+	{"arm", 7, "An arm", 30, 1},
 	{"lamp", 7, "Lamp", 30, 1},
 }
 
