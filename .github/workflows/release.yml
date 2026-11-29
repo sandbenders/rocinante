@@ -5,17 +5,27 @@
 # for that version and the package-manager files into a GitHub release. Downloads for the systems with no runner here (FreeBSD,
 # OpenBSD, and for now Windows) are built by hand on those computers and added to the release with `gh release upload`.
 # The tag is `vYYYY.MINOR.MICRO[-stage]`; a stage (alpha, beta) makes the release a pre-release.
+#
+# Run by hand (Actions, release, Run workflow) it makes only the FreeBSD download and package in a virtual machine, for the version
+# typed in, and keeps them as the run's artifact: no release is made, so this is how that job is tried on a fork or before a tag.
 name: release
 
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version for the FreeBSD download and package (a trial: nothing is published)'
+        default: '2026.1.0-alpha'
+        required: true
 
 permissions:
   contents: write # the last job creates the release
 
 jobs:
   macos:
+    if: ${{ github.event_name == 'push' }}
     runs-on: macos-15 # Apple silicon, pinned (GitHub's table of runners lists macos-15 and macos-26 for arm64)
     steps:
       - uses: actions/checkout@v7
@@ -76,6 +86,7 @@ jobs:
   linux:
     # Linux for both processors, each built on its own runner in Debian 12 (glibc 2.36, so the download runs on Debian 12 and newer,
     # Ubuntu 24.04 and newer and Fedora 37 and newer) and tried in a clean Debian 12 container with nothing of rocinante in it
+    if: ${{ github.event_name == 'push' }}
     strategy:
       matrix:
         include:
@@ -134,8 +145,13 @@ jobs:
   # docs/building.md). To turn one on, set RELEASE_FREEBSD or RELEASE_OPENBSD to `true` in Settings, Secrets and variables, Actions,
   # Variables. `publish` goes on without them while they are off, and stops when one that is on fails.
   freebsd:
-    if: ${{ vars.RELEASE_FREEBSD == 'true' }}
+    # on a tag when RELEASE_FREEBSD is true; run by hand, always, for the version typed in
+    if: ${{ github.event_name == 'workflow_dispatch' || vars.RELEASE_FREEBSD == 'true' }}
     runs-on: ubuntu-24.04
+    # the machine is emulated, and with no hardware acceleration a build would take hours: stop it rather than wait for the 6 hours GitHub allows
+    timeout-minutes: 180
+    env:
+      VERSION: ${{ inputs.version || github.ref_name }}
     steps:
       - uses: actions/checkout@v7
       - name: Read the pinned Odin
@@ -147,7 +163,7 @@ jobs:
           release: '14.5'
           mem: 8192
           sync: rsync
-          envs: 'ROCI_MAINTAINER'
+          envs: 'VERSION ROCI_MAINTAINER'
           cache-after-prepare: true # the prepared machine, with the Odin built in it, is kept; the pin is in the text below so a new one makes it again
           prepare: |
             # the pinned Odin is ${{ steps.odin.outputs.pin }}
@@ -159,14 +175,15 @@ jobs:
               (cd "$HOME/odin-src" && LLVM_CONFIG=llvm-config19 gmake release-native)
             fi
           run: |
-            sh tools/release/build-bsd.sh "${GITHUB_REF_NAME#v}"
+            sh tools/release/build-bsd.sh "${VERSION#v}"
             # the download as a person would install it, with only the packages and the Odin the prepare step put there
             if [ -d "$HOME/odin-src" ]; then ROCI_ODIN="$HOME/odin-src"; export ROCI_ODIN; fi
-            sh tools/release/try-bsd.sh "${GITHUB_REF_NAME#v}" out
+            sh tools/release/try-bsd.sh "${VERSION#v}" out
             # the package of roci itself for pkg add, made from that download (the packager is the repository variable ROCI_MAINTAINER)
-            sh tools/release/freebsd-package.sh "${GITHUB_REF_NAME#v}" out
+            sh tools/release/freebsd-package.sh "${VERSION#v}" out
         env:
-          ROCI_MAINTAINER: ${{ vars.ROCI_MAINTAINER }}
+          # a trial run has no packager variable on a fork: it says so in the package, which is not published
+          ROCI_MAINTAINER: ${{ vars.ROCI_MAINTAINER || (github.event_name == 'workflow_dispatch' && 'Trial <trial@example.invalid>') || '' }}
       - uses: actions/upload-artifact@v7
         with:
           name: download-freebsd-amd64
@@ -174,7 +191,7 @@ jobs:
           path: out/*
 
   openbsd:
-    if: ${{ vars.RELEASE_OPENBSD == 'true' }}
+    if: ${{ github.event_name == 'push' && vars.RELEASE_OPENBSD == 'true' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -203,7 +220,7 @@ jobs:
   publish:
     # a BSD job that is off is skipped and does not stop the release; one that is on and fails does
     needs: [macos, linux, freebsd, openbsd]
-    if: ${{ !cancelled() && needs.macos.result == 'success' && needs.linux.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.freebsd.result) && contains(fromJSON('["success", "skipped"]'), needs.openbsd.result) }}
+    if: ${{ github.event_name == 'push' && !cancelled() && needs.macos.result == 'success' && needs.linux.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.freebsd.result) && contains(fromJSON('["success", "skipped"]'), needs.openbsd.result) }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7

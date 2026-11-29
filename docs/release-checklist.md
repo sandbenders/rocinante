@@ -28,6 +28,15 @@ The release workflow (`.github/workflows/release.yml`, on the tag) builds the Ma
 - [ ] On each: `roci examples` makes `~/rocinante/examples` (`%USERPROFILE%\rocinante\examples` on Windows), `roci run` of one of them works, and running it again says the files are already there and never writes over one that was changed.
 - [ ] On each: an Odin the person installed (another release too) is left as it was, `odin version` on the PATH unchanged.
 
+## Trying the FreeBSD release job (before a tag)
+
+The job builds the FreeBSD download and the package of `roci` in a FreeBSD virtual machine on GitHub's runner (`vmactions/freebsd-vm`, pinned to a commit; its inputs and the table of releases were read from its `action.yml` and README at that commit on 2026-11-29). It has not run yet. Try it on a fork or on the repository itself, with no tag and nothing published:
+
+1. Actions, `release`, Run workflow, a version such as `2026.1.0-alpha`. Only the FreeBSD job runs (a push of a tag runs the others); it needs no repository variable, and names `Trial <trial@example.invalid>` as the packager when `ROCI_MAINTAINER` is not set.
+2. Watch, in order: the virtual machine starting (does the runner give it hardware acceleration? with none, the build takes hours and the job stops at 180 minutes), `prepare` (the packages; Odin from `odin-lang` when that is the pin, else built from its tag, which `cache-after-prepare` keeps for the next run), `build-bsd.sh` (the build of `roci`, 2 minutes on a fast computer), `try-bsd.sh` (the download installed and used from a fresh home) and `freebsd-package.sh`.
+3. Download the run's artifact, `download-freebsd-amd64`: the `.tar.gz`, its checksum and `roci-<version>.pkg`. On a FreeBSD of the release the job used (14.5, the oldest supported; the package says its ABI), `doas pkg add roci-<version>.pkg`, then `roci doctor`, `roci examples` and `roci run --compile` of an example (the first compile builds Odin from its source and asks).
+4. Write down in `docs/design.md` (the FreeBSD download entry) how long it took, whether acceleration was there and what had to change; then set the repository variable `RELEASE_FREEBSD` to `true` so a tag runs the job.
+
 ## Making the release, in order
 
 1. Tag `main` (`git tag -a vYYYY.MINOR.MICRO[-stage] -m ...`) and push the tag to GitLab; the mirror job sends it to GitHub after the full pipeline passes, and `release.yml` there builds the Mac download and makes the release (a stage in the tag makes it a pre-release). Watch the run: the "Try the download" step fails the release when the program asks for a newer macOS than 15, when the install script, `roci doctor`, `roci check` or the type-check with the fetched Odin fail, and only warns when the runner has no graphics card to draw a picture on.
