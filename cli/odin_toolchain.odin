@@ -359,11 +359,9 @@ odin_help :: proc(system, release, installed: string, allocator := context.temp_
 		fmt.sbprintf(&b, "The Odin on the PATH is %s, and this rocinante is pinned to %s, so that every sketch is built the same everywhere. ", installed, release)
 	}
 	switch system {
-	case "freebsd":
+	case "freebsd", "openbsd":
 		// rocinante builds the release itself from its source when it is not there, so this is for an archive given by hand
-		fmt.sbprintf(&b, "Leave out ROCI_ODIN to have it built once from its source (that needs %s installed: pkg install %s), or set ROCI_ODIN to a folder with Odin %s in it.", "git, gmake and LLVM", ODIN_BUILD_PACKAGES, release)
-	case "openbsd":
-		fmt.sbprintf(&b, "Build %s from its source tag (https://odin-lang.org/docs/install/) and put it first on the PATH, or set ROCI_ODIN to its folder.", release)
+		fmt.sbprintf(&b, "Leave out ROCI_ODIN to have it built once from its source (that needs git, gmake and LLVM installed: %s), or set ROCI_ODIN to a folder with Odin %s in it.", odin_build_install_line(system), release)
 	case:
 		fmt.sbprintf(&b, "Install the release %s from your system's packages or build it from source (https://odin-lang.org/docs/install/), and put it first on the PATH or set ROCI_ODIN to its folder.", release)
 	}
@@ -397,11 +395,44 @@ ODIN_COMMIT :: #load("../ODIN_COMMIT", string)
 
 ODIN_SOURCE_URL :: "https://github.com/odin-lang/Odin"
 
-// Whether this system builds the pinned Odin from source when it has none. OpenBSD joins when its build has been tried.
-ODIN_BUILDS_FROM_SOURCE :: ODIN_OS == .FreeBSD
+// Whether this system builds the pinned Odin from source when it has none.
+ODIN_BUILDS_FROM_SOURCE :: ODIN_OS == .FreeBSD || ODIN_OS == .OpenBSD
 
-// What the build needs, as a FreeBSD installs it.
-ODIN_BUILD_PACKAGES :: "git gmake llvm19"
+// The line that installs what the build needs, as each system says it: git, gmake and LLVM (a release of it that has all of the
+// targets Odin links, which on OpenBSD is the package and not the base system's own).
+odin_build_install_line :: proc(system: string) -> string {
+	if system == "openbsd" {
+		return "pkg_add git gmake llvm%19"
+	}
+	return "pkg install git gmake llvm19"
+}
+
+// Whether OpenBSD's C library of this release is the one the pinned Odin's bindings do not know: from 7.8 `__sF`, which they use for
+// `stdin`, `stdout` and `stderr`, is gone, and the flags of `waitid` differ. Odin's `master` has the fix (commit 5598075b1, 2026-11-17)
+// and no release does yet, so the source of the pinned release is patched before it is built (`tools/odin-openbsd-8.patch`, those two
+// files of that commit) until a pin carries it.
+openbsd_needs_libc_patch :: proc(release: string) -> bool {
+	major, minor := 0, 0
+	rest := strings.trim_space(release)
+	at := 0
+	for at < len(rest) && rest[at] >= '0' && rest[at] <= '9' {
+		major = major * 10 + int(rest[at] - '0')
+		at += 1
+	}
+	if at == 0 || at >= len(rest) || rest[at] != '.' {
+		return false
+	}
+	at += 1
+	start := at
+	for at < len(rest) && rest[at] >= '0' && rest[at] <= '9' {
+		minor = minor * 10 + int(rest[at] - '0')
+		at += 1
+	}
+	return at > start && (major > 7 || (major == 7 && minor >= 8))
+}
+
+// The patch for that, read into the program so a download needs no file beside it.
+ODIN_OPENBSD_PATCH :: #load("../tools/odin-openbsd-8.patch", string)
 
 // The commit in `ODIN_COMMIT` without its line ending.
 odin_commit :: proc(text: string = ODIN_COMMIT) -> string {
@@ -454,8 +485,8 @@ missing_odin_build_tools :: proc() -> []string {
 }
 
 // What to say when the build cannot start for want of tools.
-odin_build_tools_help :: proc(release: string, missing: []string, allocator := context.temp_allocator) -> string {
-	return fmt.aprintf("Compiling a sketch needs Odin %s, which rocinante builds once from its source, and that needs %s, which this computer lacks. Install them (as root): pkg install %s", release, strings.join(missing, ", ", context.temp_allocator), ODIN_BUILD_PACKAGES, allocator = allocator)
+odin_build_tools_help :: proc(release: string, missing: []string, system: string = SYSTEM_NAME, allocator := context.temp_allocator) -> string {
+	return fmt.aprintf("Compiling a sketch needs Odin %s, which rocinante builds once from its source, and that needs %s, which this computer lacks. Install them (as root): %s", release, strings.join(missing, ", ", context.temp_allocator), odin_build_install_line(system), allocator = allocator)
 }
 
 // Asks, where someone can answer, before the first build. `ROCI_ASSUME_YES` answers for a script.
@@ -515,6 +546,15 @@ build_odin :: proc(err: ^strings.Builder) -> (folder: string, ok: bool) {
 		fmt.sbprintf(err, "The source at Odin's tag %s is commit %s, and this rocinante expects %s, so I did not build it.\n", ODIN_VERSION, strings.trim_space(head), odin_commit())
 		return "", false
 	}
+	if ODIN_OS == .OpenBSD {
+		if !patch_odin_for_openbsd(work, err) {
+			return "", false
+		}
+		// the base system's LLVM has only the host as a target, so Odin is pointed at the package's
+		if config := openbsd_llvm_config(); config != "" {
+			os.set_env("LLVM_CONFIG", config)
+		}
+	}
 	fmt.eprintfln("%s", term.err(fmt.tprintf("Building Odin %s: this takes a few minutes, once", ODIN_VERSION), .Bold_Cyan))
 	if _, built := run_in(err, "Building Odin", work, "gmake", "release-native"); !built {
 		return "", false
@@ -543,4 +583,38 @@ build_odin :: proc(err: ^strings.Builder) -> (folder: string, ok: bool) {
 		return "", false
 	}
 	return destination, true
+}
+
+// The `llvm-config` of an LLVM package on OpenBSD, by the names the packages give it (`llvm-config-19`), newest release first; empty
+// when there is none, so Odin's own script looks for one.
+openbsd_llvm_config :: proc() -> string {
+	for name in llvm_config_names() {
+		if strings.has_prefix(name, "llvm-config-") {
+			if path, here := probe("sh", "-c", strings.concatenate({"command -v ", name}, context.temp_allocator)); here {
+				return path
+			}
+		}
+	}
+	return ""
+}
+
+// Makes the source of the pinned Odin work on OpenBSD 7.8 and later: applies `tools/odin-openbsd-8.patch` to the clone in `work`. A
+// system before 7.8 needs nothing, and a source that has the fix already (a later pin) is left as it is.
+patch_odin_for_openbsd :: proc(work: string, err: ^strings.Builder) -> bool {
+	release, have_release := probe("uname", "-r")
+	if !have_release || !openbsd_needs_libc_patch(release) {
+		return true
+	}
+	file := strings.concatenate({work, "/openbsd-8.patch"}, context.temp_allocator)
+	if os.write_entire_file(file, transmute([]byte)string(ODIN_OPENBSD_PATCH)) != nil {
+		fmt.sbprintf(err, "I cannot write the patch for Odin into %s.\n", work)
+		return false
+	}
+	if _, already := run_in(&strings.Builder{}, "Checking whether Odin has the OpenBSD fix", work, "git", "apply", "--reverse", "--check", "openbsd-8.patch"); already {
+		return true
+	}
+	if _, applied := run_in(err, "Making Odin's source work on this OpenBSD", work, "git", "apply", "openbsd-8.patch"); !applied {
+		return false
+	}
+	return true
 }

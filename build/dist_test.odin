@@ -165,15 +165,51 @@ test_a_package_is_named_by_the_first_line_pkg_says :: proc(t: ^testing.T) {
 
 @(test)
 test_the_readme_of_a_bsd_download_names_the_packages_and_odin :: proc(t: ^testing.T) {
-	text := dist_bsd_readme("rocinante for freebsd", {"sdl3", "sdl3_ttf", "shaderc", "spirv-cross"}, "dev-2026-11")
+	text := dist_bsd_readme("rocinante for freebsd", {"sdl3", "sdl3_ttf", "shaderc", "spirv-cross"}, "dev-2026-11", "pkg install", "pkg install git gmake llvm19")
 	testing.expect(t, strings.has_prefix(text, "rocinante for freebsd\n"), text)
+	testing.expect(t, strings.contains(text, "It carries no libraries"), text)
 	testing.expect(t, strings.contains(text, "pkg install sdl3 sdl3_ttf shaderc spirv-cross\n"), text)
-	testing.expect(t, strings.contains(text, "Odin dev-2026-11"), text)
-	testing.expect(t, strings.contains(dist_bsd_readme("x", nil, "dev-2026-11"), "pkg install\n"))
+	testing.expect(t, strings.contains(text, "roci builds Odin dev-2026-11 from its source") && strings.contains(text, "  pkg install git gmake llvm19\n"), text)
+	testing.expect(t, !strings.contains(text, "odin-lang"), "Odin is built, not installed from a package")
+	testing.expect(t, strings.contains(dist_bsd_readme("x", nil, "dev-2026-11", "pkg install", "line"), "pkg install\n"))
+	openbsd := dist_bsd_readme("rocinante for openbsd", {"sdl3", "shaderc", "spirv-cross"}, "dev-2026-11", "pkg_add", "pkg_add git gmake llvm%19", "SDL3_ttf")
+	testing.expect(t, strings.contains(openbsd, "It carries SDL3_ttf, and uses the libraries of the computer's own packages for the rest.") && strings.contains(openbsd, "  pkg_add sdl3 shaderc spirv-cross\n"), openbsd)
 }
 
 @(test)
 test_the_checksum_line_is_the_one_shasum_writes :: proc(t: ^testing.T) {
 	testing.expect_value(t, dist_checksum_line("abc123\n", "rocinante-1.0.0-freebsd-amd64.tar.gz"), "abc123  rocinante-1.0.0-freebsd-amd64.tar.gz\n")
 	testing.expect_value(t, dist_checksum_line("  abc  ", "a.tar.gz"), "abc  a.tar.gz\n")
+}
+
+@(test)
+test_openbsds_ldd_lines_are_columns_with_the_path_last :: proc(t: ^testing.T) {
+	listing := "/tmp/roci:\n\tStart            End              Type Open Ref GrpRef Name\n\t0000a2c1e3a00000 0000a2c1e4f0b000 exe  1    0   0      /tmp/roci\n\t0000a2c3b7e00000 0000a2c3b8056000 rlib 0    1   0      /usr/lib/libc.so.100.1\n\t0000a2c3e1000000 0000a2c3e1214000 rlib 0    1   0      /usr/local/lib/libSDL3.so.0.1\n\t0000a2c0b3400000 0000a2c0b3512000 rlib 0    1   0      /tmp/work/lib/libSDL3_ttf.so.0\n"
+	found := dist_parse_openbsd_ldd(listing)
+	testing.expect_value(t, len(found), 3) // the program itself is not a library
+	testing.expect_value(t, found["libc.so.100.1"], "/usr/lib/libc.so.100.1")
+	testing.expect_value(t, found["libSDL3.so.0.1"], "/usr/local/lib/libSDL3.so.0.1")
+	testing.expect_value(t, found["libSDL3_ttf.so.0"], "/tmp/work/lib/libSDL3_ttf.so.0")
+	testing.expect_value(t, len(dist_parse_openbsd_ldd("")), 0)
+}
+
+@(test)
+test_an_openbsd_library_is_the_base_systems_a_packages_or_neither :: proc(t: ^testing.T) {
+	testing.expect_value(t, dist_openbsd_home("/usr/lib/libc.so.100.1"), Dist_Library_Home.Base)
+	testing.expect_value(t, dist_openbsd_home("/usr/X11R6/lib/libX11.so.19.0"), Dist_Library_Home.Base)
+	testing.expect_value(t, dist_openbsd_home("/usr/local/lib/libSDL3.so.0.1"), Dist_Library_Home.Package)
+	testing.expect_value(t, dist_openbsd_home("/home/me/libSDL3_ttf.so.0"), Dist_Library_Home.Elsewhere)
+	testing.expect_value(t, dist_openbsd_home("/usr/libexec/ld.so"), Dist_Library_Home.Elsewhere)
+}
+
+@(test)
+test_the_package_that_owns_a_file_is_named_without_its_version_on_openbsd :: proc(t: ^testing.T) {
+	testing.expect_value(t, dist_openbsd_package_stem("/usr/local/lib/libSDL3.so.0.1: sdl3-3.4.20\n"), "sdl3")
+	testing.expect_value(t, dist_openbsd_package_stem("/usr/local/lib/libspirv-cross-c-shared.so.0.1: spirv-cross-20260601p0"), "spirv-cross")
+	testing.expect_value(t, dist_openbsd_package_stem("/usr/local/lib/x.so.1.0: shaderc-2026.4-flavour"), "shaderc")
+	for bad in ([]string{"", "no colon", "/usr/local/lib/x.so: noversion", "/usr/local/lib/x.so: -1"}) {
+		testing.expectf(t, dist_openbsd_package_stem(bad) == "", "%q names no package", bad)
+	}
+	testing.expect_value(t, dist_bsd_packages_file("openbsd"), "openbsd-packages.txt")
+	testing.expect_value(t, dist_bsd_packages_file("freebsd"), "freebsd-packages.txt")
 }

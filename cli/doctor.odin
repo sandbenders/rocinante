@@ -184,7 +184,19 @@ run_doctor :: proc(args: []string, out, err: ^strings.Builder) -> int {
 		// a Linux download of rocinante carries the libraries a sketch is linked with
 		kit_root, in_kit := find_source()
 		if in_kit && kit_library_folder(kit_root) != "" {
-			tool_line(out, "SDL3, SDL3_ttf, shaderc and SPIRV-Cross", "carried by this download", true, "")
+			when ODIN_OS == .OpenBSD {
+				// an OpenBSD download carries SDL3_ttf, which has no package, and uses the packages of the rest
+				missing := make([dynamic]string, context.temp_allocator)
+				for package_name in OPENBSD_LIBRARY_PACKAGES {
+					if _, here := probe("pkg_info", "-e", strings.concatenate({package_name, "-*"}, context.temp_allocator)); !here {
+						append(&missing, package_name)
+					}
+				}
+				tool_line(out, "SDL3, shaderc and SPIRV-Cross (SDL3_ttf is carried by this download)", "installed" if len(missing) == 0 else "", len(missing) == 0, fmt.tprintf("Install them as root: pkg_add %s", strings.join(missing[:], " ", context.temp_allocator)))
+				ok = len(missing) == 0 && ok
+			} else {
+				tool_line(out, "SDL3, SDL3_ttf, shaderc and SPIRV-Cross", "carried by this download", true, "")
+			}
 		} else {
 			when ODIN_OS == .FreeBSD {
 				// a FreeBSD download carries none: the program and the apps it makes use the computer's own packages

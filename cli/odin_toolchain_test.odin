@@ -193,7 +193,7 @@ test_the_words_about_odin_say_what_is_installed_before_what_to_install :: proc(t
 	testing.expect(t, strings.contains(older, "The Odin on the PATH is dev-2026-10, and this rocinante is pinned to dev-2026-11"), older)
 	testing.expect(t, strings.contains(older, "ROCI_ODIN") && strings.contains(older, "built once from its source"), older)
 	openbsd := odin_help("openbsd", "dev-2026-11", "")
-	testing.expect(t, strings.contains(openbsd, "Build dev-2026-11 from its source tag") && !strings.contains(openbsd, "pkg"), openbsd)
+	testing.expect(t, strings.contains(openbsd, "built once from its source") && strings.contains(openbsd, "pkg_add git gmake llvm%19") && !strings.contains(openbsd, "pkg install"), openbsd)
 	other := odin_help("somewhere", "dev-2026-11", "dev-2026-09")
 	testing.expect(t, strings.contains(other, "your system's packages") && strings.contains(other, "dev-2026-09"), other)
 }
@@ -219,7 +219,30 @@ test_llvm_config_is_looked_for_by_every_name_odins_script_knows :: proc(t: ^test
 
 @(test)
 test_the_words_about_missing_build_tools_name_them_and_the_packages :: proc(t: ^testing.T) {
-	text := odin_build_tools_help("dev-2026-11", {"git", "llvm-config"})
+	text := odin_build_tools_help("dev-2026-11", {"git", "llvm-config"}, "freebsd")
 	testing.expect(t, strings.contains(text, "Odin dev-2026-11") && strings.contains(text, "needs git, llvm-config"), text)
 	testing.expect(t, strings.has_suffix(text, "pkg install git gmake llvm19"), text)
+	testing.expect(t, strings.has_suffix(odin_build_tools_help("dev-2026-11", {"gmake"}, "openbsd"), "pkg_add git gmake llvm%19"))
+}
+
+@(test)
+test_openbsd_before_7_8_needs_no_patch_and_later_releases_do :: proc(t: ^testing.T) {
+	for release in ([]string{"7.8", "8.0", "8.1\n", "7.10", "9.0", "10.2"}) {
+		testing.expectf(t, openbsd_needs_libc_patch(release), "%q needs the patch", release)
+	}
+	for release in ([]string{"7.7", "7.0", "6.9", "", "8", "x", ".8", "8.", "hello 8.0"}) {
+		testing.expectf(t, !openbsd_needs_libc_patch(release), "%q needs none", release)
+	}
+}
+
+@(test)
+test_the_openbsd_patch_is_the_two_files_of_odins_fix :: proc(t: ^testing.T) {
+	patch := string(ODIN_OPENBSD_PATCH)
+	testing.expect(t, strings.contains(patch, "diff --git a/core/c/libc/stdio.odin b/core/c/libc/stdio.odin"))
+	testing.expect(t, strings.contains(patch, "diff --git a/core/sys/posix/sys_wait.odin b/core/sys/posix/sys_wait.odin"))
+	testing.expect(t, strings.contains(patch, "+\t\t\t__stdin:  FILE") && strings.contains(patch, "+\tWEXITED  :: 0x00000004"), "the fix itself")
+	testing.expect_value(t, strings.count(patch, "diff --git"), 2)
+	testing.expect_value(t, odin_build_install_line("freebsd"), "pkg install git gmake llvm19")
+	testing.expect_value(t, odin_build_install_line("openbsd"), "pkg_add git gmake llvm%19")
+	testing.expect_value(t, odin_build_install_line("linux"), "pkg install git gmake llvm19")
 }

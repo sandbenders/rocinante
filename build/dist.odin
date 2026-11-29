@@ -10,7 +10,7 @@
 //                                `roci examples` copies to the person's home folder
 //
 // `roci` looks for `share/rocinante` beside its own `bin` folder, so `roci run` needs nothing installed and packaging needs only
-// Odin and the system's own tools. Made for macOS, Linux and FreeBSD so far; the other systems say so.
+// Odin and the system's own tools. Made for macOS, Linux, FreeBSD and OpenBSD so far; Windows says so.
 package build
 
 import "core:fmt"
@@ -100,8 +100,8 @@ dist_foreign_dependencies :: proc(otool_output: string, allocator := context.tem
 }
 
 dist :: proc(version: string) -> bool {
-	when ODIN_OS != .Darwin && ODIN_OS != .Linux && ODIN_OS != .FreeBSD {
-		fmt.eprintfln("%s", term.err("dist: only the Mac's, Linux's and FreeBSD's downloads are made so far; this system's comes next", .Bold_Red))
+	when ODIN_OS != .Darwin && ODIN_OS != .Linux && ODIN_OS != .FreeBSD && ODIN_OS != .OpenBSD {
+		fmt.eprintfln("%s", term.err("dist: only the Mac's, Linux's, FreeBSD's and OpenBSD's downloads are made so far; this system's comes next", .Bold_Red))
 		return false
 	}
 	if !check_odin() || !check_ui() || !check_accesskit() || !check_sound() || !check_net() || !check_physics() {
@@ -148,6 +148,8 @@ dist_program :: proc(root: string) -> bool {
 		return dist_program_mac(root)
 	} else when ODIN_OS == .FreeBSD {
 		return dist_program_freebsd(root)
+	} else when ODIN_OS == .OpenBSD {
+		return dist_program_openbsd(root)
 	} else {
 		return dist_program_linux(root)
 	}
@@ -331,7 +333,7 @@ dist_linux_libraries :: proc(root, share: string) -> bool {
 		fmt.eprintfln("%s", term.err(fmt.tprintf("dist: cannot read %s/lib", root), .Bold_Red))
 		return false
 	}
-	target := fmt.tprintf("%s/.cache/package/linux/lib", share)
+	target := fmt.tprintf("%s/.cache/package/%s/lib", share, dist_system())
 	for entry in entries {
 		if !dist_copy_file(fmt.tprintf("%s/lib/%s", root, entry.name), fmt.tprintf("%s/%s", target, entry.name)) {
 			return false
@@ -454,14 +456,14 @@ dist_archive :: proc(name: string) -> bool {
 	if !step("pack it", {"tar", "-czf", fmt.tprintf("%s/%s", DIST_OUT, archive), "-C", DIST_OUT, name}) {
 		return false
 	}
-	// FreeBSD has no `shasum` in its base system, but `sha256 -q` writes the sum alone
-	command := []string{"sha256", "-q", archive} when ODIN_OS == .FreeBSD else []string{"shasum", "-a", "256", archive}
+	// the BSDs have no `shasum` in their base systems, but `sha256 -q` writes the sum alone
+	command := []string{"sha256", "-q", archive} when ODIN_OS == .FreeBSD || ODIN_OS == .OpenBSD else []string{"shasum", "-a", "256", archive}
 	state, stdout, _, run_err := os.process_exec({command = command, working_dir = DIST_OUT}, context.temp_allocator)
 	if run_err != nil || state.exit_code != 0 {
 		fmt.eprintfln("%s", term.err(fmt.tprintf("dist: cannot work out the checksum (%s)", command[0]), .Bold_Red))
 		return false
 	}
-	when ODIN_OS == .FreeBSD {
+	when ODIN_OS == .FreeBSD || ODIN_OS == .OpenBSD {
 		stdout = transmute([]byte)dist_checksum_line(string(stdout), archive)
 	}
 	if err := os.write_entire_file(fmt.tprintf("%s/%s.sha256", DIST_OUT, archive), stdout); err != nil {

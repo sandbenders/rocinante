@@ -141,8 +141,8 @@ jobs:
   # A real BSD virtual machine inside the job (vmactions, QEMU; MIT; pinned to the commit of the release read on 2026-11-29, since
   # the action runs with this repository's token and its images come from a third party's builder). They are off by default: `dist`
   # makes the FreeBSD download since 2026-11-29 (tried on a FreeBSD computer, not yet in this virtual machine, so try it on a scratch
-  # fork first), and does not make an OpenBSD one yet, which also waits for an Odin release that links there (the pinned one does not;
-  # docs/building.md). To turn one on, set RELEASE_FREEBSD or RELEASE_OPENBSD to `true` in Settings, Secrets and variables, Actions,
+  # fork first), and makes an OpenBSD one too since 2026-11-29, never yet run on OpenBSD itself or in this machine, where 8.0 also needs a fix the pinned Odin lacks (the job applies it;
+  # tools/odin-openbsd-8.patch, docs/building.md). To turn one on, set RELEASE_FREEBSD or RELEASE_OPENBSD to `true` in Settings, Secrets and variables, Actions,
   # Variables. `publish` goes on without them while they are off, and stops when one that is on fails.
   freebsd:
     # on a tag when RELEASE_FREEBSD is true; run by hand, always, for the version typed in
@@ -193,6 +193,7 @@ jobs:
   openbsd:
     if: ${{ github.event_name == 'push' && vars.RELEASE_OPENBSD == 'true' }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v7
       - name: Read the pinned Odin
@@ -203,14 +204,21 @@ jobs:
           release: '8.0'
           mem: 8192
           sync: rsync
+          envs: 'ROCI_ODIN ROCI_TRIAL_NO_PICTURE'
           cache-after-prepare: true
           prepare: |
             # the pinned Odin is ${{ steps.odin.outputs.pin }}; OpenBSD has no package or archive of it, so it is built from its tag
             pkg_add git gmake bash curl rsync cmake ninja rust llvm%19 sdl3 shaderc spirv-cross
             git clone --depth 1 --branch "${{ steps.odin.outputs.pin }}" https://github.com/odin-lang/Odin "$HOME/odin-src"
+            # OpenBSD 7.8 and later need the fix of Odin's master that the pinned release lacks (tools/odin-openbsd-8.patch; left out once the source has it)
+            git -C "$HOME/odin-src" apply --reverse --check "$PWD/tools/odin-openbsd-8.patch" 2> /dev/null || git -C "$HOME/odin-src" apply "$PWD/tools/odin-openbsd-8.patch"
             (cd "$HOME/odin-src" && LLVM_CONFIG="$(ls /usr/local/bin/llvm-config* | head -n 1)" gmake release-native)
           run: |
             sh tools/release/build-bsd.sh "${GITHUB_REF_NAME#v}"
+            # the download as a person would install it; the machine has no graphics card or software Vulkan (OpenBSD has none), so nothing is drawn
+            ROCI_ODIN="$HOME/odin-src"; export ROCI_ODIN
+            ROCI_TRIAL_NO_PICTURE=1; export ROCI_TRIAL_NO_PICTURE
+            sh tools/release/try-bsd.sh "${GITHUB_REF_NAME#v}" out
       - uses: actions/upload-artifact@v7
         with:
           name: download-openbsd-amd64

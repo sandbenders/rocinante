@@ -275,13 +275,13 @@ sketch_name :: proc(file: string) -> string {
 	return dir[strings.last_index_byte(dir, '/') + 1:]
 }
 
-// The folder of a release download that holds the libraries a program is linked with (SDL3, SDL3_ttf, shaderc and SPIRV-Cross), which
-// the computer then does not need to have: `.cache/package/<system>/lib` in the download's `share/rocinante`. Empty when the source is
+// The folder of a release download that holds the libraries a program is linked with (SDL3, SDL3_ttf, shaderc and SPIRV-Cross; on
+// OpenBSD only SDL3_ttf, which has no package), which the computer then does not need to have: `.cache/package/<system>/lib` in the download's `share/rocinante`. Empty when the source is
 // a checkout of the repository, which links what the computer has, as it always did, or when this system's download carries none.
 kit_library_folder :: proc(root: string) -> string {
-	when ODIN_OS == .Darwin || ODIN_OS == .Linux {
+	when ODIN_OS == .Darwin || ODIN_OS == .Linux || ODIN_OS == .OpenBSD {
 		if strings.has_suffix(root, "/share/rocinante") {
-			libs := strings.concatenate({root, "/.cache/package/", "macos" if ODIN_OS == .Darwin else "linux", "/lib"}, context.temp_allocator)
+			libs := strings.concatenate({root, "/.cache/package/", SYSTEM_NAME, "/lib"}, context.temp_allocator)
 			if os.is_directory(libs) {
 				return libs
 			}
