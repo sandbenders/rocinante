@@ -70,16 +70,21 @@ test_midi_clock_ticks_24_a_beat_at_the_tempo_given :: proc(t: ^testing.T) {
 	defer close_midi_out(out)
 	testing.expect(t, !midi_clock_running(out))
 	// 150 beats a minute is 60 ticks a second
+	started := time.now()
 	midi_clock_start(out, "", 150)
 	testing.expect(t, midi_clock_running(out))
 	time.sleep(500 * time.Millisecond)
 	midi_clock_stop(out)
+	// a loaded computer sleeps longer than it was asked to (a hosted runner slept 0.6 seconds for 0.5), so what is expected is
+	// worked out from the time that really went by
+	seconds := time.duration_seconds(time.since(started))
 	testing.expect(t, !midi_clock_running(out))
 	sync.lock(&heard.lock)
 	ticks := heard.ticks
 	first, last := heard.bytes[0], heard.bytes[len(heard.bytes) - 1]
 	sync.unlock(&heard.lock)
-	testing.expectf(t, ticks >= 26 && ticks <= 33, "half a second at 150 is 30 ticks: %d", ticks)
+	expected := seconds * 60
+	testing.expectf(t, f64(ticks) >= expected * 0.8 - 3 && f64(ticks) <= expected + 3, "%.2f seconds at 150 is %.1f ticks: %d", seconds, expected, ticks)
 	testing.expect_value(t, first, u8(0xFA)) // Start first
 	testing.expect_value(t, last, u8(0xFC)) // Stop last
 	// stopped, no more come
@@ -99,11 +104,14 @@ test_midi_clock_changes_tempo_while_it_runs_and_keeps_it_in_range :: proc(t: ^te
 	defer delete(heard.bytes)
 	out := listening(&heard)
 	defer close_midi_out(out)
+	started := time.now()
 	midi_clock_start(out, "", 60) // 24 ticks a second
 	time.sleep(300 * time.Millisecond)
+	changed := time.now()
 	midi_clock_start(out, "", 240) // starting again only changes the tempo: 96 ticks a second
 	time.sleep(500 * time.Millisecond)
 	midi_clock_stop(out)
+	stopped := time.now()
 	sync.lock(&heard.lock)
 	ticks := heard.ticks
 	starts := 0
@@ -111,8 +119,9 @@ test_midi_clock_changes_tempo_while_it_runs_and_keeps_it_in_range :: proc(t: ^te
 		starts += int(b == 0xFA)
 	}
 	sync.unlock(&heard.lock)
-	// about 7 ticks of the slow part and 48 of the fast one
-	testing.expectf(t, ticks >= 45 && ticks <= 65, "ticks %d", ticks)
+	// about 7 ticks of the slow part and 48 of the fast one, by the time that really went by
+	expected := time.duration_seconds(time.diff(started, changed)) * 24 + time.duration_seconds(time.diff(changed, stopped)) * 96
+	testing.expectf(t, f64(ticks) >= expected * 0.8 - 3 && f64(ticks) <= expected + 5, "%.1f ticks expected: %d", expected, ticks)
 	testing.expect_value(t, starts, 1)
 	// the tempo is kept from 20 to 300, and a number that is not one is 120
 	midi_clock_tempo(out, 5)
