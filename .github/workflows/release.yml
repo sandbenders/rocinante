@@ -147,6 +147,7 @@ jobs:
           release: '14.5'
           mem: 8192
           sync: rsync
+          envs: 'ROCI_MAINTAINER'
           cache-after-prepare: true # the prepared machine, with the Odin built in it, is kept; the pin is in the text below so a new one makes it again
           prepare: |
             # the pinned Odin is ${{ steps.odin.outputs.pin }}
@@ -162,6 +163,10 @@ jobs:
             # the download as a person would install it, with only the packages and the Odin the prepare step put there
             if [ -d "$HOME/odin-src" ]; then ROCI_ODIN="$HOME/odin-src"; export ROCI_ODIN; fi
             sh tools/release/try-bsd.sh "${GITHUB_REF_NAME#v}" out
+            # the package of roci itself for pkg add, made from that download (the packager is the repository variable ROCI_MAINTAINER)
+            sh tools/release/freebsd-package.sh "${GITHUB_REF_NAME#v}" out
+        env:
+          ROCI_MAINTAINER: ${{ vars.ROCI_MAINTAINER }}
       - uses: actions/upload-artifact@v7
         with:
           name: download-freebsd-amd64
@@ -211,7 +216,7 @@ jobs:
         run: |
           version="${GITHUB_REF_NAME#v}"
           mkdir -p release
-          cp downloads/*.tar.gz downloads/*.zip downloads/*.exe downloads/*.deb downloads/*.rpm downloads/*.pkg.tar.zst release/ 2>/dev/null || true
+          cp downloads/*.tar.gz downloads/*.zip downloads/*.exe downloads/*.deb downloads/*.rpm downloads/*.pkg.tar.zst downloads/*.pkg release/ 2>/dev/null || true
           (cd release && sha256sum * > SHA256SUMS)
           sed "s/@VERSION@/$version/" tools/install.sh > release/install.sh
           tools/release/manifests.sh "$version" release/SHA256SUMS release/packages
@@ -223,7 +228,7 @@ jobs:
           case "$GITHUB_REF_NAME" in *-alpha* | *-beta*) flags="--prerelease" ;; esac
           tar -czf package-manager-files.tar.gz -C release packages
           set -- release/SHA256SUMS release/install.sh package-manager-files.tar.gz
-          for file in release/*.tar.gz release/*.zip release/*.exe release/*.deb release/*.rpm release/*.pkg.tar.zst; do
+          for file in release/*.tar.gz release/*.zip release/*.exe release/*.deb release/*.rpm release/*.pkg.tar.zst release/*.pkg; do
             [ -f "$file" ] && set -- "$@" "$file"
           done
           gh release create "$GITHUB_REF_NAME" --title "rocinante ${GITHUB_REF_NAME#v}" --generate-notes $flags "$@"

@@ -12,6 +12,9 @@ import "core:strings"
 
 import "../tools/term"
 
+// The file of `share/rocinante` that names the packages the download needs, one a line.
+DIST_BSD_PACKAGES_FILE :: "freebsd-packages.txt"
+
 // The libraries a program asks for by name, from `readelf -d`: each `Shared library: [libSDL3.so.0]`. Only those it asks for
 // itself, not what they ask for in turn, which `ldd` lists as well.
 dist_needed_libraries :: proc(readelf_output: string, allocator := context.temp_allocator) -> []string {
@@ -114,6 +117,12 @@ dist_program_freebsd :: proc(root: string) -> bool {
 	readme := dist_bsd_readme(fmt.tprintf("rocinante for %s", dist_system()), packages[:], strings.trim_space(string(odin_release)))
 	if write_err := os.write_entire_file(fmt.tprintf("%s/README.txt", root), transmute([]byte)readme); write_err != nil {
 		fmt.eprintfln("%s", term.err(fmt.tprintf("dist: cannot write the README: %v", write_err), .Bold_Red))
+		return false
+	}
+	// the same names, a line each, for the package of `roci` that is made from the download
+	listed := strings.concatenate({strings.join(packages[:], "\n", context.temp_allocator), "\n"}, context.temp_allocator)
+	if write_err := os.write_entire_file(fmt.tprintf("%s/share/rocinante/%s", root, DIST_BSD_PACKAGES_FILE), transmute([]byte)listed); write_err != nil {
+		fmt.eprintfln("%s", term.err(fmt.tprintf("dist: cannot write the list of packages: %v", write_err), .Bold_Red))
 		return false
 	}
 	fmt.printfln("   %s%s", term.out_icon(.Ok), term.out(strings.join(packages[:], " ", context.temp_allocator), .Green))
