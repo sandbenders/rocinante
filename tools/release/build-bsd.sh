@@ -7,8 +7,7 @@
 #
 #     tools/release/build-bsd.sh <version>
 #
-# DRAFT: `odin run build -- dist` does not make a FreeBSD or OpenBSD download yet (it says so and stops), so a job that runs this
-# fails until that is written on those systems.
+# `dist` makes the FreeBSD download (2026-11-29); on OpenBSD it still says so and stops, so that job fails until it is written there.
 set -eu
 version="${1:?usage: build-bsd.sh <version>}"
 workspace=$(pwd)

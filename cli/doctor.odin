@@ -175,9 +175,21 @@ run_doctor :: proc(args: []string, out, err: ^strings.Builder) -> int {
 		if in_kit && kit_library_folder(kit_root) != "" {
 			tool_line(out, "SDL3, SDL3_ttf, shaderc and SPIRV-Cross", "carried by this download", true, "")
 		} else {
-			sdl, have_sdl := probe("pkg-config", "--modversion", "sdl3")
-			tool_line(out, "SDL3", sdl, have_sdl, "Install SDL3 and SDL3_ttf with your package manager, for example: sudo pacman -S sdl3 sdl3_ttf")
-			ok = have_sdl && ok
+			when ODIN_OS == .FreeBSD {
+				// a FreeBSD download carries none: the program and the apps it makes use the computer's own packages
+				missing := make([dynamic]string, context.temp_allocator)
+				for package_name in FREEBSD_LIBRARY_PACKAGES {
+					if _, here := probe("pkg", "info", "-e", package_name); !here {
+						append(&missing, package_name)
+					}
+				}
+				tool_line(out, "SDL3, SDL3_ttf, shaderc and SPIRV-Cross", "installed" if len(missing) == 0 else "", len(missing) == 0, fmt.tprintf("Install them as root: pkg install %s", strings.join(missing[:], " ", context.temp_allocator)))
+				ok = len(missing) == 0 && ok
+			} else {
+				sdl, have_sdl := probe("pkg-config", "--modversion", "sdl3")
+				tool_line(out, "SDL3", sdl, have_sdl, "Install SDL3 and SDL3_ttf with your package manager, for example: sudo pacman -S sdl3 sdl3_ttf")
+				ok = have_sdl && ok
+			}
 		}
 		when ODIN_OS == .FreeBSD {
 			// only `roci package freebsd` needs these, all of them part of the base system: they do not fail the report

@@ -318,3 +318,6 @@ pkg_sum :: proc(data: []byte, allocator := context.temp_allocator) -> string {
 	}
 	return strings.to_string(b)
 }
+
+// The packages that hold the libraries a program of rocinante is linked with on FreeBSD: its own, and every app's.
+FREEBSD_LIBRARY_PACKAGES :: [?]string{"sdl3", "sdl3_ttf", "shaderc", "spirv-cross"}

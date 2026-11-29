@@ -10,7 +10,7 @@
 //                                `roci examples` copies to the person's home folder
 //
 // `roci` looks for `share/rocinante` beside its own `bin` folder, so `roci run` needs nothing installed and packaging needs only
-// Odin and the system's own tools. Only macOS is made so far; the other systems say so.
+// Odin and the system's own tools. Made for macOS, Linux and FreeBSD so far; the other systems say so.
 package build
 
 import "core:fmt"
@@ -100,8 +100,8 @@ dist_foreign_dependencies :: proc(otool_output: string, allocator := context.tem
 }
 
 dist :: proc(version: string) -> bool {
-	when ODIN_OS != .Darwin && ODIN_OS != .Linux {
-		fmt.eprintfln("%s", term.err("dist: only the Mac's and Linux's downloads are made so far; this system's comes next", .Bold_Red))
+	when ODIN_OS != .Darwin && ODIN_OS != .Linux && ODIN_OS != .FreeBSD {
+		fmt.eprintfln("%s", term.err("dist: only the Mac's, Linux's and FreeBSD's downloads are made so far; this system's comes next", .Bold_Red))
 		return false
 	}
 	if !check_odin() || !check_ui() || !check_accesskit() || !check_sound() || !check_net() || !check_physics() {
@@ -110,7 +110,9 @@ dist :: proc(version: string) -> bool {
 	name := dist_name(version, dist_system(), dist_arch())
 	root := fmt.tprintf("%s/%s", DIST_OUT, name)
 	os.remove_all(root)
-	for sub in ([]string{"bin", "lib", "share/rocinante"}) {
+	// a FreeBSD download carries no libraries: the computer's packages hold them
+	folders := []string{"bin", "share/rocinante"} when ODIN_OS == .FreeBSD else []string{"bin", "lib", "share/rocinante"}
+	for sub in folders {
 		if err := os.make_directory_all(fmt.tprintf("%s/%s", root, sub)); err != nil {
 			fmt.eprintfln("%s", term.err(fmt.tprintf("dist: cannot make %s/%s: %v", root, sub, err), .Bold_Red))
 			return false
@@ -122,6 +124,9 @@ dist :: proc(version: string) -> bool {
 // The libraries `roci` is linked with, from tools/package-libs.sh: SDL3_ttf with its own FreeType and HarfBuzz (and, on a Mac, SDL3
 // too), not the computer's own, whose SDL3_ttf pulls in HarfBuzz's glib, which is LGPL.
 dist_libraries :: proc(root: string) -> bool {
+	when ODIN_OS == .FreeBSD {
+		return true
+	}
 	if !step("build the libraries the download carries", {"sh", "tools/package-libs.sh", dist_system()}) {
 		return false
 	}
@@ -141,6 +146,8 @@ dist_libraries :: proc(root: string) -> bool {
 dist_program :: proc(root: string) -> bool {
 	when ODIN_OS == .Darwin {
 		return dist_program_mac(root)
+	} else when ODIN_OS == .FreeBSD {
+		return dist_program_freebsd(root)
 	} else {
 		return dist_program_linux(root)
 	}
@@ -309,6 +316,8 @@ dist_source :: proc(root: string) -> bool {
 dist_platform_libraries :: proc(root, share: string) -> bool {
 	when ODIN_OS == .Darwin {
 		return dist_mac_libraries(share)
+	} else when ODIN_OS == .FreeBSD {
+		return true // the computer's packages hold them
 	} else {
 		return dist_linux_libraries(root, share)
 	}
@@ -445,10 +454,15 @@ dist_archive :: proc(name: string) -> bool {
 	if !step("pack it", {"tar", "-czf", fmt.tprintf("%s/%s", DIST_OUT, archive), "-C", DIST_OUT, name}) {
 		return false
 	}
-	state, stdout, _, run_err := os.process_exec({command = {"shasum", "-a", "256", archive}, working_dir = DIST_OUT}, context.temp_allocator)
+	// FreeBSD has no `shasum` in its base system, but `sha256 -q` writes the sum alone
+	command := []string{"sha256", "-q", archive} when ODIN_OS == .FreeBSD else []string{"shasum", "-a", "256", archive}
+	state, stdout, _, run_err := os.process_exec({command = command, working_dir = DIST_OUT}, context.temp_allocator)
 	if run_err != nil || state.exit_code != 0 {
-		fmt.eprintfln("%s", term.err("dist: cannot work out the checksum (shasum)", .Bold_Red))
+		fmt.eprintfln("%s", term.err(fmt.tprintf("dist: cannot work out the checksum (%s)", command[0]), .Bold_Red))
 		return false
+	}
+	when ODIN_OS == .FreeBSD {
+		stdout = transmute([]byte)dist_checksum_line(string(stdout), archive)
 	}
 	if err := os.write_entire_file(fmt.tprintf("%s/%s.sha256", DIST_OUT, archive), stdout); err != nil {
 		fmt.eprintfln("%s", term.err(fmt.tprintf("dist: cannot write the checksum: %v", err), .Bold_Red))

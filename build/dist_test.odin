@@ -132,3 +132,48 @@ test_a_library_is_found_by_its_name_without_the_version :: proc(t: ^testing.T) {
 	testing.expect_value(t, dist_dev_name("libSDL3.so"), "libSDL3.so")
 	testing.expect_value(t, dist_dev_name("libx.dylib"), "libx.dylib")
 }
+
+@(test)
+test_the_libraries_a_program_asks_for_itself_are_read_from_its_dynamic_section :: proc(t: ^testing.T) {
+	section := "Dynamic section at offset 0xb07c18 contains 32 entries:\n  Tag                Type         Name/Value\n 0x000000000000001d (RUNPATH)    Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)     Shared library: [libthr.so.3]\n 0x0000000000000001 (NEEDED)     Shared library: [libSDL3.so.0]\n 0x0000000000000001 (NEEDED)     Shared library: [libshaderc_shared.so.1]\n 0x000000000000000c (INIT)       0x2b7000\n"
+	found := dist_needed_libraries(section)
+	if !testing.expect_value(t, len(found), 3) {return}
+	testing.expect_value(t, found[0], "libthr.so.3")
+	testing.expect_value(t, found[1], "libSDL3.so.0")
+	testing.expect_value(t, found[2], "libshaderc_shared.so.1")
+	testing.expect_value(t, len(dist_needed_libraries("")), 0)
+	testing.expect_value(t, len(dist_needed_libraries("Shared library: [broken")), 0)
+}
+
+@(test)
+test_a_library_is_the_base_systems_a_packages_or_neither :: proc(t: ^testing.T) {
+	for path in ([]string{"/lib/libc.so.7", "/usr/lib/libusb.so.3"}) {
+		testing.expectf(t, dist_is_base_path(path) && !dist_is_packaged_path(path), "%s is the base system's", path)
+	}
+	testing.expect(t, dist_is_packaged_path("/usr/local/lib/libSDL3.so.0") && !dist_is_base_path("/usr/local/lib/libSDL3.so.0"))
+	for path in ([]string{"/home/me/lib/libx.so", "/libx.so", "", "/usr/libexec/libx.so", "/usr/localx/lib/libx.so"}) {
+		testing.expectf(t, !dist_is_base_path(path) && !dist_is_packaged_path(path), "%s is neither", path)
+	}
+}
+
+@(test)
+test_a_package_is_named_by_the_first_line_pkg_says :: proc(t: ^testing.T) {
+	testing.expect_value(t, dist_package_name("sdl3-3.4.16\n"), "sdl3-3.4.16")
+	testing.expect_value(t, dist_package_name("  sdl3_ttf\nmore\n"), "sdl3_ttf")
+	testing.expect_value(t, dist_package_name(""), "")
+}
+
+@(test)
+test_the_readme_of_a_bsd_download_names_the_packages_and_odin :: proc(t: ^testing.T) {
+	text := dist_bsd_readme("rocinante for freebsd", {"sdl3", "sdl3_ttf", "shaderc", "spirv-cross"}, "dev-2026-11")
+	testing.expect(t, strings.has_prefix(text, "rocinante for freebsd\n"), text)
+	testing.expect(t, strings.contains(text, "pkg install sdl3 sdl3_ttf shaderc spirv-cross\n"), text)
+	testing.expect(t, strings.contains(text, "Odin dev-2026-11"), text)
+	testing.expect(t, strings.contains(dist_bsd_readme("x", nil, "dev-2026-11"), "pkg install\n"))
+}
+
+@(test)
+test_the_checksum_line_is_the_one_shasum_writes :: proc(t: ^testing.T) {
+	testing.expect_value(t, dist_checksum_line("abc123\n", "rocinante-1.0.0-freebsd-amd64.tar.gz"), "abc123  rocinante-1.0.0-freebsd-amd64.tar.gz\n")
+	testing.expect_value(t, dist_checksum_line("  abc  ", "a.tar.gz"), "abc  a.tar.gz\n")
+}

@@ -128,11 +128,11 @@ jobs:
 
   # ---- FreeBSD and OpenBSD: DRAFTS, off until the repository variables below are set ----------------------------------------------
   # A real BSD virtual machine inside the job (vmactions, QEMU; MIT; pinned to the commit of the release read on 2026-11-29, since
-  # the action runs with this repository's token and its images come from a third party's builder). They are off by default because
-  # `dist` does not make a FreeBSD or OpenBSD download yet, and OpenBSD 8.0 also waits for an Odin release that links there (the
-  # pinned one does not; docs/building.md). To try one: write `dist` for that system, then set RELEASE_FREEBSD or RELEASE_OPENBSD
-  # to `true` in Settings, Secrets and variables, Actions, Variables. `publish` goes on without them while they are off, and stops
-  # when one that is on fails.
+  # the action runs with this repository's token and its images come from a third party's builder). They are off by default: `dist`
+  # makes the FreeBSD download since 2026-11-29 (tried on a FreeBSD computer, not yet in this virtual machine, so try it on a scratch
+  # fork first), and does not make an OpenBSD one yet, which also waits for an Odin release that links there (the pinned one does not;
+  # docs/building.md). To turn one on, set RELEASE_FREEBSD or RELEASE_OPENBSD to `true` in Settings, Secrets and variables, Actions,
+  # Variables. `publish` goes on without them while they are off, and stops when one that is on fails.
   freebsd:
     if: ${{ vars.RELEASE_FREEBSD == 'true' }}
     runs-on: ubuntu-24.04
@@ -159,6 +159,9 @@ jobs:
             fi
           run: |
             sh tools/release/build-bsd.sh "${GITHUB_REF_NAME#v}"
+            # the download as a person would install it, with only the packages and the Odin the prepare step put there
+            if [ -d "$HOME/odin-src" ]; then ROCI_ODIN="$HOME/odin-src"; export ROCI_ODIN; fi
+            sh tools/release/try-bsd.sh "${GITHUB_REF_NAME#v}" out
       - uses: actions/upload-artifact@v7
         with:
           name: download-freebsd-amd64

@@ -1,0 +1,52 @@
+#!/bin/sh
+# SPDX-License-Identifier: 0BSD
+#
+# Tries a FreeBSD download as someone who installs it would, on a FreeBSD computer or in the release workflow's virtual machine,
+# from a fresh home folder and a PATH that names only the system and the packages' folder: install.sh, `roci examples`,
+# `roci doctor`, `roci check`, a sketch compiled and drawn on Mesa's software Vulkan when it is there, and `roci package freebsd`.
+# The packages the download's README names (and Odin) must already be installed. Run from the root of the repository.
+#
+#     tools/release/try-bsd.sh <version> [folder with the download, default output/dist]
+set -eu
+version="${1:?usage: try-bsd.sh <version> [folder]}"
+dist="${2:-output/dist}"
+root=$(pwd)
+arch=$(uname -m)
+case "$arch" in arm64 | aarch64) arch=arm64 ;; x86_64 | amd64) arch=amd64 ;; esac
+system=$(uname -s | tr '[:upper:]' '[:lower:]')
+name="rocinante-$version-$system-$arch"
+
+trial=$(mktemp -d "${TMPDIR:-/tmp}/roci-trial.XXXXXX")
+trap 'rm -rf "$trial"' EXIT INT TERM
+mkdir -p "$trial/files" "$trial/home"
+cp "$dist/$name.tar.gz" "$trial/files/"
+cp "$dist/$name.tar.gz.sha256" "$trial/files/SHA256SUMS"
+sed "s/@VERSION@/$version/" "$root/tools/install.sh" > "$trial/install.sh"
+HOME="$trial/home"
+export HOME
+path=/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin
+env -i HOME="$HOME" PATH="$path" ROCI_BASE_URL="file://$trial/files" sh "$trial/install.sh"
+roci="$HOME/.local/bin/roci"
+
+# a software Vulkan driver gives a picture where there is no graphics card (a virtual machine); a computer with one uses its own
+icd=""
+for f in /usr/local/share/vulkan/icd.d/lvp_icd*.json; do [ -f "$f" ] && icd="$f"; done
+run() { env -i HOME="$HOME" PATH="$path" ROCI_DATA="$trial/data" ROCI_ASSUME_YES=1 ${ROCI_ODIN:+ROCI_ODIN="$ROCI_ODIN"} ${icd:+VK_DRIVER_FILES="$icd" SDL_VIDEODRIVER=offscreen} "$roci" "$@"; }
+
+# nothing the program asks for may come from outside the base system and the packages
+real="$HOME/.local/share/rocinante/$name/bin/roci"
+if ldd "$real" | grep "not found"; then echo "try-bsd: a library is missing for roci" >&2; exit 1; fi
+if ldd "$real" | grep "=>" | grep -v -e ' /lib/' -e ' /usr/lib/' -e ' /usr/local/lib/'; then
+  echo "try-bsd: roci asks for a library from somewhere else" >&2; exit 1
+fi
+test -f "$HOME/rocinante/examples/circle/sketch.roci"
+run doctor
+run check "$HOME/rocinante/examples/circle"
+run run --compile --frames 3 --screenshot "$trial/compiled.png" "$HOME/rocinante/examples/circle"
+test -s "$trial/compiled.png"
+run run "$HOME/rocinante/examples/circle" --frames 3 --screenshot "$trial/circle.png"
+test -s "$trial/circle.png"
+cp -R "$HOME/rocinante/examples/circle" "$trial/circle-app"
+run package freebsd "$trial/circle-app" --name Circle --id org.example.circle --version 1.0.0 --maintainer "Trial <trial@example.invalid>" --yes
+ls "$trial/circle-app/output/package/freebsd"
+echo "try-bsd: the download works"
