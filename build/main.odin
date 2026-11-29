@@ -26,6 +26,7 @@ commands:
   sound-libs    build the sound file decoders into .cache/sound (a C compiler)
   net-libs      build libcurl and its TLS into .cache/net (cmake and a C compiler)
   physics-libs  build Box2D into .cache/physics (cmake and a C compiler)
+  dist [version]  make this system's download in output/dist: a folder that runs wherever it is unpacked, and its .tar.gz (the Mac so far)
   docs          build the documentation site into output/site/public (needs Hugo, HUGO_VERSION)
   docs serve    preview it at http://localhost:1313/rocinante/, rewriting what changes in site/ as it is saved
 `
@@ -54,6 +55,8 @@ main :: proc() {
 		ok = net_libs()
 	case "physics-libs":
 		ok = physics_libs()
+	case "dist":
+		ok = dist(args[1] if len(args) > 1 else "dev")
 	case "docs":
 		ok = docs_serve() if len(args) > 1 && args[1] == "serve" else docs()
 	case:

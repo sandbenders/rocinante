@@ -23,6 +23,7 @@ Everything is driven by the build script in `build/`, written in Odin; there is 
 odin run build -- ci            # exactly what both pipelines run
 odin run build -- ci --fast     # the pre-push subset (git config core.hooksPath tools/hooks)
 odin run build -- licences      # dependency licence check against tools/licences.txt
+odin run build -- dist [version]   # this system's download into output/dist: a folder (bin/roci, lib, share/rocinante) that runs wherever it is unpacked, and its .tar.gz with a checksum (the Mac only so far, 2026-11-29; `roci` finds the source in share/rocinante beside its bin)
 odin run build -- ui-libs       # build Dear ImGui into .cache/ui (git and a C++ compiler; on Windows MSVC's cl and lib, from Git Bash started inside vcvars64.bat); `ui-libs regenerate` also remakes vendor/imgui (needs python3, only for dear_bindings)
 odin run build -- odin          # check the installed Odin against ODIN_VERSION
 odin run build -- docs          # the documentation site into output/site/public (Hugo, HUGO_VERSION)

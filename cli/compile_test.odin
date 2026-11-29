@@ -71,6 +71,16 @@ test_the_source_is_found_above_a_folder_named_with_backslashes_or_slashes :: pro
 
 	found, ok = source_above("/no/such/folder")
 	testing.expect(t, !ok, "a folder with no source above it")
+
+	// a release download: roci in bin, the source in share/rocinante
+	kit := strings.concatenate({root, "/kit"}, context.temp_allocator)
+	share := strings.concatenate({kit, "/share/rocinante"}, context.temp_allocator)
+	testing.expect(t, os.make_directory_all(strings.concatenate({kit, "/bin"}, context.temp_allocator)) == nil)
+	testing.expect(t, os.make_directory_all(strings.concatenate({share, "/roci"}, context.temp_allocator)) == nil)
+	testing.expect(t, os.write_entire_file(strings.concatenate({share, "/ODIN_VERSION"}, context.temp_allocator), transmute([]u8)string("dev-2026-11\n")) == nil)
+	found, ok = source_above(strings.concatenate({kit, "/bin"}, context.temp_allocator))
+	testing.expect(t, ok, "the source of a release download is found from its bin folder")
+	testing.expect_value(t, found, share)
 }
 
 @(test)

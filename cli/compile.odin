@@ -26,7 +26,8 @@ system_folder :: proc() -> string {
 }
 
 // Where the source of rocinante is: `ROCI_SOURCE`, else the folder above the one this program is in that
-// has `ODIN_VERSION` and `roci` (a build of the repository puts `roci` in its `output` folder).
+// has `ODIN_VERSION` and `roci` (a build of the repository puts `roci` in its `output` folder), or has a
+// `share/rocinante` that does (a release download).
 find_source :: proc() -> (root: string, ok: bool) {
 	if env := os.get_env("ROCI_SOURCE", context.temp_allocator); env != "" {
 		return strings.trim_right(env, "/"), is_source(env)
@@ -46,6 +47,11 @@ source_above :: proc(start: string) -> (root: string, ok: bool) {
 	for _ in 0 ..< 6 {
 		if is_source(dir) {
 			return dir, true
+		}
+		// a release download keeps the source in `share/rocinante`, beside the folder `bin` that `roci` is in
+		installed := strings.concatenate({dir, "/share/rocinante"}, context.temp_allocator)
+		if is_source(installed) {
+			return installed, true
 		}
 		slash := strings.last_index_byte(dir, '/')
 		if slash <= 0 {

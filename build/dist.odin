@@ -1,0 +1,244 @@
+// SPDX-License-Identifier: 0BSD
+//
+// `dist [version]`: the download of this computer's system, a folder that runs wherever it is unpacked and a `.tar.gz` of it.
+//
+//     rocinante-<version>-<system>-<arch>/
+//       bin/roci                 the program, pointed at ../lib for the libraries it needs
+//       lib/                     SDL3 and SDL3_ttf, the copies built by tools/package-libs.sh (not the computer's own)
+//       share/rocinante/         the source a compiled sketch is built with (ODIN_VERSION, roci, vendor, shaders, the notices
+//                                and the libraries those link, at the same places under .cache)
+//
+// `roci` looks for `share/rocinante` beside its own `bin` folder, so `roci run` needs nothing installed and packaging needs only
+// Odin and the system's own tools. Only macOS is made so far; the other systems say so.
+package build
+
+import "core:fmt"
+import "core:os"
+import "core:strings"
+
+import "../tools/term"
+
+DIST_OUT :: "output/dist"
+
+// What `share/rocinante` holds besides the folders: single files, from the repository root.
+DIST_FILES :: []string{"ODIN_VERSION", "LICENSE", "docs/packaged-notices.txt", "docs/logo/rocinante-logo.svg", "tools/package-libs.sh"}
+
+// The folders copied whole (without tests and what a system leaves about). `site/reference` is the hand-written example of each word,
+// which the program loads into itself when it is built.
+DIST_FOLDERS :: []string{"roci", "vendor", "shaders", "site/reference"}
+
+// The libraries a compiled sketch links, by where the source looks for them under the repository root (the foreign imports of
+// vendor/imgui, accesskit, sound, curl and box2d).
+DIST_STATIC_LIBRARIES := [?]string{
+	".cache/ui/libroci_ui.a",
+	".cache/ui/accesskit/libaccesskit.a",
+	".cache/sound/libroci_sound.a",
+	".cache/net/lib/libcurl.a",
+	".cache/net/lib/libmbedcrypto.a",
+	".cache/net/lib/libmbedtls.a",
+	".cache/net/lib/libmbedx509.a",
+	".cache/net/lib/libtfpsacrypto.a",
+	".cache/physics/lib/libbox2d.a",
+} when ODIN_OS != .Windows else [?]string{
+	".cache/ui/roci_ui.lib",
+	".cache/ui/accesskit/accesskit.lib",
+	".cache/sound/roci_sound.lib",
+	".cache/net/lib/libcurl.lib",
+	".cache/physics/lib/box2d.lib",
+}
+
+// Whether a file of the source goes into a download: tests and the leavings of a file manager stay behind.
+dist_ships :: proc(name: string) -> bool {
+	return !strings.has_suffix(name, "_test.odin") && name != ".DS_Store" && !strings.has_suffix(name, ".bin")
+}
+
+// The name of the download's folder: `rocinante-2026.1.0-alpha-macos-arm64`.
+dist_name :: proc(version, system, arch: string, allocator := context.temp_allocator) -> string {
+	return strings.concatenate({"rocinante-", version, "-", system, "-", arch}, allocator)
+}
+
+dist_system :: proc() -> string {
+	when ODIN_OS == .Darwin {
+		return "macos"
+	} else when ODIN_OS == .Windows {
+		return "windows"
+	} else when ODIN_OS == .Linux {
+		return "linux"
+	} else when ODIN_OS == .FreeBSD {
+		return "freebsd"
+	} else when ODIN_OS == .OpenBSD {
+		return "openbsd"
+	} else {
+		return "unknown"
+	}
+}
+
+dist_arch :: proc() -> string {
+	when ODIN_ARCH == .arm64 {
+		return "arm64"
+	} else {
+		return "amd64"
+	}
+}
+
+// The libraries a Mac's `roci` asks the computer for: every dependency that `otool -L` lists which is not the system's and is not
+// found through the program's own folder. The program itself is the first line and is left out.
+dist_foreign_dependencies :: proc(otool_output: string, allocator := context.temp_allocator) -> []string {
+	found := make([dynamic]string, allocator)
+	for line, i in strings.split_lines(otool_output, context.temp_allocator) {
+		if i == 0 || !strings.has_prefix(line, "\t") {
+			continue
+		}
+		path, _, _ := strings.partition(strings.trim_space(line), " (")
+		if path == "" || strings.has_prefix(path, "/System/") || strings.has_prefix(path, "/usr/lib/") || strings.has_prefix(path, "@") {
+			continue
+		}
+		append(&found, strings.clone(path, allocator))
+	}
+	return found[:]
+}
+
+dist :: proc(version: string) -> bool {
+	when ODIN_OS != .Darwin {
+		fmt.eprintfln("%s", term.err("dist: only the Mac's download is made so far; this system's comes next", .Bold_Red))
+		return false
+	}
+	if !check_odin() || !check_ui() || !check_sound() || !check_net() || !check_physics() {
+		return false
+	}
+	name := dist_name(version, dist_system(), dist_arch())
+	root := fmt.tprintf("%s/%s", DIST_OUT, name)
+	os.remove_all(root)
+	for sub in ([]string{"bin", "lib", "share/rocinante"}) {
+		if err := os.make_directory_all(fmt.tprintf("%s/%s", root, sub)); err != nil {
+			fmt.eprintfln("%s", term.err(fmt.tprintf("dist: cannot make %s/%s: %v", root, sub, err), .Bold_Red))
+			return false
+		}
+	}
+	return dist_libraries(root) && dist_program(root) && dist_source(root) && dist_archive(name)
+}
+
+// The two libraries `roci` is linked with, from tools/package-libs.sh: SDL3 and SDL3_ttf with their own FreeType and HarfBuzz.
+dist_libraries :: proc(root: string) -> bool {
+	if !step("build the libraries the download carries", {"sh", "tools/package-libs.sh", dist_system()}) {
+		return false
+	}
+	source := fmt.tprintf(".cache/package/%s/lib", dist_system())
+	for library in ([]string{"libSDL3.0.dylib", "libSDL3_ttf.0.dylib"}) {
+		if err := os.copy_file(fmt.tprintf("%s/lib/%s", root, library), fmt.tprintf("%s/%s", source, library)); err != nil {
+			fmt.eprintfln("%s", term.err(fmt.tprintf("dist: cannot copy %s/%s: %v", source, library, err), .Bold_Red))
+			return false
+		}
+	}
+	return true
+}
+
+// `roci`, built optimised, then pointed at the libraries beside it instead of the computer's.
+dist_program :: proc(root: string) -> bool {
+	program := fmt.tprintf("%s/bin/roci", root)
+	if !step("build roci", {"odin", "build", "cli", "-o:speed", fmt.tprintf("-out:%s", program)}) {
+		return false
+	}
+	state, stdout, _, err := os.process_exec({command = {"otool", "-L", program}}, context.temp_allocator)
+	if err != nil || state.exit_code != 0 {
+		fmt.eprintfln("%s", term.err("dist: cannot read what roci links with (otool -L)", .Bold_Red))
+		return false
+	}
+	for dependency in dist_foreign_dependencies(string(stdout)) {
+		file := dependency[strings.last_index_byte(dependency, '/') + 1:]
+		if !step(fmt.tprintf("point roci at its own %s", file), {"install_name_tool", "-change", dependency, fmt.tprintf("@rpath/%s", file), program}) {
+			return false
+		}
+	}
+	if !step("let roci find lib beside bin", {"install_name_tool", "-add_rpath", "@executable_path/../lib", program}) {
+		return false
+	}
+	// changing a program or a library takes its signature away, and a program of an Apple silicon Mac does not start unsigned
+	return step("sign what it carries so it starts", {"codesign", "--force", "--sign", "-", fmt.tprintf("%s/lib/libSDL3.0.dylib", root), fmt.tprintf("%s/lib/libSDL3_ttf.0.dylib", root), program})
+}
+
+// `share/rocinante`: the source and the libraries a compiled sketch is built with.
+dist_source :: proc(root: string) -> bool {
+	share := fmt.tprintf("%s/share/rocinante", root)
+	fmt.printfln("%s", term.out("== copy the source a compiled sketch needs", .Bold_Cyan))
+	for file in DIST_FILES {
+		if !dist_copy_file(file, fmt.tprintf("%s/%s", share, file)) {
+			return false
+		}
+	}
+	for folder in DIST_FOLDERS {
+		if !dist_copy_folder(folder, fmt.tprintf("%s/%s", share, folder)) {
+			return false
+		}
+	}
+	for library in DIST_STATIC_LIBRARIES {
+		if !dist_copy_file(library, fmt.tprintf("%s/%s", share, library)) {
+			return false
+		}
+	}
+	// what `roci package macos` carries in an app, so packaging needs no CMake
+	source := fmt.tprintf(".cache/package/%s/lib", dist_system())
+	for library in ([]string{"libSDL3.0.dylib", "libSDL3_ttf.0.dylib"}) {
+		if !dist_copy_file(fmt.tprintf("%s/%s", source, library), fmt.tprintf("%s/%s/%s", share, source, library)) {
+			return false
+		}
+	}
+	return true
+}
+
+dist_copy_file :: proc(from, to: string) -> bool {
+	slash := strings.last_index_byte(to, '/')
+	if err := os.make_directory_all(to[:slash]); err != nil && err != .Exist {
+		fmt.eprintfln("%s", term.err(fmt.tprintf("dist: cannot make %s: %v", to[:slash], err), .Bold_Red))
+		return false
+	}
+	if err := os.copy_file(to, from); err != nil {
+		fmt.eprintfln("%s", term.err(fmt.tprintf("dist: cannot copy %s: %v", from, err), .Bold_Red))
+		return false
+	}
+	return true
+}
+
+dist_copy_folder :: proc(from, to: string) -> bool {
+	entries, err := os.read_all_directory_by_path(from, context.temp_allocator)
+	if err != nil {
+		fmt.eprintfln("%s", term.err(fmt.tprintf("dist: cannot read %s: %v", from, err), .Bold_Red))
+		return false
+	}
+	for entry in entries {
+		if !dist_ships(entry.name) {
+			continue
+		}
+		source := fmt.tprintf("%s/%s", from, entry.name)
+		target := fmt.tprintf("%s/%s", to, entry.name)
+		if entry.type == .Directory {
+			if !dist_copy_folder(source, target) {
+				return false
+			}
+		} else if entry.type == .Regular {
+			if !dist_copy_file(source, target) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// The folder as a `.tar.gz` beside it, and a line for it in `SHA256SUMS`.
+dist_archive :: proc(name: string) -> bool {
+	archive := fmt.tprintf("%s.tar.gz", name)
+	if !step("pack it", {"tar", "-czf", fmt.tprintf("%s/%s", DIST_OUT, archive), "-C", DIST_OUT, name}) {
+		return false
+	}
+	state, stdout, _, run_err := os.process_exec({command = {"shasum", "-a", "256", archive}, working_dir = DIST_OUT}, context.temp_allocator)
+	if run_err != nil || state.exit_code != 0 {
+		fmt.eprintfln("%s", term.err("dist: cannot work out the checksum (shasum)", .Bold_Red))
+		return false
+	}
+	if err := os.write_entire_file(fmt.tprintf("%s/%s.sha256", DIST_OUT, archive), stdout); err != nil {
+		fmt.eprintfln("%s", term.err(fmt.tprintf("dist: cannot write the checksum: %v", err), .Bold_Red))
+		return false
+	}
+	fmt.printfln("%s%s", term.out_icon(.Ok), term.out(fmt.tprintf("dist: %s/%s", DIST_OUT, archive), .Bold))
+	return true
+}
