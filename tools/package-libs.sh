@@ -93,10 +93,13 @@ if [ "$target" = linux ]; then
   # shellcheck disable=SC2086
   cmake -S "$ttf_src" -B "$ttf_build" $generator -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
     -DSDLTTF_VENDORED=ON -DSDLTTF_HARFBUZZ=ON -DSDLTTF_PLUTOSVG=OFF -DSDLTTF_SAMPLES=OFF \
-    -DCMAKE_SHARED_LINKER_FLAGS="-static-libstdc++ -static-libgcc" > /dev/null
+    -DCMAKE_SHARED_LINKER_FLAGS="-static-libstdc++ -static-libgcc" \
+    -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON -DCMAKE_INSTALL_RPATH='$ORIGIN' > /dev/null
   cmake --build "$ttf_build" --parallel > /dev/null
   cp -P "$ttf_build"/libSDL3_ttf.so* "$lib/"
   [ -f "$lib/libSDL3_ttf.so.0" ] || { echo "package-libs: SDL3_ttf did not build a libSDL3_ttf.so.0" >&2; exit 1; }
+  # SDL3_ttf looks for SDL3 beside itself, so a program that loads it before SDL3 (or `ldd` on it alone) finds it too
+  readelf -d "$lib/libSDL3_ttf.so.0" | grep -q 'RUNPATH.*\$ORIGIN\|RPATH.*\$ORIGIN' || { echo "package-libs: libSDL3_ttf has no search path of its own folder" >&2; readelf -d "$lib/libSDL3_ttf.so.0" | grep -i path >&2; exit 1; }
   # nothing but SDL3 and the C library may be left for the app to find
   if readelf -d "$lib/libSDL3_ttf.so.0" | awk '/NEEDED/ {print $5}' | tr -d '[]' | grep -v -e '^libSDL3\.so' -e '^libc\.so' -e '^libm\.so' -e '^ld-linux' -e '^libpthread' -e '^libdl' -e '^librt' > /dev/null; then
     echo "package-libs: libSDL3_ttf depends on something that is not SDL3 or the C library:" >&2

@@ -28,10 +28,18 @@ run() { env -i HOME="$HOME" PATH=/usr/bin:/bin ROCI_DATA="$trial/data" ROCI_ASSU
   SDL_VIDEODRIVER=offscreen VK_DRIVER_FILES="$(ls /usr/share/vulkan/icd.d/lvp_icd*.json | tr '\n' ':')" "$roci" "$@"; }
 
 # nothing the program asks for may come from outside the download or the system
-if env -i PATH=/usr/bin:/bin ldd "$roci" | grep -v "$trial/home" | grep "=>" | grep -v -e '/lib/' -e '/lib64/' -e '/usr/lib/'; then
+# (the link is followed first: the loader finds `lib` beside the real program, and so must the check)
+real=$(readlink -f "$roci")
+for lib in "$real" "$(dirname "$real")"/../lib/*.so*; do
+  if env -i PATH=/usr/bin:/bin ldd "$lib" | grep "not found"; then echo "try-linux: a library is missing for $lib" >&2; exit 1; fi
+done
+if env -i PATH=/usr/bin:/bin ldd "$real" | grep "=>" | grep -v -e "$(dirname "$real")/../lib/" -e '/lib/' -e '/lib64/' -e '/usr/lib/'; then
   echo "try-linux: roci asks for a library from somewhere else" >&2; exit 1
 fi
-env -i PATH=/usr/bin:/bin ldd "$roci" | grep "not found" && { echo "try-linux: a library is missing" >&2; exit 1; }
+# and nothing that belongs to a build computer is left in what is carried: no HarfBuzz, FreeType or glib is asked for
+if env -i PATH=/usr/bin:/bin ldd "$(dirname "$real")"/../lib/libSDL3_ttf.so.0 | grep -i -e harfbuzz -e freetype -e glib; then
+  echo "try-linux: SDL3_ttf asks for a library the download does not carry" >&2; exit 1
+fi
 test -f "$HOME/rocinante/examples/circle/sketch.roci"
 run doctor
 run check "$HOME/rocinante/examples/circle"

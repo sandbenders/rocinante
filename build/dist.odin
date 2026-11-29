@@ -104,7 +104,7 @@ dist :: proc(version: string) -> bool {
 		fmt.eprintfln("%s", term.err("dist: only the Mac's and Linux's downloads are made so far; this system's comes next", .Bold_Red))
 		return false
 	}
-	if !check_odin() || !check_ui() || !check_sound() || !check_net() || !check_physics() {
+	if !check_odin() || !check_ui() || !check_accesskit() || !check_sound() || !check_net() || !check_physics() {
 		return false
 	}
 	name := dist_name(version, dist_system(), dist_arch())
@@ -201,7 +201,9 @@ dist_program_linux :: proc(root: string) -> bool {
 	if !step("build roci", {"odin", "build", "cli", "-o:speed", fmt.tprintf("-out:%s", program), flags}) {
 		return false
 	}
-	state, stdout, _, err := os.process_exec({command = {"ldd", program}}, context.temp_allocator)
+	// ldd finds a library the way the program would, and the program is not yet beside its `lib`, so the folder with our own SDL3_ttf
+	// is put first: the one the computer keeps (with its own HarfBuzz, and glib behind that) must not be the one that is copied
+	state, stdout, _, err := os.process_exec({command = {"env", fmt.tprintf("LD_LIBRARY_PATH=%s", libs), "ldd", program}}, context.temp_allocator)
 	if err != nil || state.exit_code != 0 {
 		fmt.eprintfln("%s", term.err("dist: cannot read what roci links with (ldd)", .Bold_Red))
 		return false
@@ -217,6 +219,32 @@ dist_program_linux :: proc(root: string) -> bool {
 		}
 		if !dist_copy_file(dependency.path, fmt.tprintf("%s/lib/%s", root, dependency.name)) {
 			return false
+		}
+	}
+	return dist_check_linux_libraries(root)
+}
+
+// Every library the download carries must find what it needs in the download or the system: SDL3_ttf asks for SDL3, and a library
+// that asks for anything else (HarfBuzz, FreeType, glib) would send a computer that lacks it to look for it.
+dist_check_linux_libraries :: proc(root: string) -> bool {
+	entries, err := os.read_all_directory_by_path(fmt.tprintf("%s/lib", root), context.temp_allocator)
+	if err != nil {
+		fmt.eprintfln("%s", term.err(fmt.tprintf("dist: cannot read %s/lib", root), .Bold_Red))
+		return false
+	}
+	cwd, _ := os.get_working_directory(context.temp_allocator)
+	for entry in entries {
+		state, stdout, _, run_err := os.process_exec({command = {"env", fmt.tprintf("LD_LIBRARY_PATH=%s/%s/lib", cwd, root), "ldd", fmt.tprintf("%s/lib/%s", root, entry.name)}}, context.temp_allocator)
+		if run_err != nil || state.exit_code != 0 {
+			fmt.eprintfln("%s", term.err(fmt.tprintf("dist: cannot read what %s links with (ldd)", entry.name), .Bold_Red))
+			return false
+		}
+		for dependency in dist_ldd_dependencies(string(stdout)) {
+			carried := os.exists(fmt.tprintf("%s/lib/%s", root, dependency.name))
+			if !carried && !dist_is_system_library(dependency.name) {
+				fmt.eprintfln("%s", term.err(fmt.tprintf("dist: %s asks for %s, which the download neither carries nor can count on the system for", entry.name, dependency.name), .Bold_Red))
+				return false
+			}
 		}
 	}
 	return true

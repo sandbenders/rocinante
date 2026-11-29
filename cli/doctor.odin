@@ -104,6 +104,10 @@ odin_report :: proc(b: ^strings.Builder) -> bool {
 		return true
 	}
 	if _, fetchable := odin_archive_name(ODIN_VERSION); fetchable {
+		if _, have_curl := probe("curl", "--version"); !have_curl {
+			tool_line(b, "Odin", "", false, fmt.tprintf("Odin %s is fetched the first time a sketch is compiled, and that needs curl: install it with your package manager (for example sudo apt install curl), or get Odin yourself and set ROCI_ODIN to its folder.", ODIN_VERSION))
+			return false
+		}
 		tool_line(b, "Odin", fmt.tprintf("%s will be fetched into %s the first time a sketch is compiled", ODIN_VERSION, managed_odin_folder(ODIN_VERSION)), true, "")
 		return true
 	}
@@ -205,14 +209,21 @@ run_doctor :: proc(args: []string, out, err: ^strings.Builder) -> int {
 		}
 		when ODIN_OS == .Linux {
 			// only `roci package linux` needs these, and only for the formats asked for: they do not fail the report
+			// a download carries SDL3_ttf, so it needs neither cmake nor git to build one, and curl only to fetch Odin (said with Odin's line)
+			kit_root, in_kit := find_source()
+			carried := in_kit && kit_library_folder(kit_root) != ""
 			needed := [?][3]string{{"tar", "--version", "tar"}, {"readelf", "--version", "binutils"}, {"ar", "--version", "binutils"}, {"cmake", "--version", "cmake"}, {"git", "--version", "git"}, {"curl", "--version", "curl"}, {"zstd", "--version", "zstd"}, {"mksquashfs", "-version", "squashfs-tools"}}
 			missing := make([dynamic]string, context.temp_allocator)
 			for tool in needed {
+				if carried && (tool[2] == "cmake" || tool[2] == "git" || tool[2] == "curl") {
+					continue
+				}
 				if _, here := probe(tool[0], tool[1]); !here {
 					append(&missing, tool[2])
 				}
 			}
-			tool_line(out, "tar, binutils, cmake, git, curl, zstd and squashfs-tools, to package a Linux app", "all there" if len(missing) == 0 else "", len(missing) == 0, fmt.tprintf("Install %s with your package manager, for example: sudo pacman -S binutils tar cmake git curl zstd squashfs-tools", strings.join(missing[:], ", ", context.temp_allocator)))
+			what := "tar, binutils, zstd and squashfs-tools, to package a Linux app" if carried else "tar, binutils, cmake, git, curl, zstd and squashfs-tools, to package a Linux app"
+			tool_line(out, what, "all there" if len(missing) == 0 else "", len(missing) == 0, fmt.tprintf("Install %s with your package manager, for example: sudo apt install binutils tar zstd squashfs-tools or sudo pacman -S binutils tar zstd squashfs-tools", strings.join(missing[:], ", ", context.temp_allocator)))
 		}
 	}
 	root, found := find_source()

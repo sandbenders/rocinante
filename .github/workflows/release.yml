@@ -3,7 +3,7 @@
 # The release downloads (CLAUDE.md section 11). On a version tag every system that has a runner builds its download with the build
 # script's `dist` command, tries it from an unpacked copy, and one last job collects them with a SHA256SUMS file, the install script
 # for that version and the package-manager files into a GitHub release. Downloads for the systems with no runner here (FreeBSD,
-# OpenBSD, and for now Linux and Windows) are built by hand on those computers and added to the release with `gh release upload`.
+# OpenBSD, and for now Windows) are built by hand on those computers and added to the release with `gh release upload`.
 # The tag is `vYYYY.MINOR.MICRO[-stage]`; a stage (alpha, beta) makes the release a pre-release.
 name: release
 
@@ -73,8 +73,53 @@ jobs:
             output/dist/*.tar.gz
             output/dist/*.sha256
 
+  linux:
+    # Linux for both processors, each built on its own runner in Debian 12 (glibc 2.36, so the download runs on Debian 12 and newer,
+    # Ubuntu 24.04 and newer and Fedora 37 and newer) and tried in a clean Debian 12 container with nothing of rocinante in it
+    strategy:
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+      # The image takes about half an hour to build (SDL3, SDL_ttf, SPIRV-Cross and shaderc from source), so it is kept between
+      # releases, under a key that holds what it is made from.
+      - name: Restore the build image
+        id: image
+        uses: actions/cache/restore@v6
+        with:
+          path: image-cache
+          key: release-linux-image-${{ matrix.arch }}-${{ hashFiles('tools/ci/release-linux.Containerfile', 'ODIN_VERSION', 'tools/ci/install-*.sh') }}
+      - name: Load the build image
+        if: steps.image.outputs.cache-hit == 'true'
+        run: docker load -i image-cache/image.tar
+      - name: Make the download and try it
+        run: tools/release/linux-in-docker.sh "${GITHUB_REF_NAME#v}" "${{ matrix.arch }}"
+      - name: Keep the build image
+        if: always() && steps.image.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p image-cache
+          docker image inspect "roci-release-linux:${{ matrix.arch }}" > /dev/null 2>&1 && docker save "roci-release-linux:${{ matrix.arch }}" -o image-cache/image.tar || true
+      - name: Save the build image
+        if: always() && steps.image.outputs.cache-hit != 'true' && hashFiles('image-cache/image.tar') != ''
+        uses: actions/cache/save@v6
+        with:
+          path: image-cache
+          key: release-linux-image-${{ matrix.arch }}-${{ hashFiles('tools/ci/release-linux.Containerfile', 'ODIN_VERSION', 'tools/ci/install-*.sh') }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: download-linux-${{ matrix.arch }}
+          if-no-files-found: error
+          path: |
+            output/dist-linux-${{ matrix.arch }}/*.tar.gz
+            output/dist-linux-${{ matrix.arch }}/*.sha256
+
   publish:
-    needs: [macos]
+    needs: [macos, linux]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
