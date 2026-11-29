@@ -6,7 +6,10 @@
 // sketch uses and kept, so a sketch that fills a hundred spheres with one gradient makes one picture.
 package gfx
 
-// How many rows the picture has: the gradient's colors at this many places along the height.
+
+// How many rows the picture has: the gradient's colors at this many places along the height. The picture is as wide as it is high:
+// one only two pixels wide gave a top face (seen almost edge on, so read from the small copies of the picture) colors that depended on
+// what the graphics system had drawn before, and a square one does not.
 SOLID_GRADIENT_ROWS :: 256
 
 // How many gradient pictures are kept before the ones not used for a while are let go, and how long a frame count not used is a while.
@@ -41,19 +44,19 @@ solid_gradient_picture :: proc(g: Gradient) -> (Image_Id, bool) {
 		}
 	}
 	solid_gradients_trim()
-	pixels := make([]u8, 2 * SOLID_GRADIENT_ROWS * 4, context.temp_allocator)
+	pixels := make([]u8, SOLID_GRADIENT_ROWS * SOLID_GRADIENT_ROWS * 4, context.temp_allocator)
 	for row in 0 ..< SOLID_GRADIENT_ROWS {
 		// row 0 is the top of the solid, which is the last color; the bottom row is the first
 		percent := (1 - f32(row) / f32(SOLID_GRADIENT_ROWS - 1)) * 100
 		colour := gradient_colour_at(g, percent)
-		for column in 0 ..< 2 {
-			at := (row * 2 + column) * 4
+		for column in 0 ..< SOLID_GRADIENT_ROWS {
+			at := (row * SOLID_GRADIENT_ROWS + column) * 4
 			for k in 0 ..< 4 {
 				pixels[at + k] = u8(clamp(colour[k] + 0.5, 0, 255))
 			}
 		}
 	}
-	id, made := image_add_pixels(2, SOLID_GRADIENT_ROWS, pixels)
+	id, made := image_add_pixels(SOLID_GRADIENT_ROWS, SOLID_GRADIENT_ROWS, pixels)
 	if !made {
 		return 0, false
 	}

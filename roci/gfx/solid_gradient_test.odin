@@ -17,15 +17,16 @@ test_a_gradient_picture_has_the_first_color_at_the_bottom_and_the_last_at_the_to
 	testing.expect(t, ok)
 	data := image_data(id)
 	testing.expect(t, data != nil)
-	testing.expect_value(t, data.width, 2)
+	testing.expect_value(t, data.width, SOLID_GRADIENT_ROWS) // square: see the note on `SOLID_GRADIENT_ROWS`
 	testing.expect_value(t, data.height, SOLID_GRADIENT_ROWS)
 	// row 0 is the top of the solid: the last color; the last row is its bottom: the first
 	testing.expect_value(t, [4]u8{data.pixels[0], data.pixels[1], data.pixels[2], data.pixels[3]}, [4]u8{0, 0, 255, 255})
-	last := (SOLID_GRADIENT_ROWS - 1) * 2 * 4
+	last := (SOLID_GRADIENT_ROWS - 1) * SOLID_GRADIENT_ROWS * 4
 	testing.expect_value(t, [4]u8{data.pixels[last], data.pixels[last + 1], data.pixels[last + 2], data.pixels[last + 3]}, [4]u8{255, 0, 0, 255})
-	// the two columns of a row are the same, and the middle is a mix
-	middle := (SOLID_GRADIENT_ROWS / 2) * 2 * 4
+	// the columns of a row are the same, and the middle is a mix
+	middle := (SOLID_GRADIENT_ROWS / 2) * SOLID_GRADIENT_ROWS * 4
 	testing.expect_value(t, data.pixels[middle], data.pixels[middle + 4])
+	testing.expect_value(t, data.pixels[middle], data.pixels[middle + (SOLID_GRADIENT_ROWS - 1) * 4])
 	testing.expect(t, data.pixels[middle] > 60 && data.pixels[middle] < 200, "red is partly there half way")
 }
 
