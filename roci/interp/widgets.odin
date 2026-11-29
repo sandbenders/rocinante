@@ -89,6 +89,8 @@ widget_verb :: proc(it: ^Interp, e: ^lang.IR, call: lang.IR_Call, code: Verb_Cod
 			start = as_number(given)
 		}
 		return roci.ui_knob_value(text, low, high, start)
+	case .Widget:
+		return own_widget_record(it, e, call, text)
 	case .Range:
 		low, high := as_number(eval(it, call.args[1])), as_number(eval(it, call.args[2]))
 		start, given := option_pair(it, call.options, "start")
@@ -181,4 +183,48 @@ container_verb :: proc(it: ^Interp, e: ^lang.IR, call: lang.IR_Call, code: Verb_
 	}
 	roci.ui_end(kind, opened)
 	return nil
+}
+
+// `widget "Volume" at 20 20 size 200 30 as slider from 0 to 100 start 40`: a widget of the sketch's own, as a record of what the person is
+// doing to it (the checker's `widget_type`). The area is `size` (0 by 0 gives a pixel, which is no area at all), the role is `as`.
+@(private)
+own_widget_record :: proc(it: ^Interp, e: ^lang.IR, call: lang.IR_Call, text: string) -> Value {
+	size, _ := option_pair(it, call.options, "size")
+	role := roci.Ui_Widget_Role.Button
+	switch as_text(option_or_nil(it, call.options, "as")) {
+	case "toggle": role = .Toggle
+	case "slider": role = .Slider
+	}
+	low, high := 0.0, 100.0
+	if given := option_or_nil(it, call.options, "from"); given != nil {
+		low = as_number(given)
+	}
+	if given := option_or_nil(it, call.options, "to"); given != nil {
+		high = as_number(given)
+	}
+	start := low if role == .Slider else 0.0
+	if given := option_or_nil(it, call.options, "start"); given != nil {
+		start = as_number(given)
+	}
+	got := roci.ui_widget_value(text, size.x, size.y, role, low, high, start)
+	shape := lang.shape_of(it.types, e.type)
+	if shape < 0 {
+		return nil
+	}
+	r := new_record(it, shape)
+	set :: proc(it: ^Interp, r: ^Record, shape: int, name: string, v: Value) {
+		if at := field_index(it, shape, name); at >= 0 {
+			r.fields[at] = v
+		}
+	}
+	set(it, r, shape, "hovered", got.hovered)
+	set(it, r, shape, "held", got.held)
+	set(it, r, shape, "focused", got.focused)
+	set(it, r, shape, "pressed", got.pressed)
+	set(it, r, shape, "changed", got.changed)
+	set(it, r, shape, "on", got.on)
+	set(it, r, shape, "across", got.across)
+	set(it, r, shape, "down", got.down)
+	set(it, r, shape, "value", got.value)
+	return r
 }

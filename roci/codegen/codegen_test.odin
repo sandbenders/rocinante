@@ -199,6 +199,17 @@ test_the_gamepad_record_has_the_motion_of_the_pad_in_both_builders :: proc(t: ^t
 }
 
 @(test)
+test_a_widget_of_the_sketchs_own_is_a_call_of_the_runtime_giving_a_record :: proc(t: ^testing.T) {
+	result := compile("presses = 0\nui [\n  w = widget \"pad\" at 20 20 size 80 30\n  if w.pressed [ presses = presses + 1 ]\n  v = widget \"level\" at 20 80 size 200 24 as slider from 10 to 50 start 20\n  print v.value\n  l = widget \"lamp\" at 20 120 size 40 40 as toggle\n  print l.on\n]\n")
+	testing.expectf(t, len(result.problems) == 0, "compiled: %v", result.problems)
+	testing.expect(t, strings.contains(result.source, "rt.ui_widget(rt.Placing{site = "), result.source)
+	testing.expect(t, strings.contains(result.source, ", \"slider\", 10.0, 50.0, 20.0)"), result.source)
+	testing.expect(t, strings.contains(result.source, ", \"toggle\", nil, nil, nil)"), result.source)
+	testing.expect(t, strings.contains(result.source, "[2]f64{80.0, 30.0}, \"\", nil, nil, nil)"), result.source)
+	testing.expect(t, strings.contains(result.source, "hovered = w.hovered"), result.source)
+}
+
+@(test)
 test_a_shared_list_of_a_mix_says_where_the_mix_began :: proc(t: ^testing.T) {
 	// a list written with items of different kinds
 	refused_for(t, "nums = [ 1 2 ]\nmixed = [ 1 \"a\" ]\nnums = mixed\n", "the mix began at line 2, column 9: the items of this list are of different kinds")

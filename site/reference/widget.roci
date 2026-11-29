@@ -1,0 +1,15 @@
+background (rgb 22 26 44)
+
+ui [
+  w = widget "Volume" at 40 60 size 240 36 as slider from 0 to 100 start 40
+  fill (rgb 60 70 110)
+  rect at 40 60 size 240 36
+  fill orange
+  rect at 40 60 size (240 * w.value / 100) 36
+  if w.focused [
+    no fill
+    stroke white
+    thickness 2
+    rect at 38 58 size 244 40
+  ]
+]

@@ -112,6 +112,7 @@ State :: struct {
 	next_at:        [2]f32,
 	next_name:      string,          // what names the floating window of a widget placed with `at`
 	next_width:     f32,
+	next_clear:     bool,            // the floating window the next widget gets has no background: a widget the sketch draws itself shows the sketch's own look
 	width:          f32,             // the width asked for the widget being made, 0 for its own
 	queue_lock:     sync.Mutex,      // guards `queue`, which a screen reader's thread may add to
 	queue:          [dynamic]Pending, // actions waiting for the next frame

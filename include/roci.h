@@ -55,6 +55,9 @@ typedef struct { double top, bottom, left, right; } roci_insets;
  * whether it walks the 3D scene. */
 typedef struct { roci_vec3 pos, forward, up, right; double angle; int down, in_space; } roci_turtle;
 
+/* What the person is doing to a widget the program draws itself (roci_widget). */
+typedef struct { int hovered, held, focused, pressed, changed, on; double across, down, value; } roci_widget_state;
+
 /* How roci_link holds two bodies. kind is "hinge", "rod", "spring", "weld", "wheel" or "slider" (NULL keeps the kind a link
  * has, and a new link is a hinge). Each option is used only when its has_ field is not 0: the others are what the link has
  * or the usual. at, to and axis are in the window's pixels; low and high are degrees for a hinge and pixels for the
@@ -1180,6 +1183,9 @@ roci_color roci_colorpicker(const char *text, roci_color start);
 
 /* A rotary knob that keeps its own value: gives it, inside `low` and `high`. */
 double roci_knob(const char *text, double low, double high, double start);
+
+/* A widget the program draws itself: an invisible area of `width` by `height` that Tab reaches and Enter, Space and touch press, and that a screen reader is told is a button (`role` 0), a toggle (1) or a slider (2). Place it with roci_place just before it. The result says what the person is doing to it: `hovered`, `held`, `focused`, `pressed` (the frame it is pressed), `changed` (the frame its value changes), `across` and `down` (where the pointer is in it, from 0 to 1), and `value` and `on`. A toggle keeps its value, 0 or 1, and turns it over when pressed; a slider keeps a number from `low` to `high` that goes with the pointer across the area while it is held and moves by a hundredth of the range with the arrow keys and a screen reader; each is `start` the first time its text is seen and is remembered in ui.toml. A button keeps nothing. Draw its look yourself, from what the result says. */
+roci_widget_state roci_widget(const char *text, double width, double height, int role, double low, double high, double start);
 
 /* A two-handled range that keeps its own ends: gives them, the low one as x and the high one as y. */
 roci_vec2 roci_range(const char *text, double low, double high, double start_low, double start_high);

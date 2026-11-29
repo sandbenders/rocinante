@@ -191,3 +191,52 @@ test_the_c_textbox_cuts_what_it_gives_to_the_room_it_has :: proc(t: ^testing.T) 
 	testing.expect_value(t, abi_ui_results.none, 0) // and a NUL
 	testing.expect_value(t, abi_ui_results.entries, 0) // no picture: no click
 }
+
+@(thread_local) abi_widget_results: struct {
+	button, toggle, slider: Abi_Widget,
+	presses:                int,
+}
+
+abi_widget_block :: proc "c" () {
+	context = abi_context()
+	r := &abi_widget_results
+	abi_place("pad", 1, 20, 20, 0)
+	r.button = abi_widget("pad", 80, 30, 0, 0, 0, 0)
+	if r.button.pressed == 1 {
+		r.presses += 1
+	}
+	abi_place("lamp", 1, 20, 80, 0)
+	r.toggle = abi_widget("lamp", 40, 40, 1, 0, 1, 1)
+	abi_place("level", 1, 20, 140, 0)
+	r.slider = abi_widget("level", 200, 24, 2, 0, 100, 25)
+}
+
+@(test)
+test_a_c_widget_of_the_programs_own_gives_back_what_the_person_does_to_it :: proc(t: ^testing.T) {
+	begin()
+	defer finish()
+	abi_widget_results = {}
+	w := window(400, 300)
+	abi_ui(i32(w), abi_widget_block)
+	step_frames(6)
+	r := abi_widget_results
+	testing.expect_value(t, r.toggle.on, 1) // starts on, as `start` says
+	testing.expect_value(t, r.toggle.value, 1)
+	testing.expect_value(t, r.slider.value, 25)
+	testing.expect_value(t, r.button.pressed, 0)
+	// each has a place on the screen, of the size asked for
+	pad, found := record_for(w, "pad")
+	if !testing.expect(t, found, "the widget has a place on the screen") {return}
+	testing.expect_value(t, pad[2] - pad[0], 80)
+	testing.expect_value(t, pad[3] - pad[1], 30)
+	click_at(w, (pad[0] + pad[2]) / 2, (pad[1] + pad[3]) / 2)
+	testing.expect_value(t, abi_widget_results.presses, 1)
+	// pressing the toggle turns it off
+	lamp, _ := record_for(w, "lamp")
+	click_at(w, (lamp[0] + lamp[2]) / 2, (lamp[1] + lamp[3]) / 2)
+	step_frames(3)
+	testing.expect_value(t, abi_widget_results.toggle.on, 0)
+	testing.expect_value(t, abi_widget_results.toggle.value, 0)
+	// a role that is not one is a slider, the last of them
+	testing.expect_value(t, abi_ui_problem_count(i32(w)), 0)
+}

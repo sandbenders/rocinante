@@ -123,6 +123,7 @@ SHOWCASE := [?]Showcase_Entry{
 	{"tunnel", 5, "Tunnel", 20, 1},
 
 	{"ui", 6, "Widgets", 6, 1},
+	{"own_widgets", 6, "Widgets of your own", 6, 1},
 	{"dials", 6, "Dials", 6, 1},
 	{"follow", 6, "Widgets on the canvas", 8, 1},
 	{"imagebuttons", 6, "Image buttons", 6, 1},

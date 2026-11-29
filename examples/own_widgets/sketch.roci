@@ -1,0 +1,60 @@
+// Widgets of the sketch's own. `widget "name" at x y size w h as button|toggle|slider` makes an invisible area that behaves like a
+// built-in widget: Tab reaches it, Enter and Space press it, touch works, and a screen reader is told what it is (a button, a toggle
+// or a slider) and its label. The look is yours: the sketch draws whatever it likes from the record the widget gives back, which says
+// whether the pointer is over it (`hovered`), pressing it (`held`), whether it has the keyboard focus (`focused`), `pressed` on the
+// frame it was pressed, where the pointer is in it (`across` and `down`, 0 to 1) and, for a toggle and a slider, its kept `value`.
+// Here a round lamp is a toggle, a fader is a slider (the arrow keys move it too) and the pad is a button that squashes while it is held.
+window size 760 340 title "own widgets"
+
+background (rgb 14 16 30)
+
+presses = 0
+
+// A ring round whatever has the keyboard focus, so a person using Tab can see where they are.
+learn ring_round x y w h [
+  no fill
+  stroke white
+  thickness 2
+  rect at (x - 4) (y - 4) size (w + 8) (h + 8) round 10
+  no stroke
+]
+
+ui [
+  lamp = widget "lamp" at 60 60 size 120 120 as toggle
+  fill (rgb 40 44 70)
+  circle at { 120, 120 } radius 60
+  if lamp.on [
+    fill (rgb 255 214 90)
+    circle at { 120, 120 } radius 50
+    fill (rgb 255 244 200 alpha 60)
+    circle at { 120, 120 } radius 62
+  ]
+  if lamp.hovered and not lamp.on [
+    fill (rgb 90 96 140)
+    circle at { 120, 120 } radius 50
+  ]
+  if lamp.focused [ ring_round 60 60 120 120 ]
+
+  fader = widget "volume" at 260 100 size 300 40 as slider from 0 to 100 start 35
+  fill (rgb 40 44 70)
+  rect at 260 112 size 300 16 round 8
+  fill (rgb 90 200 255)
+  rect at 260 112 size (300 * fader.value / 100) 16 round 8
+  thumb = 14
+  if fader.held [ thumb = 18 ]
+  fill white
+  circle at { 260 + 300 * fader.value / 100, 120 } radius thumb
+  if fader.focused [ ring_round 260 100 300 40 ]
+  text ("volume " + (round fader.value)) at 260 150 size 20
+
+  pad = widget "pad" at 260 200 size 300 100
+  shrink = 0
+  if pad.held [ shrink = 6 ]
+  fill (rgb 70 140 120)
+  if pad.hovered [ fill (rgb 90 170 145) ]
+  rect at (260 + shrink) (200 + shrink) size (300 - shrink * 2) (100 - shrink * 2) round 20
+  if pad.pressed [ presses = presses + 1 ]
+  fill white
+  text ("pressed " + presses + " times") at 290 235 size 22
+  if pad.focused [ ring_round 260 200 300 100 ]
+]

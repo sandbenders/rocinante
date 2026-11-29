@@ -537,6 +537,11 @@ open_floating :: proc(s: ^State, lone: bool) {
 	style := imgui.get_style()
 	saved := style.window_padding
 	flags: i32 = FLOAT_FLAGS
+	if s.next_clear {
+		// what the sketch draws under the widget is its look, so the window has none of its own
+		flags |= imgui.WindowFlags_NoBackground
+		s.next_clear = false
+	}
 	if lone {
 		style.window_padding = {LONE_PADDING, LONE_PADDING}
 	} else if s.next_width > 0 {
@@ -855,6 +860,71 @@ colorpicker :: proc(s: ^State, text: string, color: ^[4]f32) -> bool {
 	record.rect = {swatch_min, swatch_max}
 	record.focused, record.hovered, record.active = focused, hovered, active
 	return changed
+}
+
+// What a widget of the sketch's own tells it each frame: the sketch draws the look, this says what the person is doing to it. It is read
+// from an invisible area of the size given, which is reached with Tab, pressed with Enter or Space and by touch, and told to a screen reader
+// as a button, a toggle or a slider, so it behaves like one of the built-in widgets whatever it looks like.
+Own_Widget :: struct {
+	hovered:  bool,
+	held:     bool,
+	focused:  bool,
+	pressed:  bool,    // the frame it is pressed: a click, Enter or Space on it, or a screen reader's press
+	changed:  bool,    // the frame its value changes (a toggle pressed, a slider moved)
+	across:   f32,     // where the pointer is in the area, 0 at the left and 1 at the right, kept inside
+	down:     f32,     // and 0 at the top and 1 at the bottom
+	value:    f32,     // a toggle's 0 or 1, a slider's number
+}
+
+// A widget the sketch draws itself. `role` says what a screen reader is told it is (a button, a toggle or a slider); a toggle's `value` is
+// 0 or 1 and turns over when it is pressed, and a slider's `value` goes with the pointer across the area while it is held, and a hundredth
+// of the range a step with the arrow keys and a screen reader. A button's value is left alone.
+own_widget :: proc(s: ^State, text: string, size: [2]f32, role: Role, value: ^f32, low, high: f32) -> Own_Widget {
+	use(s)
+	s.next_clear = true
+	place(s)
+	s.next_clear = false
+	wide, tall := max(size.x, 1), max(size.y, 1)
+	id := imgui.get_id(label_id(s, text))
+	pressed := imgui.invisible_button(label_id(s, text), {wide, tall}, imgui.ButtonFlags_EnableNav)
+	if _, asked := take(s, id, .Click); asked {
+		pressed = true
+	}
+	out := Own_Widget{pressed = pressed}
+	out.hovered, out.held, out.focused = imgui.is_item_hovered(), imgui.is_item_active(), imgui.is_item_focused()
+	rect_min, rect_max := imgui.get_item_rect_min(), imgui.get_item_rect_max()
+	mouse := imgui.get_io().mouse_pos
+	out.across = clamp((mouse.x - rect_min.x) / wide, 0, 1)
+	out.down = clamp((mouse.y - rect_min.y) / tall, 0, 1)
+	before := value^
+	#partial switch role {
+	case .Toggle:
+		if pressed {
+			value^ = 0 if value^ != 0 else 1
+		}
+	case .Slider:
+		span := high - low
+		if out.held && span != 0 {
+			value^ = low + out.across * span
+		}
+		if moved := f64(value^); nudge(s, id, &moved, f64(low), f64(high), f64(span) / 100) {
+			value^ = f32(moved)
+		}
+		if step := arrow_step(s); step != 0 && out.focused {
+			value^ += step * span / 100
+		}
+		value^ = clamp(value^, min(low, high), max(low, high))
+	}
+	out.value = value^
+	out.changed = value^ != before
+	shown := fmt.tprintf("%.2f", value^) if role == .Slider else ""
+	record := note(s, role, text, value^, shown, u32(id))
+	record.changed = out.changed || (role == .Button && pressed)
+	record.rect = {rect_min, rect_max}
+	if role == .Slider {
+		record.low, record.high, record.step = low, high, (high - low) / 100
+	}
+	return out
 }
 
 KNOB_PIXELS_PER_RANGE :: 200 // how far the mouse goes to turn the knob from one end to the other

@@ -39,6 +39,7 @@ WORD_CHOICES := []Word_Choices{
 	{"align", "side", ALIGN_WORDS},
 	{"text", "align", ALIGN_WORDS},
 	{"outline", "align", ALIGN_WORDS},
+	{"widget", "as", {"button", "toggle", "slider"}},
 	{"joins", "style", {"miter", "round", "bevel"}},
 	{"noise", "as", {"perlin", "simplex"}},
 	{"mesh", "as", {"solid", "wireframe"}},

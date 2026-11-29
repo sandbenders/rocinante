@@ -120,6 +120,7 @@ ABI_LANGUAGE := [?]Abi_Language{
 	{"tip", "roci_tip", ""},
 	{"colorpicker", "roci_colorpicker", ""},
 	{"knob", "roci_knob", ""},
+	{"widget", "roci_widget", ""},
 	{"range", "roci_range", ""},
 	{"xypad", "roci_xypad", ""},
 	{"image button", "roci_image_button", ""},
@@ -622,6 +623,9 @@ typedef struct { double top, bottom, left, right; } roci_insets;
 /* The turtle of the current window: where it is, the three directions it faces, its angle on the screen, whether its pen is down and
  * whether it walks the 3D scene. */
 typedef struct { roci_vec3 pos, forward, up, right; double angle; int down, in_space; } roci_turtle;
+
+/* What the person is doing to a widget the program draws itself (roci_widget). */
+typedef struct { int hovered, held, focused, pressed, changed, on; double across, down, value; } roci_widget_state;
 
 /* How roci_link holds two bodies. kind is "hinge", "rod", "spring", "weld", "wheel" or "slider" (NULL keeps the kind a link
  * has, and a new link is a hinge). Each option is used only when its has_ field is not 0: the others are what the link has

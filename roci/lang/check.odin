@@ -1608,6 +1608,24 @@ gamepad_type :: proc(c: ^Checker) -> Type_Id {
 	return record_of(c.types, shape)
 }
 
+// What a widget of the sketch's own tells it (`widget`): one shape for the whole sketch, kept under a place no record is made at.
+@(private)
+widget_type :: proc(c: ^Checker) -> Type_Id {
+	WIDGET_SITE :: -30
+	shape, known := c.sites[WIDGET_SITE]
+	if !known {
+		shape = new_shape(c.types, c.alloc)
+		c.sites[WIDGET_SITE] = shape
+		for field in ([]string{"hovered", "held", "focused", "pressed", "changed", "on"}) {
+			add_field(c.types, shape, field, T_BOOLEAN)
+		}
+		for field in ([]string{"across", "down", "value"}) {
+			add_field(c.types, shape, field, T_NUMBER)
+		}
+	}
+	return record_of(c.types, shape)
+}
+
 // The record a joystick is (an item of `joysticks`): its name and its lists of axes and buttons.
 @(private)
 joystick_type :: proc(c: ^Checker) -> Type_Id {

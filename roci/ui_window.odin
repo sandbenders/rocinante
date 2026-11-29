@@ -368,6 +368,66 @@ ui_colorpicker_value :: proc(text: string, start: [4]f32) -> [4]f32 {
 	return slot * 255
 }
 
+// What a widget of the sketch's own tells it (see `ui.Own_Widget`): `on` is a toggle's value as true or false.
+Ui_Widget :: struct {
+	hovered, held, focused, pressed, changed, on: bool,
+	across, down: f64,
+	value:        f64,
+}
+
+// What a screen reader is told a widget of the sketch's own is.
+Ui_Widget_Role :: enum {
+	Button,
+	Toggle,
+	Slider,
+}
+
+// A widget the sketch draws itself, an invisible area of `width` by `height` that behaves like a built-in widget: Tab reaches it, Enter and
+// Space press it and a screen reader is told it is a button, a toggle or a slider. A toggle and a slider keep their own value, which is
+// `start` the first time the text is seen (a toggle's is 0 or 1, a slider's is from `low` to `high`), as the built-in ones do, remembered in
+// `ui.toml` the same way.
+ui_widget_value :: proc(text: string, width, height: f64, role: Ui_Widget_Role, low, high, start: f64) -> Ui_Widget {
+	s := ui_frame()
+	kind := ui.Role.Button
+	switch role {
+	case .Button: kind = .Button
+	case .Toggle: kind = .Toggle
+	case .Slider: kind = .Slider
+	}
+	value: f32
+	if role != .Button {
+		first := start
+		if role == .Slider {
+			first = clamp(start, min(low, high), max(low, high))
+		} else {
+			first = 1 if start != 0 else 0
+		}
+		value = f32(ui.kept(s, text, first)^)
+		if role == .Slider {
+			value = clamp(value, f32(min(low, high)), f32(max(low, high)))
+		}
+	}
+	got := ui.own_widget(s, text, {f32(width), f32(height)}, kind, &value, f32(low), f32(high))
+	if got.changed || got.pressed {
+		ui_touch()
+	}
+	if role != .Button {
+		ui.kept(s, text, 0)^ = f64(value)
+		ui.mark(s, text, .Toggle if role == .Toggle else .Number)
+	}
+	return Ui_Widget{
+		hovered = got.hovered,
+		held = got.held,
+		focused = got.focused,
+		pressed = got.pressed,
+		changed = got.changed,
+		on = value != 0 && role == .Toggle,
+		across = f64(got.across),
+		down = f64(got.down),
+		value = f64(value),
+	}
+}
+
 // A knob that keeps its own value, which is `start` the first time its text is seen (kept inside the
 // range): gives its number now.
 ui_knob_value :: proc(text: string, low, high, start: f64) -> f64 {

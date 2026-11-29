@@ -224,6 +224,33 @@ Every widget works without a mouse. Tab moves to the next widget and Shift+Tab b
 
 The widgets are also told to the computer's screen reader: VoiceOver on a Mac, Orca on Linux, FreeBSD and OpenBSD, and Narrator and NVDA on Windows. It reads each widget's text, its value and the `tip` for it, says a change as it happens, and can change a value itself, as a hand would.
 
+## Widgets of your own
+
+When none of these looks right, `widget` makes one whose look is yours. It is an invisible area at a place and of a size, and it behaves like the built-in ones: Tab reaches it, Enter and Space press it, touch works, and a screen reader is told what it is and its text. You draw it, with any shapes, from the record it gives back:
+
+```roci
+background (rgb 14 16 30)
+ui [
+  lamp = widget "lamp" at 60 60 size 100 100 as toggle
+  fill (rgb 50 56 90)
+  circle at { 110, 110 } radius 50
+  if lamp.on [
+    fill orange
+    circle at { 110, 110 } radius 40
+  ]
+  if lamp.focused [
+    no fill
+    stroke white
+    thickness 2
+    circle at { 110, 110 } radius 54
+  ]
+]
+```
+
+`as` says what it is to a screen reader and how it behaves: a `button` (the default), a `toggle` or a `slider`. The record has `hovered`, `held` (the pointer is down on it), `focused` (it has the keyboard focus), `pressed` (true on the frame it was pressed, by a click, a touch, Enter, Space or a screen reader), `changed` (the frame its value changed), `across` and `down` (where the pointer is in the area, from 0 to 1, so you can make a dial or a pad of your own from them), `value` and `on`.
+
+A toggle keeps its `value`, 0 or 1 (`on` is true for 1), and turns it over when pressed. A slider keeps a number between `from` and `to` (0 and 100 unless said), which follows the pointer across the area while it is held and moves a hundredth of the range with the arrow keys, as a built-in slider does. Both start at `start` and are remembered between runs like every other widget. A button keeps nothing. `examples/own_widgets` has a lamp, a fader and a pad.
+
 ## A window of controls
 
 A second window with only a `ui` block is a control surface: its values are names like any other, so the other window reads them straight away, with no message in between:

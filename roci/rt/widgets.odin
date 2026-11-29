@@ -91,6 +91,21 @@ ui_knob :: proc(p: Placing, text: string, low, high: f64, start: Maybe(f64)) -> 
 	return roci.ui_knob_value(text, low, high, start.? or_else low)
 }
 
+// `widget "Volume" at ... size 200 30 as slider from 0 to 100 start 40`: a widget of the sketch's own, what the person is doing to it. `role`
+// is the word after `as` (`button` when none), `from` and `to` the ends of a slider's range and `start` where a toggle or a slider begins.
+ui_widget :: proc(p: Placing, text: string, size: [2]f64, role: string, from, to, start: Maybe(f64)) -> roci.Ui_Widget {
+	widget(p, text)
+	defer widget_done(text)
+	how := roci.Ui_Widget_Role.Button
+	switch role {
+	case "toggle": how = .Toggle
+	case "slider": how = .Slider
+	}
+	low, high := from.? or_else 0, to.? or_else 100
+	first := start.? or_else (low if how == .Slider else 0)
+	return roci.ui_widget_value(text, size.x, size.y, how, low, high, first)
+}
+
 ui_textbox :: proc(p: Placing, text, start: string, lines: Maybe(f64)) -> string {
 	widget(p, text)
 	defer widget_done(text)

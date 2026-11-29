@@ -1,0 +1,6 @@
+presses: a number
+lamp: a record with hovered, held, focused, pressed, changed, on, across, down and value
+fader: a record with hovered, held, focused, pressed, changed, on, across, down and value
+thumb: a number
+pad: a record with hovered, held, focused, pressed, changed, on, across, down and value
+shrink: a number

@@ -116,6 +116,24 @@ abi_knob :: proc "c" (text: cstring, low, high, start: f64) -> f64 {
 	return ui_knob_value(text_from_abi(text), low, high, start)
 }
 
+Abi_Widget :: struct {
+	hovered, held, focused, pressed, changed, on: c.int,
+	across, down: f64,
+	value:        f64,
+}
+
+// A widget the program draws itself: an invisible area of `width` by `height` that Tab reaches, Enter, Space and touch press, and a screen
+// reader is told is a button (`role` 0), a toggle (1) or a slider (2). Place it with roci_place just before. What the person is doing to
+// it is the result: where the pointer is in it (`across` and `down`, 0 to 1), and the value of a toggle (0 or 1, `on` its truth) or
+// of a slider (from `low` to `high`), which each keep and which is `start` the first time its text is seen.
+@(export, link_name = "roci_widget")
+abi_widget :: proc "c" (text: cstring, width, height: f64, role: c.int, low, high, start: f64) -> Abi_Widget {
+	context = abi_context()
+	got := ui_widget_value(text_from_abi(text), width, height, Ui_Widget_Role(clamp(role, 0, 2)), low, high, start)
+	flag :: proc(on: bool) -> c.int {return 1 if on else 0}
+	return {flag(got.hovered), flag(got.held), flag(got.focused), flag(got.pressed), flag(got.changed), flag(got.on), got.across, got.down, got.value}
+}
+
 @(export, link_name = "roci_range")
 abi_range :: proc "c" (text: cstring, low, high, start_low, start_high: f64) -> Abi_Vec2 {
 	context = abi_context()
@@ -416,6 +434,7 @@ abi_ui_group :: proc(all: ^[dynamic]Abi_Entry) {
 	append(all, abi_entry("roci_list", typeid_of(type_of(abi_list)), "int roci_list(const char *text, const char *const *items, int count, int start)", "A selectable list of the items; gives the place of the chosen one as roci_dropdown does."))
 	append(all, abi_entry("roci_colorpicker", typeid_of(type_of(abi_colorpicker)), "roci_color roci_colorpicker(const char *text, roci_color start)", "A color box that keeps its own color, `start` the first time its text is seen: gives it."))
 	append(all, abi_entry("roci_knob", typeid_of(type_of(abi_knob)), "double roci_knob(const char *text, double low, double high, double start)", "A rotary knob that keeps its own value: gives it, inside `low` and `high`."))
+	append(all, abi_entry("roci_widget", typeid_of(type_of(abi_widget)), "roci_widget_state roci_widget(const char *text, double width, double height, int role, double low, double high, double start)", "A widget the program draws itself: an invisible area of `width` by `height` that Tab reaches and Enter, Space and touch press, and that a screen reader is told is a button (`role` 0), a toggle (1) or a slider (2). Place it with roci_place just before it. The result says what the person is doing to it: `hovered`, `held`, `focused`, `pressed` (the frame it is pressed), `changed` (the frame its value changes), `across` and `down` (where the pointer is in it, from 0 to 1), and `value` and `on`. A toggle keeps its value, 0 or 1, and turns it over when pressed; a slider keeps a number from `low` to `high` that goes with the pointer across the area while it is held and moves by a hundredth of the range with the arrow keys and a screen reader; each is `start` the first time its text is seen and is remembered in ui.toml. A button keeps nothing. Draw its look yourself, from what the result says."))
 	append(all, abi_entry("roci_range", typeid_of(type_of(abi_range)), "roci_vec2 roci_range(const char *text, double low, double high, double start_low, double start_high)", "A two-handled range that keeps its own ends: gives them, the low one as x and the high one as y."))
 	append(all, abi_entry("roci_xypad", typeid_of(type_of(abi_xypad)), "roci_vec2 roci_xypad(const char *text, roci_vec2 start)", "A pad that keeps the place pressed on it, 0 to 1 across and down, starting at `start`: gives it."))
 	append(all, abi_entry("roci_image_button", typeid_of(type_of(abi_image_button)), "int roci_image_button(const char *text, roci_image_id picture, double width, double height)", "A button that shows a picture, `width` by `height` across and down (0 and 0 for the picture's own size, down to 64 pixels on the longer side): gives 1 on the frame it is clicked."))

@@ -107,6 +107,7 @@ EXAMPLES := [?]Example{
 	{"imagebuttons", 6, {1}}, // two buttons that show a picture, and the badges they stamp
 	{"dials", 6, {1}}, // a color box, a knob, a range with two handles and a pad, steering a line of circles
 	{"ui", 6, {1}}, // a slider, a check box and a button in a ui block, drawn over a dot and its ring
+	{"own_widgets", 6, {1}}, // a round lamp, a fader and a pad that the sketch draws itself over widgets of its own, the lamp off, the fader at 35 and no press yet
 	{"tunnel", 20, {1}}, // a raymarched tunnel made by one shader, and a lens effect on top
 	{"bounce", 90, {1}}, // Processing's Bounce: a ball turning round at the edges, a shadow and a highlight on it
 	{"metronome", 30, {1}}, // a second at the 30 frames a second it asks for: the pendulum part way through its swing, the dot and its ghosts a frame's step apart, and the two rates in words

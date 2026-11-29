@@ -171,6 +171,8 @@ list_verb_type :: proc(c: ^Checker, verb: ^registry.Verb, e: ^Expr, k: Call, arg
 		return list_of(c.types, vector_of(c.types, 3)), true
 	case "ray":
 		return ray_type(c, e), true
+	case "widget":
+		return widget_type(c), true
 	case "pixels":
 		return list_of(c.types, T_COLOUR), true
 	case "go", "visit", "return":

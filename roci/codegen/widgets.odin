@@ -63,6 +63,25 @@ widget_call :: proc(g: ^Gen, e: ^lang.IR, c: lang.IR_Call, name: string, args: [
 			size = point2(g, o^)
 		}
 		return fmt.aprintf("rt.ui_image_button(%s, %s, %s, %s)", p, args[0], args[1], size, allocator = context.temp_allocator), true, true
+	case "widget":
+		// a record of what the person is doing to it, in the shape the checker made for `widget`
+		g.lenient += 1
+		record := record_name(g, e.type, e.span)
+		g.lenient -= 1
+		if record == "" {
+			return "nil", true, true
+		}
+		size, role := "[2]f64{1.0, 1.0}", `""`
+		if o := option(c.options, "size"); o != nil {
+			size = point2(g, o^)
+		}
+		if o := option(c.options, "as"); o != nil {
+			if word, is_word := word_of(o.args[0]); is_word {
+				role = fmt.tprintf("%q", word)
+			}
+		}
+		fields := record_fields(g, e.type, {{"hovered", "w.hovered"}, {"held", "w.held"}, {"focused", "w.focused"}, {"pressed", "w.pressed"}, {"changed", "w.changed"}, {"on", "w.on"}, {"across", "w.across"}, {"down", "w.down"}, {"value", "w.value"}})
+		return fmt.aprintf("(proc(w: roci.Ui_Widget) -> ^%s {{\n\treturn rt.new_record(%s{{%s}}%s)\n}})(rt.ui_widget(%s, %s, %s, %s, %s, %s, %s))", record, record, fields, trace_arg(g, record), p, args[0], size, role, maybe(g, c.options, "from"), maybe(g, c.options, "to"), maybe(g, c.options, "start"), allocator = context.temp_allocator), true, true
 	case "progress":  return fmt.aprintf("rt.ui_progress(%s, %s)", p, args[0], allocator = context.temp_allocator), false, true
 	case "separator": return fmt.aprintf("rt.ui_separator(%s)", p, allocator = context.temp_allocator), false, true
 	case "controls":  return fmt.aprintf("rt.ui_controls(%s)", p, allocator = context.temp_allocator), false, true
