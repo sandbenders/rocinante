@@ -426,3 +426,52 @@ test_the_nonzero_rule_keeps_the_edges_of_what_it_fills :: proc(t: ^testing.T) {
 	flat := []Point{{0, 0}, {1, 1}, {2, 2}}
 	expect(t, {outer, flat, middle}, {0, 1})
 }
+
+// A circle of `n` corners round (cx, cy), the first at `turn` radians from the right.
+@(private = "file")
+circle_of :: proc(n: int, cx, cy, radius, turn: f64) -> []Point {
+	points := make([]Point, n, context.temp_allocator)
+	for i in 0 ..< n {
+		a := turn + f64(i) * 2 * math.PI / f64(n)
+		points[i] = {cx + radius * math.cos(a), cy + radius * math.sin(a)}
+	}
+	return points
+}
+
+@(test)
+test_a_ring_has_its_hole_whether_or_not_the_hole_lines_up_with_the_outline :: proc(t: ^testing.T) {
+	// the right-most corner of the hole is level with a corner of the outline (turn 0), the case where the ray from it ends on the
+	// outline's corner; and with the hole turned, where it ends along an edge
+	for n in ([]int{4, 5, 6, 8, 12, 36, 72, 156}) {
+		for turn in ([]f64{0, 0.3, math.PI / f64(n)}) {
+			outer := circle_of(n, 150, 150, 100, 0)
+			inner := circle_of(n, 150, 150, 50, turn)
+			tri: Triangulation
+			defer triangulation_destroy(&tri)
+			count := triangulate([][]Point{outer, inner}, &tri)
+			want := abs(signed_area(outer)) - abs(signed_area(inner))
+			testing.expectf(t, abs(total_area(tri) - want) < 1e-6 * want, "n=%d turn=%v: the area is %v, a ring of these is %v", n, turn, total_area(tri), want)
+			testing.expectf(t, count == 2 * n, "n=%d turn=%v: %d triangles", n, turn, count)
+		}
+	}
+}
+
+@(test)
+test_a_hole_off_the_middle_and_two_holes_in_a_row_are_cut_out :: proc(t: ^testing.T) {
+	outer := circle_of(24, 200, 100, 150, 0)
+	left := circle_of(12, 120, 100, 30, 0)
+	right := circle_of(12, 280, 100, 30, 0.2)
+	tri: Triangulation
+	defer triangulation_destroy(&tri)
+	triangulate([][]Point{outer, left, right}, &tri)
+	want := abs(signed_area(outer)) - abs(signed_area(left)) - abs(signed_area(right))
+	testing.expectf(t, abs(total_area(tri) - want) < 1e-6 * want, "the area is %v, not %v", total_area(tri), want)
+	// an island inside a hole is filled again
+	island := circle_of(8, 200, 100, 10, 0)
+	tri2: Triangulation
+	defer triangulation_destroy(&tri2)
+	middle := circle_of(16, 200, 100, 50, 0)
+	triangulate([][]Point{outer, middle, island}, &tri2)
+	want2 := abs(signed_area(outer)) - abs(signed_area(middle)) + abs(signed_area(island))
+	testing.expectf(t, abs(total_area(tri2) - want2) < 1e-6 * want2, "the area is %v, not %v", total_area(tri2), want2)
+}

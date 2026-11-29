@@ -267,7 +267,9 @@ bridge_hole :: proc(polygon: ^[dynamic]Point, hole: []Point) {
 	}
 	a, b := polygon[edge], polygon[(edge + 1) % len(polygon)]
 	target := edge if a.x > b.x else (edge + 1) % len(polygon)
-	if best_x < max(f64) {
+	// A ray that ends exactly on a point of the polygon (a hole aligned with the outline, as the hole of an o is) has nothing in
+	// the way: the triangle M, hit, P is then flat, and every point on its line would count as inside it and be joined instead.
+	if best_x < max(f64) && (Point{best_x, M.y}) != polygon[target] {
 		hit := Point{best_x, M.y}
 		// A polygon point inside the triangle M, hit, P blocks the view; the one
 		// closest in direction to the ray is the one to join.
