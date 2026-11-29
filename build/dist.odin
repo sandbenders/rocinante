@@ -183,7 +183,49 @@ dist_source :: proc(root: string) -> bool {
 			return false
 		}
 	}
+	// the linker asks for `libSDL3.dylib` and `libSDL3_ttf.dylib`, which are links to those
+	for link in ([][2]string{{"libSDL3.dylib", "libSDL3.0.dylib"}, {"libSDL3_ttf.dylib", "libSDL3_ttf.0.dylib"}}) {
+		path := fmt.tprintf("%s/%s/%s", share, source, link[0])
+		if err := os.symlink(link[1], path); err != nil {
+			fmt.eprintfln("%s", term.err(fmt.tprintf("dist: cannot link %s: %v", path, err), .Bold_Red))
+			return false
+		}
+	}
+	// shaderc and SPIRV-Cross are linked into a sketch as static libraries, found where Homebrew keeps them
+	prefix := dist_homebrew_lib()
+	if prefix == "" {
+		fmt.eprintfln("%s", term.err("dist: I cannot find Homebrew's lib folder with shaderc and SPIRV-Cross in it (brew install shaderc spirv-cross)", .Bold_Red))
+		return false
+	}
+	for library in DIST_MAC_STATIC_LIBRARIES {
+		if !dist_copy_file(fmt.tprintf("%s/%s", prefix, library), fmt.tprintf("%s/%s/%s", share, source, library)) {
+			return false
+		}
+	}
 	return true
+}
+
+// The static libraries of shaderc and SPIRV-Cross that vendor/shaderc and vendor/spirvcross link on a Mac.
+DIST_MAC_STATIC_LIBRARIES := [?]string{
+	"libshaderc_combined.a",
+	"libspirv-cross-c.a",
+	"libspirv-cross-glsl.a",
+	"libspirv-cross-msl.a",
+	"libspirv-cross-hlsl.a",
+	"libspirv-cross-cpp.a",
+	"libspirv-cross-reflect.a",
+	"libspirv-cross-util.a",
+	"libspirv-cross-core.a",
+}
+
+// Homebrew's lib folder that has them: the one on an Apple silicon Mac, else the Intel one.
+dist_homebrew_lib :: proc() -> string {
+	for folder in ([]string{"/opt/homebrew/lib", "/usr/local/lib"}) {
+		if os.exists(fmt.tprintf("%s/%s", folder, DIST_MAC_STATIC_LIBRARIES[0])) {
+			return folder
+		}
+	}
+	return ""
 }
 
 dist_copy_file :: proc(from, to: string) -> bool {

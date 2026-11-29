@@ -275,6 +275,46 @@ sketch_name :: proc(file: string) -> string {
 	return dir[strings.last_index_byte(dir, '/') + 1:]
 }
 
+// The folder of a release download that holds the libraries a program is linked with (SDL3, SDL3_ttf, shaderc and SPIRV-Cross), which
+// the computer then does not need to have: `.cache/package/<system>/lib` in the download's `share/rocinante`. Empty when the source is
+// a checkout of the repository, which links what the computer has, as it always did, or when this system's download carries none.
+kit_library_folder :: proc(root: string) -> string {
+	when ODIN_OS == .Darwin {
+		if strings.has_suffix(root, "/share/rocinante") {
+			libs := strings.concatenate({root, "/.cache/package/macos/lib"}, context.temp_allocator)
+			if os.is_directory(libs) {
+				return libs
+			}
+		}
+	}
+	return ""
+}
+
+// What goes on Odin's command line after the program's own flags: `extra`, with the linker told where the download's libraries
+// are and to look there when the program runs. Odin keeps one `-extra-linker-flags`, so the words are joined into the one that
+// `extra` already has, if it has one.
+kit_link_flags :: proc(root: string, extra: []string, allocator := context.temp_allocator) -> []string {
+	libs := kit_library_folder(root)
+	if libs == "" {
+		return extra
+	}
+	words := fmt.tprintf("-L%s -Wl,-rpath,%s", libs, libs)
+	out := make([dynamic]string, allocator)
+	joined := false
+	for flag in extra {
+		if strings.has_prefix(flag, "-extra-linker-flags:") {
+			append(&out, strings.concatenate({flag, " ", words}, allocator))
+			joined = true
+		} else {
+			append(&out, flag)
+		}
+	}
+	if !joined {
+		append(&out, strings.concatenate({"-extra-linker-flags:", words}, allocator))
+	}
+	return out[:]
+}
+
 // Builds the program. The output is kept in `build.log` beside it, and only the first lines of a failure are
 // shown, in the same plain style as everything else.
 build :: proc(root, source_folder, binary: string, debug: bool, folder_path: string, err: ^strings.Builder, extra: []string = nil) -> bool {
@@ -287,7 +327,7 @@ build :: proc(root, source_folder, binary: string, debug: bool, folder_path: str
 	} else {
 		append(&command, "-o:speed")
 	}
-	append(&command, ..extra)
+	append(&command, ..kit_link_flags(root, extra))
 	state, stdout, stderr, run_err := os.process_exec({command = command[:]}, context.temp_allocator)
 	log := strings.concatenate({string(stdout), string(stderr)}, context.temp_allocator)
 	if (run_err != nil || state.exit_code != 0) && strings.trim_space(log) == "" {

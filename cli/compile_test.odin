@@ -92,3 +92,30 @@ test_windows_says_why_it_could_not_start_a_program :: proc(t: ^testing.T) {
 	testing.expect_value(t, windows_start_failure(1), "")
 	testing.expect_value(t, windows_start_failure(5), "")
 }
+
+@(test)
+test_a_download_links_with_its_own_libraries_and_a_checkout_does_not :: proc(t: ^testing.T) {
+	cwd, _ := os.get_working_directory(context.temp_allocator)
+	cwd, _ = strings.replace_all(cwd, "\\", "/", context.temp_allocator)
+	checkout := strings.concatenate({cwd, "/output/tests/kit-checkout"}, context.temp_allocator)
+	kit := strings.concatenate({cwd, "/output/tests/kit-flags/share/rocinante"}, context.temp_allocator)
+	os.remove_all(strings.concatenate({cwd, "/output/tests/kit-flags"}, context.temp_allocator))
+	defer os.remove_all(strings.concatenate({cwd, "/output/tests/kit-flags"}, context.temp_allocator))
+	testing.expect(t, os.make_directory_all(strings.concatenate({kit, "/.cache/package/macos/lib"}, context.temp_allocator)) == nil)
+	testing.expect_value(t, kit_library_folder(checkout), "")
+	extra := []string{"-minimum-os-version:12.0", "-extra-linker-flags:-Wl,-rpath,@executable_path/../Frameworks"}
+	same := kit_link_flags(checkout, extra)
+	testing.expect_value(t, len(same), 2)
+	testing.expect_value(t, same[1], extra[1])
+	when ODIN_OS == .Darwin {
+		libs := strings.concatenate({kit, "/.cache/package/macos/lib"}, context.temp_allocator)
+		testing.expect_value(t, kit_library_folder(kit), libs)
+		joined := kit_link_flags(kit, extra)
+		testing.expect_value(t, len(joined), 2)
+		testing.expect(t, strings.has_prefix(joined[1], "-extra-linker-flags:-Wl,-rpath,@executable_path/../Frameworks -L"), joined[1])
+		testing.expect(t, strings.has_suffix(joined[1], strings.concatenate({"-Wl,-rpath,", libs}, context.temp_allocator)), joined[1])
+		added := kit_link_flags(kit, nil)
+		testing.expect_value(t, len(added), 1)
+		testing.expect(t, strings.has_prefix(added[0], "-extra-linker-flags:-L"))
+	}
+}

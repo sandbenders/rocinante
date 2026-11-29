@@ -136,16 +136,22 @@ run_doctor :: proc(args: []string, out, err: ^strings.Builder) -> int {
 		path, have_tools := probe("xcode-select", "-p")
 		tool_line(out, "Xcode command-line tools", path, have_tools, "Run: xcode-select --install")
 		ok = have_tools && ok
-		_, have_sdl := probe("pkg-config", "--exists", "sdl3")
-		if !have_sdl {
-			have_sdl = os.exists("/opt/homebrew/lib/libSDL3.dylib") || os.exists("/usr/local/lib/libSDL3.dylib")
+		// a download of rocinante carries the libraries a sketch is linked with and the ones an app carries
+		kit_root, in_kit := find_source()
+		if in_kit && kit_library_folder(kit_root) != "" {
+			tool_line(out, "SDL3, SDL3_ttf, shaderc and SPIRV-Cross", "carried by this download", true, "")
+		} else {
+			_, have_sdl := probe("pkg-config", "--exists", "sdl3")
+			if !have_sdl {
+				have_sdl = os.exists("/opt/homebrew/lib/libSDL3.dylib") || os.exists("/usr/local/lib/libSDL3.dylib")
+			}
+			tool_line(out, "SDL3", "found", have_sdl, "Run: brew install sdl3 sdl3_ttf")
+			ok = have_sdl && ok
+			// only `roci package macos` needs these, once, to build the libraries an app carries: they do not fail the report
+			cmake, have_cmake := probe("cmake", "--version")
+			_, have_ninja := probe("ninja", "--version")
+			tool_line(out, "cmake and ninja, to package a Mac app", cmake if have_ninja else "", have_cmake && have_ninja, "Run: brew install cmake ninja")
 		}
-		tool_line(out, "SDL3", "found", have_sdl, "Run: brew install sdl3 sdl3_ttf")
-		ok = have_sdl && ok
-		// only `roci package macos` needs these, once, to build the libraries an app carries: they do not fail the report
-		cmake, have_cmake := probe("cmake", "--version")
-		_, have_ninja := probe("ninja", "--version")
-		tool_line(out, "cmake and ninja, to package a Mac app", cmake if have_ninja else "", have_cmake && have_ninja, "Run: brew install cmake ninja")
 	} else when ODIN_OS == .Windows {
 		vswhere := `C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe`
 		path, have_msvc := probe(vswhere, "-latest", "-products", "*", "-requires", "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property", "installationPath")
