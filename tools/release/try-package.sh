@@ -29,7 +29,10 @@ case "$kind" in
     ;;
   pacman)
     file=$(ls /out/rocinante-*-"$(uname -m)".pkg.tar.zst)
-    pacman -Syu --noconfirm --needed > /dev/null 2>&1
+    # pacman's download sandbox needs a system call that an emulated processor (an x86-64 image on an Apple silicon Mac) lacks, and
+    # this container is thrown away
+    sed -i '/^\[options\]/a DisableSandbox' /etc/pacman.conf
+    pacman -Syu --noconfirm --needed > /dev/null
     pacman -U --noconfirm "$file" > /dev/null
     pacman -S --noconfirm --needed vulkan-swrast vulkan-icd-loader > /dev/null 2>&1
     ;;
