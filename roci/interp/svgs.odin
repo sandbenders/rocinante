@@ -8,6 +8,8 @@
 // cannot be drawn (text, pictures, clips, masks, filters, patterns) is said once as a warning.
 package interp
 
+import "core:fmt"
+
 import "../"
 import "../folder"
 import "../gfx"
@@ -204,6 +206,22 @@ svg_verb :: proc(it: ^Interp, e: ^lang.IR, call: lang.IR_Call) {
 	case 3:
 		at = as_pair(eval(it, call.args[1]))
 		size = as_pair(eval(it, call.args[2]))
+	}
+	// `depth` pushes the drawing back into a solid of the 3D scene; each call (and each time one call runs in a frame) keeps its own
+	if value, found := option_value(it, call.options, "depth"); found {
+		frame := roci.frame_count()
+		if it.mesh_calls.counts == nil {
+			it.mesh_calls.counts = make(map[string]int)
+		}
+		if it.mesh_calls.frame != frame {
+			clear(&it.mesh_calls.counts)
+			it.mesh_calls.frame = frame
+		}
+		site := fmt.tprintf("svg:%d:%d:%d", e.span.file, e.span.start, e.span.end)
+		n := it.mesh_calls.counts[site]
+		it.mesh_calls.counts[site] = n + 1
+		roci.draw_svg_solid(fmt.tprintf("%s:%d", site, n), drawing, at.x, at.y, size.x, size.y, as_number(value))
+		return
 	}
 	roci.draw_svg(drawing, at.x, at.y, size.x, size.y)
 }

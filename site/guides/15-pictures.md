@@ -207,6 +207,17 @@ What it reads: paths with every command (lines, curves and arcs), rectangles wit
 
 What it leaves out, and says once, so the rest is still drawn: text (the font is the viewer's, and rocinante's `text` is the way to write words), embedded pictures (use `image`), masks, filters, patterns, markers, and clip paths measured by the shape's own box (`clipPathUnits="objectBoundingBox"`) or clipped again. If you export from Inkscape or Illustrator, turn text into outlines first and the file will draw whole.
 
+A drawing can also be pushed back into a solid of the 3D scene (see [3D](../19-3d/)): give `svg` a `depth`, and every filled shape of the file becomes a block that deep, half in front of the plane of z = 0 and half behind, in its own color and lit like any solid. A hole in a shape is a hole in the solid, and the drawing is placed and turned like any solid, by `move`, `turn` and `grow`. Strokes and opacities are left out, a gradient is its first color, and `as wireframe` does not apply:
+
+```roci
+draw [
+  light ambient fill (rgb 120 126 150)
+  light sun from -0.6 -0.7 0.5
+  turn (frame * 1.5) around y
+  svg "badge.svg" at -120 -120 size 240 240 depth 50
+]
+```
+
 ## When a picture is not there
 
 A name nothing answers draws nothing and says so once, and the sketch carries on:

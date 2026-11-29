@@ -66,7 +66,7 @@ Verb :: struct {
 // come from it, and a taught verb adds its own only through `with`.
 CONNECTING_WORDS := [?]string{
 	"align", "alpha", "angle", "around", "as", "at", "attack", "axis", "baud", "bend", "blend", "bordered", "buffer", "by", "channel", "collide", "colors", "cursor",
-	"damping", "decay", "emissive", "faces", "falloff", "fill", "focusable", "focused", "font", "for", "fov", "fps", "from", "fullscreen", "grab", "header",
+	"damping", "decay", "depth", "emissive", "faces", "falloff", "fill", "focusable", "focused", "font", "for", "fov", "fps", "from", "fullscreen", "grab", "header",
 	"height", "in", "largest", "leading", "length", "limit", "lines", "loop", "maximized", "metallic", "minimized", "modal", "motor", "note", "of",
 	"over", "pan", "parent", "pins", "pitch", "player", "port", "preset", "radius", "ratio", "release", "resizable", "roughness", "round", "sheet", "size",
 	"smallest", "speed", "start", "stiffness", "stops", "stroke", "style", "sustain", "thickness", "tint", "title", "to", "topmost", "torque", "tube",

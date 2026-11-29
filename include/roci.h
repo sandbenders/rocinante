@@ -810,6 +810,9 @@ void roci_svg_sized(roci_svg_id drawing, double x, double y, double width, doubl
 /* The same with the point and the size given as vectors. */
 void roci_svg_sized_v(roci_svg_id drawing, roci_vec2 position, roci_vec2 size);
 
+/* Draws a kept drawing as a solid of the 3D scene: its filled shapes pushed back by `depth`, half in front of the plane of z = 0 and half behind, with its top left at (x, y) and stretched to `width` by `height` (0 and 0 for its own size), each shape in its own color and lit like any solid, under the current transform. A hole in a shape is a hole in the solid; strokes, gradients (the first color is used) and opacities are left out. `key` names the call, so a drawing set every frame is sent to the graphics card once: give two calls in one frame two keys. */
+void roci_svg_solid(const char *key, roci_svg_id drawing, double x, double y, double width, double height, double depth);
+
 /* How wide a drawing is in its own units (0 for no drawing). */
 double roci_svg_width(roci_svg_id drawing);
 

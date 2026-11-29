@@ -177,6 +177,19 @@ test_the_outline_of_a_text_is_made_by_the_runtime_with_the_style_words_given :: 
 }
 
 @(test)
+test_an_svg_with_a_depth_is_passed_the_depth_and_the_place_of_its_call :: proc(t: ^testing.T) {
+	flat := compile("svg \"logo.svg\" at 10 20\nsvg \"logo.svg\" at 10 20 size 30 40\n")
+	testing.expect(t, strings.contains(flat.source, "rt.svg(\"logo.svg\", [2]f64{10.0, 20.0}, nil)"), flat.source)
+	testing.expect(t, strings.contains(flat.source, "rt.svg(\"logo.svg\", [2]f64{10.0, 20.0}, [2]f64{30.0, 40.0})"), flat.source)
+	solid := compile("draw [\n  svg \"logo.svg\" at 10 20 depth 5\n  svg \"logo.svg\" at { 1, 2 } size { 30, 40 } depth 6\n  svg \"logo.svg\" at { 1, 2 } depth 7\n  svg \"logo.svg\" at 1 2 size 3 4 depth 8\n]\n")
+	testing.expectf(t, len(solid.problems) == 0, "compiled: %v", solid.problems)
+	testing.expect(t, strings.contains(solid.source, "rt.svg(\"logo.svg\", [2]f64{10.0, 20.0}, nil, 5.0, "), solid.source)
+	testing.expect(t, strings.contains(solid.source, ", 6.0, "), solid.source)
+	testing.expect(t, strings.contains(solid.source, ", 7.0, "), solid.source)
+	testing.expect(t, strings.contains(solid.source, ", 8.0, "), solid.source)
+}
+
+@(test)
 test_a_shared_list_of_a_mix_says_where_the_mix_began :: proc(t: ^testing.T) {
 	// a list written with items of different kinds
 	refused_for(t, "nums = [ 1 2 ]\nmixed = [ 1 \"a\" ]\nnums = mixed\n", "the mix began at line 2, column 9: the items of this list are of different kinds")

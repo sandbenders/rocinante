@@ -1,0 +1,25 @@
+// A drawing pushed back into a solid. `svg "badge.svg" at x y size w h depth 40` is the same call that draws a drawing flat, with a
+// `depth`: each filled shape of the file becomes a block that deep, half in front of the plane of z = 0 and half behind, in its own
+// color, lit and casting its shadow like any solid, and a hole in a shape (the ring of the badge) is a hole in the block. It is placed
+// like every solid, by `move`, `turn` and `grow`, so the thick badge here turns on the floor and the thin copy stands beside it. Strokes
+// and gradients are left out (a gradient is its first color). Drag to look round.
+window size 760 460 title "svg as a solid"
+
+draw [
+  background (rgb 16 20 38)
+  light ambient fill (rgb 120 126 150)
+  light sun from -0.6 -0.7 0.5 fill (rgb 255 245 230)
+  shadows
+  fill (rgb 44 54 92)
+  plane at 0 130 0 size 900 900
+  push [
+    move -240 10 0
+    turn 20 around y
+    svg "badge.svg" at -90 -90 size 180 180 depth 8
+  ]
+  push [
+    move 110 0 0
+    turn (frame * 1.5) around y
+    svg "badge.svg" at -120 -120 size 240 240 depth 50
+  ]
+]

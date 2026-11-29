@@ -37,7 +37,7 @@ SHADED_MODEL :: Limits{tolerance = 12, allowed = 160, worst = 48}
 // draws a little differently from the 23.1.6 the reference was drawn with (128-bit): 237 pixels over 12, worst channel 26, found by the
 // pipeline on 2026-11-28. A cage or a cube that is missing, moved or lit wrongly still fails.
 SHADED_SOLIDS :: Limits{tolerance = 12, allowed = 140, worst = 40}
-SHADED_PICTURES := [?]string{"example_solids_1", "example_shapes3d_1", "example_stage_1", "example_lights_1", "example_shadows_1", "example_model_1", "example_turtle3d_1", "example_collide3d_1", "example_voyage_1", "example_textured_1", "example_solid_gradients_1", "example_mesh_corners_1", "example_wireframe_1", "example_lamp_1", "model_pictures", "model_colours"}
+SHADED_PICTURES := [?]string{"example_solids_1", "example_shapes3d_1", "example_stage_1", "example_lights_1", "example_shadows_1", "example_model_1", "example_turtle3d_1", "example_collide3d_1", "example_voyage_1", "example_textured_1", "example_solid_gradients_1", "example_mesh_corners_1", "example_svg_solid_1", "example_wireframe_1", "example_lamp_1", "model_pictures", "model_colours"}
 
 // `benchmark` has no picture: 100,000 small circles hardly compress (737 KB), and an
 // interpreter test checks the work it does exactly, which is what it promises.
@@ -131,6 +131,7 @@ EXAMPLES := [?]Example{
 	{"voyage", 30, {1}}, // a generated city of towers and lanterns lit by a sun, a point light that follows an OBJ ship flying over it, and every shadow
 	{"solid_gradients", 30, {1}}, // a sphere, a box, a cylinder, a cone and a capsule filled with one gradient from the bottom to the top of each, and a red to yellow sphere below them, lit by a low sun
 	{"mesh_corners", 30, {1}}, // a square wearing a board of colored squares by the places its corners are pinned to on the picture, and a turning cube of eight colors, both listed once and used by number
+	{"svg_solid", 30, {1}}, // the badge of the vector example pushed back into a thick turning solid and a thin one beside it, lit and casting their shadows, the ring a hole
 	{"textured", 30, {1}}, // a board of colored squares made by the sketch, painted over a box, a sphere, a cone, a cylinder, a capsule, a torus, an icosphere and a plane by `fill`
 	{"lamp", 30, {1}}, // a warm point light circling among six pillars, a sphere and a turning torus, every shadow swinging away from it
 	{"pedals", 30, {1}}, // the sixteen switches, overdrive and delay on, and the bars of the chord it starts with

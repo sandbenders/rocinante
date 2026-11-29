@@ -215,12 +215,17 @@ asset_verbs :: proc(g: ^Gen, e: ^lang.IR, c: lang.IR_Call, args: []string) -> (t
 	case "canvas":
 		return fmt.aprintf("rt.canvas(%s, %s)", args[0], args[1], allocator = context.temp_allocator), true, true
 	case "svg":
-		// shapes 0 and 1 give the place, 2 and 3 the size too: (x y), (v), (x y w h), (v size)
+		// shapes 0 and 1 give the place, 2 and 3 the size too: (x y), (v), (x y w h), (v size); `depth` pushes it back into a solid
+		depth := ""
+		if o := option(c.options, "depth"); o != nil {
+			g.next_id += 1
+			depth = fmt.tprintf(", %s, %d", expr(g, o.args[0]), g.next_id)
+		}
 		switch c.shape {
-		case 0: return fmt.aprintf("rt.svg(%s, [2]f64{{%s, %s}}, nil)", args[0], args[1], args[2], allocator = context.temp_allocator), false, true
-		case 1: return fmt.aprintf("rt.svg(%s, %s, nil)", args[0], args[1], allocator = context.temp_allocator), false, true
-		case 2: return fmt.aprintf("rt.svg(%s, [2]f64{{%s, %s}}, [2]f64{{%s, %s}})", args[0], args[1], args[2], args[3], args[4], allocator = context.temp_allocator), false, true
-		case 3: return fmt.aprintf("rt.svg(%s, %s, %s)", args[0], args[1], args[2], allocator = context.temp_allocator), false, true
+		case 0: return fmt.aprintf("rt.svg(%s, [2]f64{{%s, %s}}, nil%s)", args[0], args[1], args[2], depth, allocator = context.temp_allocator), false, true
+		case 1: return fmt.aprintf("rt.svg(%s, %s, nil%s)", args[0], args[1], depth, allocator = context.temp_allocator), false, true
+		case 2: return fmt.aprintf("rt.svg(%s, [2]f64{{%s, %s}}, [2]f64{{%s, %s}}%s)", args[0], args[1], args[2], args[3], args[4], depth, allocator = context.temp_allocator), false, true
+		case 3: return fmt.aprintf("rt.svg(%s, %s, %s%s)", args[0], args[1], args[2], depth, allocator = context.temp_allocator), false, true
 		}
 	case "model":
 		look, _ := look_of(g, e, c.options)

@@ -642,7 +642,7 @@ outline :: proc(points: ^List([2]f64)) -> collide.Shape {
 @(thread_local) @(private) model_directory: string
 
 // `svg "badge.svg" at 10 20 size 100 100`: a drawing, at a place, as big as it is unless a size is given.
-svg :: proc(name: string, at: [2]f64, size: Maybe([2]f64)) {
+svg :: proc(name: string, at: [2]f64, size: Maybe([2]f64), depth := 0.0, site := 0) {
 	drawing, known := drawings[name]
 	if !known {
 		path := find_file(name, "drawing")
@@ -669,7 +669,28 @@ svg :: proc(name: string, at: [2]f64, size: Maybe([2]f64)) {
 	if given, ok := size.?; ok {
 		dimensions = given
 	}
+	if depth > 0 {
+		// pushed back into a solid of the 3D scene; each call (and each time one call runs in a frame) keeps its own
+		roci.draw_svg_solid(fmt.tprintf("svg:%d:%d", site, mesh_site_number(site)), drawing, at.x, at.y, dimensions.x, dimensions.y, depth)
+		return
+	}
 	roci.draw_svg(drawing, at.x, at.y, dimensions.x, dimensions.y)
+}
+
+// How many times a call has run in this frame, counting this one from 0: what keeps the meshes and solids of one call in a loop apart.
+@(private)
+mesh_site_number :: proc(site: int) -> int {
+	frame := roci.frame_count()
+	if mesh_counts == nil {
+		mesh_counts = make(map[int]int)
+	}
+	if mesh_frame != frame {
+		clear(&mesh_counts)
+		mesh_frame = frame
+	}
+	n := mesh_counts[site]
+	mesh_counts[site] = n + 1
+	return n
 }
 
 @(private)

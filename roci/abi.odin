@@ -1630,6 +1630,16 @@ abi_svg_sized_v :: proc "c" (svg: c.int, position, size: Abi_Vec2) {
 	draw_kept_svg_sized(Svg(svg), position.x, position.y, size.x, size.y)
 }
 
+// Draws a kept drawing as a solid of the 3D scene: its filled shapes pushed back by `depth`, half in front of the plane of z = 0 and
+// half behind, with the drawing's top left at (x, y) and stretched to `width` by `height` (0 and 0 for its own size), each shape in its
+// own color, lit like any solid, under the current transform. `key` names the call, so a drawing set every frame is sent to the graphics
+// card once; two calls in one frame need two keys.
+@(export, link_name = "roci_svg_solid")
+abi_svg_solid :: proc "c" (key: cstring, svg: c.int, x, y, width, height, depth: f64) {
+	context = abi_context()
+	draw_kept_svg_solid(text_from_abi(key), Svg(svg), x, y, width, height, depth)
+}
+
 @(export, link_name = "roci_svg_width")
 abi_svg_width :: proc "c" (svg: c.int) -> f64 {
 	context = abi_context()

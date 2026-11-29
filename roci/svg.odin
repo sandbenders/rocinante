@@ -88,6 +88,17 @@ draw_kept_svg_sized :: proc(svg: Svg, x, y, width, height: f64) {
 	}
 }
 
+// Draws a kept drawing as a solid (`draw_svg_solid`), at its own size when `width` and `height` are 0.
+draw_kept_svg_solid :: proc(key: string, svg: Svg, x, y, width, height, depth: f64) {
+	if drawing := svg_drawing(svg); drawing != nil {
+		w, h := width, height
+		if w <= 0 || h <= 0 {
+			w, h = f64(drawing.width), f64(drawing.height)
+		}
+		draw_svg_solid(key, drawing, x, y, w, h, depth)
+	}
+}
+
 // What a kept drawing has that cannot be drawn.
 svg_lost :: proc(svg: Svg) -> bit_set[gfx.Svg_Lost] {
 	if drawing := svg_drawing(svg); drawing != nil {
@@ -97,6 +108,21 @@ svg_lost :: proc(svg: Svg) -> bit_set[gfx.Svg_Lost] {
 }
 
 // Lets every kept drawing go (`shutdown`).
+// Draws an SVG drawing as a solid in the 3D scene: its shapes pushed back by `depth`, half in front of the plane of z = 0 and half behind,
+// its top left at (x, y) and stretched to `width` by `height`, each shape in its own color and lit like any solid, under the current
+// transform. `key` names the call that draws it, so a drawing set every frame is sent to the graphics card once. Strokes, gradients (the
+// first color is used) and opacities are left out. Nothing for a depth that is not above 0.
+draw_svg_solid :: proc(key: string, drawing: ^gfx.Svg_Drawing, x, y, width, height, depth: f64) {
+	id := gfx.svg_solid_keep(key, drawing, {x, y}, {width, height}, depth)
+	if id == 0 {
+		return
+	}
+	list := current_list()
+	colour := Colour{255, 255, 255, 255}
+	colour.a = colour.a * list.style.alpha / 255
+	gfx.scene_add_mesh(&list.scene, id, colour)
+}
+
 @(private)
 svgs_stop :: proc() {
 	for slot in svg_slots {

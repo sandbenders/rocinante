@@ -161,6 +161,7 @@ SHOWCASE := [?]Showcase_Entry{
 	{"solid_gradients", 7, "Gradients on solids", 30, 1},
 	{"wireframe", 7, "Wireframe", 30, 1},
 	{"mesh_corners", 7, "What a corner can have", 30, 1},
+	{"svg_solid", 7, "A drawing as a solid", 30, 1},
 	{"lamp", 7, "Lamp", 30, 1},
 }
 

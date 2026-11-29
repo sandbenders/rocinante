@@ -398,6 +398,32 @@ test_the_c_svg_is_read_kept_and_drawn :: proc(t: ^testing.T) {
 	testing.expect(t, len(win_for(w).list.commands) >= 4, "each draw added the drawing's shapes")
 }
 
+@(test)
+test_the_c_svg_is_pushed_back_into_a_solid_with_a_key_for_each_call :: proc(t: ^testing.T) {
+	begin()
+	defer finish()
+	w := window(300, 300)
+	svg := abi_load_svg("examples/vector/assets/images/badge.svg")
+	if !testing.expect(t, svg != 0, "the badge is a drawing") {
+		return
+	}
+	abi_svg_for_test = svg
+	draw(proc() {
+		abi_svg_solid("first", abi_svg_for_test, 0, 0, 0, 0, 20) // its own size
+		abi_svg_solid("second", abi_svg_for_test, 50, 50, 100, 100, 5)
+		abi_svg_solid("none", abi_svg_for_test, 0, 0, 0, 0, 0) // no depth
+		abi_svg_solid("gone", 99, 0, 0, 0, 0, 20) // no such drawing
+	})
+	step()
+	items := scene_items(w)
+	testing.expect_value(t, len(items), 2)
+	testing.expect(t, items[0].model_id != items[1].model_id, "a solid for each key")
+	first := gfx.model_data(items[0].model_id)
+	testing.expect(t, first != nil && first.high.z - first.low.z >= 20, "as deep as asked")
+	second := gfx.model_data(items[1].model_id)
+	testing.expect(t, second.low.x >= 50 && second.high.x <= 150 && second.high.x > 100, "inside the 100 by 100 given at 50, 50")
+}
+
 @(thread_local)
 abi_svg_for_test: i32
 
