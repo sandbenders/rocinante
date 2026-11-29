@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: 0BSD
 #
 # Installs rocinante from a release's download for this computer: macOS, Linux, FreeBSD or OpenBSD (Windows has its own
-# installer). The release workflow attaches this file to each release with @VERSION@ replaced by that release's version, so the
-# one a person runs always installs the release it came with:
+# installer). The release workflow attaches this file to each release with the marker in the VERSION line below replaced by that release's
+# version, so the one a person runs always installs the release it came with:
 #
 #     curl -fsSL https://github.com/sandbenders/rocinante/releases/download/v<version>/install.sh | sh
 #
@@ -15,6 +15,9 @@
 #   ROCI_BIN        where the link to roci goes (default ~/.local/bin)
 #   ROCI_BASE_URL   where the release's files are (default the release on GitHub); a file:// folder works, for trying this
 #   ROCI_VERSION    another release than the one this file came with
+#
+# It does not remove anything: to uninstall, delete $PREFIX (every release it unpacked), the link $BIN/roci, and the examples
+# folder ~/rocinante if you do not want it. Installing again keeps older releases in $PREFIX, which can be deleted by hand.
 #
 # Needs curl, tar and a program that works out SHA-256 (shasum, sha256sum or sha256).
 set -eu

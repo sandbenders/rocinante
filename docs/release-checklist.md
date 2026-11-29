@@ -20,6 +20,14 @@ The release workflow (`.github/workflows/release.yml`, on the tag) builds the Ma
 - [ ] On each: `roci examples` makes `~/rocinante/examples` (`%USERPROFILE%\rocinante\examples` on Windows), `roci run` of one of them works, and running it again says the files are already there and never writes over one that was changed.
 - [ ] On each: an Odin the person installed (another release too) is left as it was, `odin version` on the PATH unchanged.
 
+## Making the release, in order
+
+1. Tag `main` (`git tag -a vYYYY.MINOR.MICRO[-stage] -m ...`) and push the tag to GitLab; the mirror job sends it to GitHub after the full pipeline passes, and `release.yml` there builds the Mac download and makes the release (a stage in the tag makes it a pre-release). Watch the run: the "Try the download" step fails the release when the program asks for a newer macOS than 14, when the install script, `roci doctor`, `roci check` or the type-check with the fetched Odin fail, and only warns when the runner has no graphics card to draw a picture on.
+2. Build the other systems' downloads by hand on them (`odin run build -- dist <version>`, once `dist` supports that system) and add them: `gh release upload v<version> rocinante-<version>-<system>-<arch>.tar.gz`, then add their lines to the release's `SHA256SUMS` (download it, append, `gh release upload --clobber`), because `install.sh` and the package-manager files read it. Run `tools/release/manifests.sh <version> SHA256SUMS <folder>` again for the Scoop and winget files.
+3. The Homebrew tap: the repository `sandbenders/homebrew-rocinante` (public) holds `Formula/roci.rb` and a short README; copy `roci.rb` from the release's `package-manager-files.tar.gz` (`packages/homebrew/roci.rb`), commit and push, then on a Mac `brew tap sandbenders/rocinante && brew install roci && brew test roci`. Do it for every release, since the formula holds the version and the checksum.
+4. winget: a pull request to `microsoft/winget-pkgs` with the three files from `packages/winget` (`winget validate` first); Scoop: the files go in a bucket repository.
+5. Rewrite the Installing sections of `README.md` and `site/guides/01-getting-started.md` for the downloads that exist, and record the checks below in the table at the bottom.
+
 ## On each platform
 
 For FreeBSD, macOS, OpenBSD and Windows: build on that system, run every example, run the golden-image suite and the back-end equivalence suite, and build the platform's download. For iOS and Android, which have no download: package from a host that can (a Mac for iOS; macOS, Linux x86-64 or Windows for Android), install on a real device, and run every example there.

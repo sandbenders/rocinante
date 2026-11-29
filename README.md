@@ -45,6 +45,8 @@ A release has a download for each system, with everything `roci run` needs insid
 
 `roci examples` copies the examples into `~/rocinante/examples`, where you can run and change them (`roci run ~/rocinante/examples/circle`); the install script does it for you. The install script checks the download against the release's `SHA256SUMS` and keeps everything in `~/.local/share/rocinante`, with a link to `roci` in `~/.local/bin`. The releases page has the plain archives too.
 
+The Mac download is for Apple silicon and is built on macOS 14, so it needs macOS 14 or newer. It is not signed with a developer certificate yet: Homebrew and the install script do not mark it as downloaded from the internet, so macOS opens it without asking, but an archive saved from the releases page in a browser is marked, and `xattr -dr com.apple.quarantine <folder>` clears that. To uninstall: `brew uninstall roci`, or delete `~/.local/share/rocinante` and `~/.local/bin/roci` (and `~/rocinante` if you do not want the examples).
+
 ## Building and contributing
 
 You need git, the Odin release named in `ODIN_VERSION` and SDL3; [docs/building.md](docs/building.md) has the packages for every system and the commands for trying it. Then:
