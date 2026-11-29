@@ -1,0 +1,156 @@
+// SPDX-License-Identifier: 0BSD
+package main
+
+import "core:os"
+import "core:strings"
+import "core:testing"
+
+@(test)
+test_odins_archive_is_named_by_release_system_and_processor :: proc(t: ^testing.T) {
+	name, ok := odin_archive_name("dev-2026-11", "macos", "arm64")
+	testing.expect(t, ok)
+	testing.expect_value(t, name, "odin-macos-arm64-dev-2026-11.tar.gz")
+	name, ok = odin_archive_name("dev-2026-11", "linux", "amd64")
+	testing.expect_value(t, name, "odin-linux-amd64-dev-2026-11.tar.gz")
+	name, ok = odin_archive_name("dev-2026-11", "linux", "arm64")
+	testing.expect_value(t, name, "odin-linux-arm64-dev-2026-11.tar.gz")
+	name, ok = odin_archive_name("dev-2026-11", "windows", "amd64")
+	testing.expect_value(t, name, "odin-windows-amd64-dev-2026-11.zip")
+	for pair in ([][2]string{{"freebsd", "amd64"}, {"openbsd", "amd64"}, {"macos", "amd64"}, {"windows", "arm64"}, {"linux", "other"}}) {
+		_, ok = odin_archive_name("dev-2026-11", pair[0], pair[1])
+		testing.expectf(t, !ok, "Odin publishes no archive for %s %s", pair[0], pair[1])
+	}
+}
+
+@(test)
+test_the_checksums_of_this_release_cover_every_archive_it_can_fetch :: proc(t: ^testing.T) {
+	for pair in ([][2]string{{"macos", "arm64"}, {"linux", "amd64"}, {"linux", "arm64"}, {"windows", "amd64"}}) {
+		name, _ := odin_archive_name(ODIN_VERSION, pair[0], pair[1])
+		sum, found := odin_checksum_for(ODIN_CHECKSUMS, name)
+		testing.expectf(t, found && len(sum) == 64, "ODIN_SHA256 has a checksum for %s", name)
+	}
+	for line in strings.split_lines(strings.trim_space(ODIN_CHECKSUMS), context.temp_allocator) {
+		testing.expectf(t, strings.contains(line, ODIN_VERSION), "%s is an archive of the pinned release", line)
+	}
+}
+
+@(test)
+test_a_checksum_is_looked_up_by_the_archives_exact_name :: proc(t: ^testing.T) {
+	text := "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  odin-a.tar.gz\nbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb  odin-a.tar.gz.sig\nshort  odin-c.tar.gz\n"
+	sum, found := odin_checksum_for(text, "odin-a.tar.gz")
+	testing.expect(t, found)
+	testing.expect_value(t, sum[:4], "aaaa")
+	_, found = odin_checksum_for(text, "odin-a")
+	testing.expect(t, !found, "a part of a name is not the name")
+	_, found = odin_checksum_for(text, "odin-c.tar.gz")
+	testing.expect(t, !found, "a line whose checksum is not 64 characters is not one")
+	_, found = odin_checksum_for("", "odin-a.tar.gz")
+	testing.expect(t, !found)
+}
+
+@(test)
+test_sha256_of_a_file_is_the_known_one :: proc(t: ^testing.T) {
+	root := scratch_folder("sha256")
+	defer os.remove_all(root)
+	path := strings.concatenate({root, "/abc"}, context.temp_allocator)
+	testing.expect(t, os.write_entire_file(path, transmute([]u8)string("abc")) == nil)
+	sum, ok := sha256_of_file(path)
+	testing.expect(t, ok)
+	testing.expect_value(t, sum, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+	empty := strings.concatenate({root, "/empty"}, context.temp_allocator)
+	testing.expect(t, os.write_entire_file(empty, nil) == nil)
+	sum, ok = sha256_of_file(empty)
+	testing.expect_value(t, sum, "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
+	_, ok = sha256_of_file(strings.concatenate({root, "/none"}, context.temp_allocator))
+	testing.expect(t, !ok, "a file that is not there has no checksum")
+}
+
+@(test)
+test_the_data_folder_is_the_one_named_by_roci_data_when_there_is_one :: proc(t: ^testing.T) {
+	// the environment is the process's, shared with the tests running beside this one: only read it
+	if os.get_env("ROCI_DATA", context.temp_allocator) == "" {
+		testing.expect(t, strings.has_suffix(data_folder(), "rocinante"))
+	}
+	testing.expect(t, strings.has_suffix(managed_odin_folder("dev-x"), "odin/dev-x"))
+}
+
+@(test)
+test_an_unpacked_odin_is_found_at_the_top_or_one_folder_down :: proc(t: ^testing.T) {
+	root := scratch_folder("odin-inside")
+	defer os.remove_all(root)
+	top := strings.concatenate({root, "/top"}, context.temp_allocator)
+	nested := strings.concatenate({root, "/nested/odin-1"}, context.temp_allocator)
+	empty := strings.concatenate({root, "/empty"}, context.temp_allocator)
+	for folder in ([]string{top, nested, empty}) {
+		testing.expect(t, os.make_directory_all(folder) == nil)
+	}
+	testing.expect(t, os.write_entire_file(odin_executable(top), nil) == nil)
+	testing.expect(t, os.write_entire_file(odin_executable(nested), nil) == nil)
+	found, ok := odin_folder_inside(top)
+	testing.expect(t, ok)
+	testing.expect_value(t, found, top)
+	found, ok = odin_folder_inside(strings.concatenate({root, "/nested"}, context.temp_allocator))
+	testing.expect(t, ok)
+	testing.expect_value(t, found, nested)
+	_, ok = odin_folder_inside(empty)
+	testing.expect(t, !ok, "a folder with no odin in it")
+	_, ok = odin_folder_inside(strings.concatenate({root, "/missing"}, context.temp_allocator))
+	testing.expect(t, !ok, "a folder that is not there")
+}
+
+@(test)
+test_unpacking_moves_the_folder_that_holds_odin_into_place_and_leaves_nothing_half_done :: proc(t: ^testing.T) {
+	root := scratch_folder("odin-unpack")
+	defer os.remove_all(root)
+	pack := strings.concatenate({root, "/pack/odin-test"}, context.temp_allocator)
+	testing.expect(t, os.make_directory_all(pack) == nil)
+	testing.expect(t, os.write_entire_file(odin_executable(pack), transmute([]u8)string("#!/bin/sh\n")) == nil)
+	archive := strings.concatenate({root, "/odin.tar.gz"}, context.temp_allocator)
+	state, _, _, err := os.process_exec({command = {"tar", "-czf", archive, "-C", strings.concatenate({root, "/pack"}, context.temp_allocator), "odin-test"}}, context.temp_allocator)
+	testing.expect(t, err == nil && state.exit_code == 0, "the test archive is made")
+	b := strings.builder_make(context.temp_allocator)
+	destination := strings.concatenate({root, "/data/odin/dev-test"}, context.temp_allocator)
+	testing.expect(t, unpack_odin(archive, destination, &b), strings.to_string(b))
+	testing.expect(t, os.exists(odin_executable(destination)), "odin is where it is looked for")
+	testing.expect(t, !os.exists(strings.concatenate({destination, ".partial"}, context.temp_allocator)), "no half-made folder is left")
+
+	// an archive with no odin in it is refused and leaves no destination
+	other := strings.concatenate({root, "/other.tar.gz"}, context.temp_allocator)
+	testing.expect(t, os.write_entire_file(strings.concatenate({root, "/pack/readme"}, context.temp_allocator), transmute([]u8)string("hi")) == nil)
+	state, _, _, err = os.process_exec({command = {"tar", "-czf", other, "-C", strings.concatenate({root, "/pack"}, context.temp_allocator), "readme"}}, context.temp_allocator)
+	nothing := strings.concatenate({root, "/data/odin/nothing"}, context.temp_allocator)
+	b2 := strings.builder_make(context.temp_allocator)
+	testing.expect(t, !unpack_odin(other, nothing, &b2))
+	testing.expect(t, strings.contains(strings.to_string(b2), "no `odin`"))
+	testing.expect(t, !os.exists(nothing))
+
+	// something that is not an archive at all
+	b3 := strings.builder_make(context.temp_allocator)
+	testing.expect(t, !unpack_odin(strings.concatenate({root, "/pack/readme"}, context.temp_allocator), nothing, &b3))
+	testing.expect(t, strings.contains(strings.to_string(b3), "could not unpack"))
+}
+
+@(test)
+test_an_archive_that_is_not_the_one_expected_is_refused_before_it_is_unpacked :: proc(t: ^testing.T) {
+	root := scratch_folder("odin-wrong")
+	defer os.remove_all(root)
+	path := strings.concatenate({root, "/odin.tar.gz"}, context.temp_allocator)
+	testing.expect(t, os.write_entire_file(path, transmute([]u8)string("not odin")) == nil)
+	b := strings.builder_make(context.temp_allocator)
+	// the name check comes first; where Odin has no archive for this computer the refusal is the earlier one
+	_, ok := install_odin(path, &b)
+	testing.expect(t, !ok)
+	text := strings.to_string(b)
+	testing.expect(t, strings.contains(text, "not the archive I expected") || strings.contains(text, "publishes no download"), text)
+	testing.expect(t, !os.exists(managed_odin_folder(ODIN_VERSION)) || os.exists(odin_executable(managed_odin_folder(ODIN_VERSION))), "nothing half-made was left in rocinante's folder")
+}
+
+@(private = "file")
+scratch_folder :: proc(name: string) -> string {
+	cwd, _ := os.get_working_directory(context.temp_allocator)
+	cwd, _ = strings.replace_all(cwd, "\\", "/", context.temp_allocator)
+	root := strings.concatenate({cwd, "/output/tests/", name}, context.temp_allocator)
+	os.remove_all(root)
+	os.make_directory_all(root)
+	return root
+}

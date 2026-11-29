@@ -58,13 +58,6 @@ test_the_report_names_what_is_missing_and_how_to_get_it :: proc(t: ^testing.T) {
 	testing.expect(t, strings.contains(text, "clang: clang 18"))
 	testing.expect(t, strings.contains(text, "MISSING"))
 	testing.expect(t, strings.contains(text, "Install SDL3."))
-	right, wrong := strings.builder_make(context.temp_allocator), strings.builder_make(context.temp_allocator)
-	testing.expect(t, odin_line(&right, "odin version " + ODIN_VERSION, true))
-	testing.expect(t, !odin_line(&wrong, "odin version dev-2020-01", true))
-	testing.expect(t, strings.contains(strings.to_string(wrong), "pinned to"))
-	none := strings.builder_make(context.temp_allocator)
-	testing.expect(t, !odin_line(&none, "", false))
-	testing.expect(t, strings.contains(strings.to_string(none), "was not found"))
 }
 
 @(test)

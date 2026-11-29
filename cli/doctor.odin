@@ -91,17 +91,23 @@ tool_line :: proc(b: ^strings.Builder, what, found: string, ok: bool, fix: strin
 	fmt.sbprintf(b, "  %s         %s\n", "   " if term.out_colour else "", term.out(fix, .Yellow))
 }
 
-// What Odin says about itself, compared with the release this rocinante is pinned to.
-odin_line :: proc(b: ^strings.Builder, version: string, have: bool) -> bool {
-	switch {
-	case have && strings.contains(version, ODIN_VERSION):
-		tool_line(b, "Odin", version, true, "")
+// What there is to say about Odin: where the pinned release is, or that it will be fetched the first time a sketch is compiled
+// (only where Odin publishes a download), or how to get it.
+odin_report :: proc(b: ^strings.Builder) -> bool {
+	if where_, found := find_pinned_odin(); found {
+		executable := odin_executable(where_) if where_ != "the PATH" else "odin"
+		version, _ := probe(executable, "version")
+		if at := strings.index(version, "version "); at >= 0 {
+			version = version[at + len("version "):]
+		}
+		tool_line(b, "Odin", fmt.tprintf("%s (%s)", version, where_), true, "")
 		return true
-	case have:
-		tool_line(b, "Odin", "", false, fmt.tprintf("You have `%s`, and this rocinante is pinned to %s, because a sketch must behave the same however it is made. Install that release and put it first on the PATH.", version, ODIN_VERSION))
-	case:
-		tool_line(b, "Odin", "", false, fmt.tprintf("Odin %s was not found. Install it (https://odin-lang.org/docs/install/) and put it on the PATH.", ODIN_VERSION))
 	}
+	if _, fetchable := odin_archive_name(ODIN_VERSION); fetchable {
+		tool_line(b, "Odin", fmt.tprintf("%s will be fetched into %s the first time a sketch is compiled", ODIN_VERSION, managed_odin_folder(ODIN_VERSION)), true, "")
+		return true
+	}
+	tool_line(b, "Odin", "", false, fmt.tprintf("Odin publishes no download for this computer. Install the release %s (FreeBSD: `pkg install odin-lang` when it is that release; OpenBSD: build it from source, https://odin-lang.org/docs/install/) and put it first on the PATH, or set ROCI_ODIN to its folder.", ODIN_VERSION))
 	return false
 }
 
@@ -125,8 +131,7 @@ run_doctor :: proc(args: []string, out, err: ^strings.Builder) -> int {
 	}
 	fmt.sbprintf(out, "%s\n", term.out(fmt.tprintf("compiling a sketch on this computer (%v %v)", ODIN_OS, ODIN_ARCH), .Bold_Cyan))
 	ok := true
-	version, have := probe("odin", "version")
-	ok = odin_line(out, version, have) && ok
+	ok = odin_report(out) && ok
 	when ODIN_OS == .Darwin {
 		path, have_tools := probe("xcode-select", "-p")
 		tool_line(out, "Xcode command-line tools", path, have_tools, "Run: xcode-select --install")

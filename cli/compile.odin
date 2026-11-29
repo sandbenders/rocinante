@@ -67,18 +67,10 @@ is_source :: proc(dir: string) -> bool {
 	return os.exists(strings.concatenate({dir, "/ODIN_VERSION"}, context.temp_allocator)) && os.is_directory(strings.concatenate({dir, "/roci"}, context.temp_allocator))
 }
 
-// Whether the Odin on the PATH is the release this rocinante is pinned to.
+// Makes sure the Odin this rocinante is pinned to can be run: found, or fetched into rocinante's own folder the first time (see
+// odin_toolchain.odin). What the PATH holds is never changed for anything but this program and what it starts.
 check_odin :: proc(err: ^strings.Builder) -> bool {
-	state, stdout, _, run_err := os.process_exec({command = {"odin", "version"}}, context.temp_allocator)
-	if run_err != nil || state.exit_code != 0 {
-		fmt.sbprintf(err, "I need Odin to compile a sketch, and I cannot run `odin`. Install the release rocinante is pinned to, %s (`roci doctor` says how), and run this again.\n", ODIN_VERSION)
-		return false
-	}
-	if !strings.contains(string(stdout), ODIN_VERSION) {
-		fmt.sbprintf(err, "The Odin on this computer is `%s`, and this rocinante is pinned to %s, because a sketch must behave the same however it is made. Install that release and put it first on the PATH.\n", strings.trim_space(string(stdout)), ODIN_VERSION)
-		return false
-	}
-	return true
+	return prepare_odin(err)
 }
 
 // Compiles the sketch and runs it. `args` are what `roci run` was given, of which the ones a compiled
