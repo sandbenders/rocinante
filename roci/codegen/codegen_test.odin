@@ -190,6 +190,15 @@ test_an_svg_with_a_depth_is_passed_the_depth_and_the_place_of_its_call :: proc(t
 }
 
 @(test)
+test_the_gamepad_record_has_the_motion_of_the_pad_in_both_builders :: proc(t: ^testing.T) {
+	result := compile("tilt = gamepad.accelerometer\nspin = gamepad.gyroscope\nhas = gamepad.motion\nfor each pad in gamepads [\n  print pad.accelerometer\n]\nprint tilt\nprint spin\nprint has\n")
+	testing.expectf(t, len(result.problems) == 0, "compiled: %v", result.problems)
+	testing.expect(t, strings.count(result.source, "accelerometer = p.accelerometer") >= 2, "the pad of `gamepad` and the pads of `gamepads`")
+	testing.expect(t, strings.count(result.source, "gyroscope = p.gyroscope") >= 2, result.source)
+	testing.expect(t, strings.count(result.source, "motion = p.has_motion") >= 2, result.source)
+}
+
+@(test)
 test_a_shared_list_of_a_mix_says_where_the_mix_began :: proc(t: ^testing.T) {
 	// a list written with items of different kinds
 	refused_for(t, "nums = [ 1 2 ]\nmixed = [ 1 \"a\" ]\nnums = mixed\n", "the mix began at line 2, column 9: the items of this list are of different kinds")

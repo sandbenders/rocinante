@@ -79,3 +79,12 @@ gyroscope :: proc() -> [3]f64 {
 	}
 	return motion_to_screen(raw, rotation) * (180 / math.PI)
 }
+
+// What a gamepad's motion sensor says, as the language reads it: the same units and axes as a phone's (`accelerometer` and `gyroscope`),
+// from SDL's readings, which are in the same axes for a pad held in front of you as for a phone in its natural orientation, so a pad
+// lying flat with its face up reads { 0, 0, 1 }, a tilt to the right has a positive x, and turning is in degrees a second.
+pad_motion :: proc(accel, gyro: [3]f64) -> (tilt, turning: [3]f64) {
+	tilt = motion_to_screen(accel / -STANDARD_GRAVITY, .Natural)
+	turning = motion_to_screen(gyro, .Natural) * (180 / math.PI)
+	return
+}

@@ -24,6 +24,9 @@ Abi_Gamepad :: struct {
 	rightshoulder:     c.int,
 	start, back, home: c.int,
 	extra:             [PAD_EXTRA_COUNT]c.int,
+	motion:            c.int,
+	accelerometer:     Abi_Vec3,
+	gyroscope:         Abi_Vec3,
 }
 
 @(private)
@@ -49,6 +52,9 @@ pad_to_abi :: proc(p: Pad_State, name: cstring) -> Abi_Gamepad {
 		start           = flag(p.start),
 		back            = flag(p.back),
 		home            = flag(p.home),
+		motion          = flag(p.has_motion),
+		accelerometer   = {p.accelerometer.x, p.accelerometer.y, p.accelerometer.z},
+		gyroscope       = {p.gyroscope.x, p.gyroscope.y, p.gyroscope.z},
 	}
 	for on, i in p.extra {
 		out.extra[i] = flag(on)

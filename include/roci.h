@@ -80,6 +80,11 @@ typedef struct {
 	int leftstickpress, rightstickpress, leftshoulder, rightshoulder;
 	int start, back, home;
 	int extra[11];
+	/* A pad with a motion sensor (the DualShock 4, the DualSense, a Switch Pro pad): motion is 1, accelerometer is which way gravity pulls
+	 * on it in the units of gravity ({ 0, 0, 1 } lying flat face up, a positive x tilted to the right, as for a phone) and gyroscope how
+	 * fast it turns in degrees a second. All 0 for a pad with none. */
+	int motion;
+	roci_vec3 accelerometer, gyroscope;
 } roci_gamepad;
 
 typedef enum { ROCI_KEY_DOWN, ROCI_MOUSE_DOWN, ROCI_MOUSE_UP, ROCI_TOUCH_DOWN, ROCI_TOUCH_UP, ROCI_RESIZE, ROCI_MOVE, ROCI_FOCUS,

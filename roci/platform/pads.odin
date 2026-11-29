@@ -51,6 +51,10 @@ Pad :: struct {
 	left, right:   [2]f32, // the sticks, -1 to 1 on each axis; up is negative, as the screen's y is
 	left_trigger:  f32, // 0 to 1
 	right_trigger: f32,
+	// A pad with a motion sensor (the DualShock 4, the DualSense, a Switch Pro pad) tells which way it is tilted and how fast it turns, in
+	// SDL's own units and axes, as a phone's sensors do: metres a second squared (gravity included) and radians a second.
+	has_motion:    bool,
+	accel, gyro:   [3]f32,
 }
 
 // What one joystick is doing now. Each hat is four buttons after the real ones: up, right, down, left.
@@ -300,6 +304,14 @@ pads_update :: proc(p: ^Pads) {
 				continue
 			}
 			g := Pad_Open{handle = handle}
+			// the motion sensors are off until asked for
+			motion := false
+			for kind in ([]sdl.SensorType{.ACCEL, .GYRO}) {
+				if sdl.GamepadHasSensor(handle, kind) {
+					motion = sdl.SetGamepadSensorEnabled(handle, kind, true) || motion
+				}
+			}
+			g.state.has_motion = motion && sdl.GamepadHasSensor(handle, .ACCEL) && sdl.GamepadHasSensor(handle, .GYRO)
 			g.state.id = u32(id)
 			g.state.name = strings.clone(string(sdl.GetGamepadName(handle)), p.allocator)
 			append(&p.gamepads, g)
@@ -375,6 +387,15 @@ read_gamepad :: proc(g: ^Pad_Open) {
 	g.state.right = pad_stick(sdl.GetGamepadAxis(h, .RIGHTX), sdl.GetGamepadAxis(h, .RIGHTY))
 	g.state.left_trigger = pad_trigger(sdl.GetGamepadAxis(h, .LEFT_TRIGGER))
 	g.state.right_trigger = pad_trigger(sdl.GetGamepadAxis(h, .RIGHT_TRIGGER))
+	if g.state.has_motion {
+		values: [3]f32
+		if sdl.GetGamepadSensorData(h, .ACCEL, raw_data(values[:]), 3) {
+			g.state.accel = values
+		}
+		if sdl.GetGamepadSensorData(h, .GYRO, raw_data(values[:]), 3) {
+			g.state.gyro = values
+		}
+	}
 }
 
 @(private)

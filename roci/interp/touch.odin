@@ -148,6 +148,9 @@ pad_record :: proc(it: ^Interp, type: lang.Type_Id, pad: ^roci.Pad_State) -> Val
 		append(&extra.items, on)
 	}
 	set(it, r, shape, "extra", extra)
+	set(it, r, shape, "motion", p.has_motion)
+	set(it, r, shape, "accelerometer", vec3(p.accelerometer))
+	set(it, r, shape, "gyroscope", vec3(p.gyroscope))
 	return r
 }
 

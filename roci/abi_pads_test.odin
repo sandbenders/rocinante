@@ -88,3 +88,21 @@ test_c_changes_an_input_of_an_action_and_gives_the_programs_own_back :: proc(t: 
 	testing.expect_value(t, len(action_inputs("jump")), 1)
 	testing.expect_value(t, action_inputs("jump")[0].text, "key space")
 }
+
+@(test)
+test_c_reads_a_pads_motion_in_the_units_of_a_phones :: proc(t: ^testing.T) {
+	start_headless(1)
+	defer shutdown()
+	defer abi_text_stop()
+	feed_pads({
+		{id = 1, name = "Moving", has_motion = true, accelerometer = {0.5, 0, 0.8}, gyroscope = {10, 20, 30}},
+		{id = 2, name = "Plain"},
+	})
+	moving, plain := abi_gamepad_at(0), abi_gamepad_at(1)
+	testing.expect_value(t, moving.motion, 1)
+	testing.expect_value(t, moving.accelerometer, Abi_Vec3{0.5, 0, 0.8})
+	testing.expect_value(t, moving.gyroscope, Abi_Vec3{10, 20, 30})
+	testing.expect_value(t, plain.motion, 0)
+	testing.expect_value(t, plain.accelerometer, Abi_Vec3{})
+	testing.expect_value(t, abi_gamepad_at(5).motion, 0) // none there
+}

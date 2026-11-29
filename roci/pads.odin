@@ -32,6 +32,9 @@ Pad_State :: struct {
 	dpad:            [2]f64, // x and y each -1, 0 or 1
 	start, back, home: bool,
 	extra:           [PAD_EXTRA_COUNT]bool,
+	has_motion:      bool,    // the pad has a motion sensor (the DualShock 4, the DualSense, a Switch Pro pad)
+	accelerometer:   [3]f64,  // which way gravity pulls on it, as `accelerometer` says for a phone: { 0, 0, 1 } lying flat face up
+	gyroscope:       [3]f64,  // how fast it turns, in degrees a second, as `gyroscope` says for a phone
 }
 
 // One joystick that is not a gamepad.
@@ -182,7 +185,12 @@ pads_read :: proc() {
 			back = .Back in b,
 			home = .Home in b,
 			extra = p.extra,
+			has_motion = p.has_motion,
 		})
+		if p.has_motion {
+			last := &pads_list[len(pads_list) - 1]
+			last.accelerometer, last.gyroscope = pad_motion({f64(p.accel.x), f64(p.accel.y), f64(p.accel.z)}, {f64(p.gyro.x), f64(p.gyro.y), f64(p.gyro.z)})
+		}
 	}
 	for j in platform.joysticks_now(pads_in, context.temp_allocator) {
 		axes := make([]f64, len(j.axes), pads_allocator())

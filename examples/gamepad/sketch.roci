@@ -3,7 +3,9 @@
 // The buttons are named by where they are on the pad (`bottom` is the one an Xbox pad calls A and a
 // PlayStation pad a cross), the sticks and the d-pad are vectors from -1 to 1 with up negative like the
 // screen's y, and the triggers go from 0 to 1. Pressing the bottom button also shakes that pad with
-// `rumble`, where the pad can shake.
+// `rumble`, where the pad can shake. A pad with a motion sensor (the DualShock 4, the DualSense, a Switch
+// Pro pad) has `motion` true, and `accelerometer` and `gyroscope` say which way it is tilted and how fast it
+// turns, as a phone's do: the small ring in the middle of its panel is a bubble that rolls the way the pad leans.
 window size 1000 340 title "gamepad"
 
 was_down = []
@@ -24,6 +26,17 @@ learn lever center lean [
   no stroke
   fill gold
   circle at (center + lean * 30) radius 9
+]
+
+// A bubble level: a small ring with a dot that rolls the way the pad leans.
+learn bubble center lean [
+  stroke gray
+  thickness 2
+  no fill
+  circle at center radius 22
+  no stroke
+  fill gold
+  circle at (center + lean * 16) radius 6
 ]
 
 draw [
@@ -55,6 +68,8 @@ draw [
     lamp { x + 195, 125 } pad.right
     lamp { x + 155, 125 } pad.left
     lamp { x + 175, 105 } pad.top
+    // the tilt, for a pad that can feel it
+    if pad.motion [ bubble { x + 110, 235 } { pad.accelerometer.x, pad.accelerometer.y } ]
     // the d-pad and the right stick
     lever { x + 45, 230 } pad.dpad
     lever { x + 175, 230 } pad.rightstick

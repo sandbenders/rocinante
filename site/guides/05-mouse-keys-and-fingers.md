@@ -119,6 +119,16 @@ on key "2" [ rumble 80 for 0.4 player 2 ]
 
 What shakes depends on the pad and on the system. On a Mac the PlayStation 4 and 5 pads shake, the Logitech Dual Action has no motors, and the Xbox Series X pad did not shake when this was tried (it is not known yet whether it does on the other systems). On FreeBSD the PlayStation 5 pad does not shake, because the system's driver for it only reads the pad, and the PlayStation 4 pad was not tried.
 
+A pad with a motion sensor (the PlayStation 4 and 5 pads and the Switch Pro pad have one) feels how it is held, as a phone does (see [motion](../44-motion/)). Its record has `motion`, true for such a pad, and `accelerometer` and `gyroscope`, vectors of three numbers in the same units and axes as the phone's: `accelerometer` is which way gravity pulls on the pad in the units of gravity, so a pad lying flat with its face up reads `{ 0, 0, 1 }` and one tilted to the right has a positive x, and `gyroscope` is how fast it turns, in degrees a second. A pad with none, and no pad, read `motion` false and `{ 0, 0, 0 }`.
+
+```roci
+draw [
+  if gamepad.motion [
+    circle at { 200 + gamepad.accelerometer.x * 100, 150 + gamepad.accelerometer.y * 100 } radius 20
+  ]
+]
+```
+
 ### Gamepads on FreeBSD
 
 FreeBSD keeps gamepads for its `games` group, so add yourself to it once, as root, and log in again: `pw groupmod games -m yourname`. Until you do, rocinante sees no gamepads.

@@ -143,3 +143,62 @@ test_the_gamepad_example_follows_the_pads :: proc(t: ^testing.T) {
 	testing.expect_value(t, got[2], roci.Rumble_Request{4, 60, 0.3})
 	testing.expect_value(t, len(p.errors), 0)
 }
+
+// The gamepad example shows a bubble for a pad that feels its tilt, and none for one that does not.
+@(test)
+test_the_gamepad_example_shows_a_bubble_only_for_a_pad_with_a_motion_sensor :: proc(t: ^testing.T) {
+	program, problem := folder.read_program("examples/gamepad/sketch.roci")
+	testing.expect_value(t, problem, "")
+	roci.start_headless(1)
+	defer roci.shutdown()
+	p, ok := load_files(program.files)
+	defer destroy(p)
+	if !testing.expect(t, ok, "the example has errors") {
+		return
+	}
+	start(p)
+	circles :: proc() -> (n: int) {
+		for c in roci.recorded(first_window()) {
+			n += int(c.kind == .Circle)
+		}
+		return
+	}
+	roci.feed_pads({{id = 4, name = "Plain"}})
+	roci.step()
+	without := circles()
+	roci.feed_pads({{id = 4, name = "Moving", has_motion = true, accelerometer = {0.5, -0.5, 0.7}}})
+	roci.step()
+	testing.expect_value(t, circles(), without + 2) // the ring and the dot
+	testing.expect_value(t, len(p.errors), 0)
+}
+
+// A pad with a motion sensor reads which way it is tilted and how fast it turns, as a phone does; a pad with none, and no pad, read zeros.
+@(test)
+test_a_pad_with_a_motion_sensor_gives_the_tilt_and_the_turning_and_one_without_gives_zeros :: proc(t: ^testing.T) {
+	p := run_text(t, `
+draw [
+  has = gamepad.motion
+  tilt = gamepad.accelerometer
+  spin = gamepad.gyroscope
+  moving = 0
+  for each pad in gamepads [ if pad.motion [ moving = moving + 1 ] ]
+]
+`, 1)
+	defer finish(p)
+	testing.expect_value(t, as_bool(global_named(p, "has")), false) // no pad
+	roci.feed_pads({
+		{id = 4, name = "Moving", has_motion = true, accelerometer = {0.25, -0.5, 0.75}, gyroscope = {90, 0, -45}},
+		{id = 6, name = "Plain"},
+	})
+	roci.step()
+	testing.expect_value(t, as_bool(global_named(p, "has")), true)
+	testing.expect_value(t, as_vec(global_named(p, "tilt")).v, [4]f64{0.25, -0.5, 0.75, 0})
+	testing.expect_value(t, as_vec(global_named(p, "spin")).v, [4]f64{90, 0, -45, 0})
+	testing.expect_value(t, as_number(global_named(p, "moving")), 1)
+	// the first pad is unplugged: the plain one is the first, and reads zeros
+	roci.feed_pads({{id = 6, name = "Plain"}})
+	roci.step()
+	testing.expect_value(t, as_bool(global_named(p, "has")), false)
+	testing.expect_value(t, as_vec(global_named(p, "tilt")).v, [4]f64{0, 0, 0, 0})
+	testing.expect_value(t, len(p.errors), 0)
+}

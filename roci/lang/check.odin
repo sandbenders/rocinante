@@ -1600,6 +1600,10 @@ gamepad_type :: proc(c: ^Checker) -> Type_Id {
 			add_field(c.types, shape, field, T_BOOLEAN)
 		}
 		add_field(c.types, shape, "extra", list_of(c.types, T_BOOLEAN))
+		// a pad with a motion sensor tells which way it is tilted and how fast it turns, as a phone does (a pad with none reads { 0, 0, 0 })
+		add_field(c.types, shape, "motion", T_BOOLEAN)
+		add_field(c.types, shape, "accelerometer", vector_of(c.types, 3))
+		add_field(c.types, shape, "gyroscope", vector_of(c.types, 3))
 	}
 	return record_of(c.types, shape)
 }
