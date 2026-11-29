@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   macos:
-    runs-on: macos-14 # Apple silicon, pinned
+    runs-on: macos-15 # Apple silicon, pinned (GitHub's table of runners lists macos-15 and macos-26 for arm64)
     steps:
       - uses: actions/checkout@v7
       - name: Install what the build needs
@@ -47,12 +47,12 @@ jobs:
           cp "$archive" "$trial/"
           cp "$archive.sha256" "$trial/SHA256SUMS"
           sed "s/@VERSION@/$version/" tools/install.sh > "$trial/install.sh"
-          # the README says the Mac download needs macOS 14: the program and what it carries must not ask for more
+          # the README says the Mac download needs macOS 15: the program and what it carries must not ask for more
           tar -xzf "$archive" -C "$trial"
           for file in "$trial/rocinante-$version-macos-arm64/bin/roci" "$trial/rocinante-$version-macos-arm64"/lib/*.dylib; do
             minos=$(otool -l "$file" | awk '/minos/ {print $2; exit}')
             echo "$(basename "$file") asks for macOS $minos or newer"
-            [ "${minos%%.*}" -le 14 ] || { echo "::error::$file needs macOS $minos, not 14"; exit 1; }
+            [ "${minos%%.*}" -le 15 ] || { echo "::error::$file needs macOS $minos, not 15"; exit 1; }
           done
           run() { env -i HOME="$trial/home" PATH=/usr/bin:/bin:/usr/sbin:/sbin ROCI_DATA="$trial/data" ROCI_ASSUME_YES=1 ROCI_COMPILE_CHECK="${ROCI_COMPILE_CHECK:-}" "$trial/home/.local/bin/roci" "$@"; }
           env -i HOME="$trial/home" PATH=/usr/bin:/bin:/usr/sbin:/sbin ROCI_BASE_URL="file://$trial" sh "$trial/install.sh"
