@@ -294,3 +294,48 @@ test_every_word_of_the_reference_has_an_example_that_checks :: proc(t: ^testing.
 	}
 	testing.expect(t, found > 100, "the examples were found: tests run from the repository root")
 }
+
+// The line a message gives for a name is the line in its own file, with the file's name, not a line counted through
+// every file joined (a name given in sketch.roci below a verb of a.roci is on line 2 of sketch.roci).
+@(private)
+diagnostic_arg :: proc(got: Checked_Text, id: Message_Id, arg: int) -> (text: string, found: bool) {
+	for d in got.checked.diagnostics {
+		if d.id == id {
+			return d.args[arg], true
+		}
+	}
+	return "", false
+}
+
+@(test)
+test_a_name_hiding_a_verb_says_the_file_and_line_where_it_is_given :: proc(t: ^testing.T) {
+	got := check_files({
+		{name = "a.roci", text = "learn first [\n  give 1\n]\n\nlearn grab herd [\n  n = count herd\n  give n\n]\n"},
+		{name = "sketch.roci", text = "print (first)\ncount = 0\nprint (grab [ 1 2 ])\n"},
+	})
+	where_, found := diagnostic_arg(got, .Name_Hides_Verb, 1)
+	testing.expect(t, found)
+	testing.expect_value(t, where_, "sketch.roci line 2")
+}
+
+@(test)
+test_a_verb_changing_a_name_of_the_sketch_says_the_file_and_line_where_it_is_given :: proc(t: ^testing.T) {
+	got := check_files({
+		{name = "a.roci", text = "learn first [\n  give 1\n]\n\nlearn swim n [\n  speed = n * 2\n  give speed + 1\n]\n"},
+		{name = "sketch.roci", text = "print (first)\nspeed = 3\nprint (swim 4)\n"},
+	})
+	where_, found := diagnostic_arg(got, .Verb_Sets_Sketch_Name, 1)
+	testing.expect(t, found)
+	testing.expect_value(t, where_, "sketch.roci line 2")
+}
+
+@(test)
+test_a_name_keeping_one_kind_says_the_file_and_line_where_it_was_set :: proc(t: ^testing.T) {
+	got := check_files({
+		{name = "a.roci", text = "learn first [\n  give 1\n]\n"},
+		{name = "sketch.roci", text = "print (first)\nx = 10\nx = \"ten\"\n"},
+	})
+	where_, found := diagnostic_arg(got, .Kind_Conflict, 1)
+	testing.expect(t, found)
+	testing.expect_value(t, where_, "a number, set on sketch.roci line 2")
+}

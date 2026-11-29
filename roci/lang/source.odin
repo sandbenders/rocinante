@@ -6,6 +6,7 @@
 // came from.
 package lang
 
+import "core:fmt"
 import "core:slice"
 import "core:strings"
 import "core:unicode/utf8"
@@ -155,6 +156,16 @@ place_of :: proc(src: Source, offset: int) -> (name: string, pos: Position) {
 		return part.name, pos
 	}
 	return src.name, pos
+}
+
+// Where a byte offset is, for the words of a message: `line 3`, and in a joined program the file too
+// (`sketch.roci line 3`), since a line counted through every file is nowhere the writer can look.
+place_text :: proc(src: Source, offset: int, allocator := context.temp_allocator) -> string {
+	name, pos := place_of(src, offset)
+	if len(src.parts) == 0 {
+		return fmt.aprintf("line %d", pos.line, allocator = allocator)
+	}
+	return fmt.aprintf("%s line %d", name, pos.line, allocator = allocator)
 }
 
 // Puts the files of a program in the order they are joined and run in: library files

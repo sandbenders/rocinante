@@ -235,12 +235,6 @@ fix :: proc(c: ^Checker, span: Span, replacement: string) -> string {
 	return line_replacing(c.src, span, replacement, c.alloc)
 }
 
-@(private)
-line_number :: proc(c: ^Checker, span: Span) -> int {
-	_, pos := place_of(c.src, span.start)
-	return pos.line
-}
-
 // ---- names ----
 
 @(private)
@@ -379,7 +373,7 @@ touch :: proc(c: ^Checker, s: ^Symbol) {
 		if !c.assigning {
 			for i := len(c.verb.pending) - 1; i >= 0; i -= 1 {
 				if p := c.verb.pending[i]; p.sym == s {
-					note(c, .Verb_Sets_Sketch_Name, p.span, s.name, fmt.tprintf("%d", line_number(c, s.first_write)), c.verb.name, renamed_in(span_text(c.src, c.verb.span), s.name, strings.concatenate({s.name, "_here"}, context.temp_allocator)))
+					note(c, .Verb_Sets_Sketch_Name, p.span, s.name, place_text(c.src, s.first_write.start), c.verb.name, renamed_in(span_text(c.src, c.verb.span), s.name, strings.concatenate({s.name, "_here"}, context.temp_allocator)))
 					ordered_remove(&c.verb.pending, i)
 				}
 			}
@@ -887,7 +881,7 @@ check_assign :: proc(c: ^Checker, s: ^Stmt, k: Assign) -> IR_Stmt_Kind {
 		sym.mutated = true // the item the loop is on is changed, and so is the list it is in
 	}
 	if !unify(c.types, sym.type, value.type) {
-		prior := fmt.tprintf("%s, set on line %d", describe(c.types, sym.type), line_number(c, sym.first_write))
+		prior := fmt.tprintf("%s, set on %s", describe(c.types, sym.type), place_text(c.src, sym.first_write.start))
 		note(c, .Kind_Conflict, span, name, prior, describe(c.types, value.type), fix(c, span, fmt.tprintf("%s2", name)))
 	}
 	sym.written = true

@@ -207,3 +207,18 @@ test_a_library_file_holds_definitions_only_like_the_sketchs_other_files :: proc(
 	testing.expect_value(t, len(ids_of(got)), 1)
 	testing.expect_value(t, ids_of(got)[0], Message_Id.Definitions_Only)
 }
+
+@(test)
+test_the_place_of_an_offset_is_said_with_its_file_only_in_a_joined_program :: proc(t: ^testing.T) {
+	one := make_source("one.roci", "a = 1\nb = 2", 0, context.temp_allocator)
+	testing.expect_value(t, place_text(one, 6), "line 2")
+	files := []File_Text{
+		{name = "a.roci", text = "x = 1\ny = 2"},
+		{name = "sketch.roci", text = "w = 4\nv = 5"},
+	}
+	src := join_sources(files, context.temp_allocator)
+	testing.expect_value(t, place_text(src, 6), "a.roci line 2")
+	// sketch.roci starts after "x = 1\ny = 2" and its line break (12 bytes); its second line is at 18.
+	testing.expect_value(t, place_text(src, 12), "sketch.roci line 1")
+	testing.expect_value(t, place_text(src, 18), "sketch.roci line 2")
+}

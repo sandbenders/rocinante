@@ -93,17 +93,17 @@ hide_hint :: proc(p: ^Parser) {
 	if next.kind != .Name || call_ends_at(p, next) || is_stop_word(p, text_of(p, next)) || next.spaces == 0 {
 		return
 	}
-	line := 0
+	given_at := -1
 	at := cur(p).span.start
 	for o in p.own {
 		if o.name == word && (o.to == 0 || at >= o.from && at < o.to) {
-			line = o.line
+			given_at = o.offset
 		}
 	}
-	if line == 0 {
+	if given_at < 0 {
 		return
 	}
-	report(p, .Name_Hides_Verb, cur(p).span, word, fmt.aprintf("%d", line, allocator = p.alloc), "", line_with(p, cur(p).span, fmt.aprintf("my%s", word, allocator = p.alloc)))
+	report(p, .Name_Hides_Verb, cur(p).span, word, place_text(p.src, given_at, p.alloc), "", line_with(p, cur(p).span, fmt.aprintf("my%s", word, allocator = p.alloc)))
 }
 
 // The verb or taught verb the cursor is at, matching a phrase longest first, and how many words it used.

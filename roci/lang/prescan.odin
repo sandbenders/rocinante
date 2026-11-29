@@ -148,7 +148,7 @@ library_name :: proc(use: string) -> string {
 Own_Name :: struct {
 	name:    string,
 	library: string,
-	line:    int,
+	offset:  int, // where it is given a value, in the joined text
 	// Where the name is the sketch's own: the body of the verb `learn` teaches that gives it a value (a verb's own names stay its own,
 	// so one does not hide a built-in verb in the rest of the sketch), or, with `to` of 0, everywhere in its files.
 	from, to: int,
@@ -177,7 +177,7 @@ own_names :: proc(src: Source, lexed: Lexed, verbs: []registry.Verb, allocator :
 				return
 			}
 		}
-		append(found, Own_Name{name = name, library = library, line = position_of(src, token.span.start).line, from = from, to = to})
+		append(found, Own_Name{name = name, library = library, offset = token.span.start, from = from, to = to})
 	}
 	// The body of the verb being walked: from its opening bracket to its closing one, in bytes (nothing outside a verb).
 	body_from, body_to, body_end := 0, 0, 0 // `body_end` is the index of the token that closes it
