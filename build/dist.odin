@@ -100,8 +100,8 @@ dist_foreign_dependencies :: proc(otool_output: string, allocator := context.tem
 }
 
 dist :: proc(version: string) -> bool {
-	when ODIN_OS != .Darwin {
-		fmt.eprintfln("%s", term.err("dist: only the Mac's download is made so far; this system's comes next", .Bold_Red))
+	when ODIN_OS != .Darwin && ODIN_OS != .Linux {
+		fmt.eprintfln("%s", term.err("dist: only the Mac's and Linux's downloads are made so far; this system's comes next", .Bold_Red))
 		return false
 	}
 	if !check_odin() || !check_ui() || !check_sound() || !check_net() || !check_physics() {
@@ -119,16 +119,19 @@ dist :: proc(version: string) -> bool {
 	return dist_libraries(root) && dist_program(root) && dist_source(root) && dist_archive(name)
 }
 
-// The two libraries `roci` is linked with, from tools/package-libs.sh: SDL3 and SDL3_ttf with their own FreeType and HarfBuzz.
+// The libraries `roci` is linked with, from tools/package-libs.sh: SDL3_ttf with its own FreeType and HarfBuzz (and, on a Mac, SDL3
+// too), not the computer's own, whose SDL3_ttf pulls in HarfBuzz's glib, which is LGPL.
 dist_libraries :: proc(root: string) -> bool {
 	if !step("build the libraries the download carries", {"sh", "tools/package-libs.sh", dist_system()}) {
 		return false
 	}
-	source := fmt.tprintf(".cache/package/%s/lib", dist_system())
-	for library in ([]string{"libSDL3.0.dylib", "libSDL3_ttf.0.dylib"}) {
-		if err := os.copy_file(fmt.tprintf("%s/lib/%s", root, library), fmt.tprintf("%s/%s", source, library)); err != nil {
-			fmt.eprintfln("%s", term.err(fmt.tprintf("dist: cannot copy %s/%s: %v", source, library, err), .Bold_Red))
-			return false
+	when ODIN_OS == .Darwin {
+		source := fmt.tprintf(".cache/package/%s/lib", dist_system())
+		for library in ([]string{"libSDL3.0.dylib", "libSDL3_ttf.0.dylib"}) {
+			if err := os.copy_file(fmt.tprintf("%s/lib/%s", root, library), fmt.tprintf("%s/%s", source, library)); err != nil {
+				fmt.eprintfln("%s", term.err(fmt.tprintf("dist: cannot copy %s/%s: %v", source, library, err), .Bold_Red))
+				return false
+			}
 		}
 	}
 	return true
@@ -136,6 +139,90 @@ dist_libraries :: proc(root: string) -> bool {
 
 // `roci`, built optimised, then pointed at the libraries beside it instead of the computer's.
 dist_program :: proc(root: string) -> bool {
+	when ODIN_OS == .Darwin {
+		return dist_program_mac(root)
+	} else {
+		return dist_program_linux(root)
+	}
+}
+
+// The system's own libraries on Linux, which a download does not carry: the C library and the compiler's runtime, which every
+// system has. Everything else `roci` asks for (SDL3, SDL3_ttf, shaderc, SPIRV-Cross) is carried.
+DIST_LINUX_SYSTEM_LIBRARIES := [?]string{"libc.so", "libm.so", "libdl.so", "libpthread.so", "librt.so", "libutil.so", "ld-linux", "libgcc_s.so", "libstdc++.so", "linux-vdso"}
+
+dist_is_system_library :: proc(name: string) -> bool {
+	for prefix in DIST_LINUX_SYSTEM_LIBRARIES {
+		if strings.has_prefix(name, prefix) {
+			return true
+		}
+	}
+	return false
+}
+
+Dist_Dependency :: struct {
+	name: string, // libSDL3.so.0
+	path: string, // where the loader found it ("" when it did not)
+}
+
+// The libraries a program asks for, from what `ldd` says: lines of `\tlibSDL3.so.0 => /opt/sdl3/lib/libSDL3.so.0 (0x...)`, or `=> not found`.
+// The loader itself and the kernel's pseudo library have no `=>` and are left out.
+dist_ldd_dependencies :: proc(ldd_output: string, allocator := context.temp_allocator) -> []Dist_Dependency {
+	found := make([dynamic]Dist_Dependency, allocator)
+	for line in strings.split_lines(ldd_output, context.temp_allocator) {
+		name, arrow, rest := strings.partition(strings.trim_space(line), " => ")
+		if arrow == "" || name == "" {
+			continue
+		}
+		path, _, _ := strings.partition(rest, " (")
+		path = strings.trim_space(path)
+		if path == "not found" {
+			path = ""
+		}
+		append(&found, Dist_Dependency{name = strings.clone(name, allocator), path = strings.clone(path, allocator)})
+	}
+	return found[:]
+}
+
+// The name a linker looks for a library by, from the one a program loads: `libSDL3.so.0` is found as `libSDL3.so`.
+dist_dev_name :: proc(name: string, allocator := context.temp_allocator) -> string {
+	if at := strings.index(name, ".so."); at >= 0 {
+		return strings.concatenate({name[:at], ".so"}, allocator)
+	}
+	return strings.clone(name, allocator)
+}
+
+// Linux: `roci` is linked with the libraries of `.cache/package/linux/lib` first and told to look for them in `../lib`; what it then
+// asks for that is not the system's is copied into `lib`.
+dist_program_linux :: proc(root: string) -> bool {
+	program := fmt.tprintf("%s/bin/roci", root)
+	cwd, _ := os.get_working_directory(context.temp_allocator)
+	libs := fmt.tprintf("%s/.cache/package/linux/lib", cwd)
+	flags := fmt.tprintf("-extra-linker-flags:-Wl,-rpath,$ORIGIN/../lib -L%s", libs)
+	if !step("build roci", {"odin", "build", "cli", "-o:speed", fmt.tprintf("-out:%s", program), flags}) {
+		return false
+	}
+	state, stdout, _, err := os.process_exec({command = {"ldd", program}}, context.temp_allocator)
+	if err != nil || state.exit_code != 0 {
+		fmt.eprintfln("%s", term.err("dist: cannot read what roci links with (ldd)", .Bold_Red))
+		return false
+	}
+	fmt.printfln("%s", term.out("== copy the libraries roci asks for", .Bold_Cyan))
+	for dependency in dist_ldd_dependencies(string(stdout)) {
+		if dist_is_system_library(dependency.name) {
+			continue
+		}
+		if dependency.path == "" {
+			fmt.eprintfln("%s", term.err(fmt.tprintf("dist: roci asks for %s and the loader cannot find it", dependency.name), .Bold_Red))
+			return false
+		}
+		if !dist_copy_file(dependency.path, fmt.tprintf("%s/lib/%s", root, dependency.name)) {
+			return false
+		}
+	}
+	return true
+}
+
+dist_program_mac :: proc(root: string) -> bool {
 	program := fmt.tprintf("%s/bin/roci", root)
 	if !step("build roci", {"odin", "build", "cli", "-o:speed", fmt.tprintf("-out:%s", program)}) {
 		return false
@@ -187,6 +274,43 @@ dist_source :: proc(root: string) -> bool {
 			return false
 		}
 	}
+	return dist_platform_libraries(root, share)
+}
+
+// What a sketch is linked with that the computer may not have, put in `share/rocinante` at the places the compiler is told to look.
+dist_platform_libraries :: proc(root, share: string) -> bool {
+	when ODIN_OS == .Darwin {
+		return dist_mac_libraries(share)
+	} else {
+		return dist_linux_libraries(root, share)
+	}
+}
+
+// Linux: the libraries copied into `lib` (the same ones `roci` asks for, which a sketch is linked with too), with the names the linker
+// looks for them by.
+dist_linux_libraries :: proc(root, share: string) -> bool {
+	entries, err := os.read_all_directory_by_path(fmt.tprintf("%s/lib", root), context.temp_allocator)
+	if err != nil {
+		fmt.eprintfln("%s", term.err(fmt.tprintf("dist: cannot read %s/lib", root), .Bold_Red))
+		return false
+	}
+	target := fmt.tprintf("%s/.cache/package/linux/lib", share)
+	for entry in entries {
+		if !dist_copy_file(fmt.tprintf("%s/lib/%s", root, entry.name), fmt.tprintf("%s/%s", target, entry.name)) {
+			return false
+		}
+		link := fmt.tprintf("%s/%s", target, dist_dev_name(entry.name))
+		if link != fmt.tprintf("%s/%s", target, entry.name) {
+			if symlink_err := os.symlink(entry.name, link); symlink_err != nil {
+				fmt.eprintfln("%s", term.err(fmt.tprintf("dist: cannot link %s: %v", link, symlink_err), .Bold_Red))
+				return false
+			}
+		}
+	}
+	return true
+}
+
+dist_mac_libraries :: proc(share: string) -> bool {
 	// what `roci package macos` carries in an app, so packaging needs no CMake
 	source := fmt.tprintf(".cache/package/%s/lib", dist_system())
 	for library in ([]string{"libSDL3.0.dylib", "libSDL3_ttf.0.dylib"}) {

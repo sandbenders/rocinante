@@ -166,9 +166,15 @@ run_doctor :: proc(args: []string, out, err: ^strings.Builder) -> int {
 		clang, have_clang := probe("clang", "--version")
 		tool_line(out, "clang", clang, have_clang, "Install it with your package manager, for example: sudo apt install clang, sudo pacman -S clang or sudo dnf install clang (on FreeBSD it is part of the base system)")
 		ok = have_clang && ok
-		sdl, have_sdl := probe("pkg-config", "--modversion", "sdl3")
-		tool_line(out, "SDL3", sdl, have_sdl, "Install SDL3 and SDL3_ttf with your package manager, for example: sudo pacman -S sdl3 sdl3_ttf")
-		ok = have_sdl && ok
+		// a Linux download of rocinante carries the libraries a sketch is linked with
+		kit_root, in_kit := find_source()
+		if in_kit && kit_library_folder(kit_root) != "" {
+			tool_line(out, "SDL3, SDL3_ttf, shaderc and SPIRV-Cross", "carried by this download", true, "")
+		} else {
+			sdl, have_sdl := probe("pkg-config", "--modversion", "sdl3")
+			tool_line(out, "SDL3", sdl, have_sdl, "Install SDL3 and SDL3_ttf with your package manager, for example: sudo pacman -S sdl3 sdl3_ttf")
+			ok = have_sdl && ok
+		}
 		when ODIN_OS == .FreeBSD {
 			// only `roci package freebsd` needs these, all of them part of the base system: they do not fail the report
 			missing := make([dynamic]string, context.temp_allocator)

@@ -279,9 +279,9 @@ sketch_name :: proc(file: string) -> string {
 // the computer then does not need to have: `.cache/package/<system>/lib` in the download's `share/rocinante`. Empty when the source is
 // a checkout of the repository, which links what the computer has, as it always did, or when this system's download carries none.
 kit_library_folder :: proc(root: string) -> string {
-	when ODIN_OS == .Darwin {
+	when ODIN_OS == .Darwin || ODIN_OS == .Linux {
 		if strings.has_suffix(root, "/share/rocinante") {
-			libs := strings.concatenate({root, "/.cache/package/macos/lib"}, context.temp_allocator)
+			libs := strings.concatenate({root, "/.cache/package/", "macos" if ODIN_OS == .Darwin else "linux", "/lib"}, context.temp_allocator)
 			if os.is_directory(libs) {
 				return libs
 			}

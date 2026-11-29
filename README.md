@@ -61,7 +61,7 @@ Issues and pull requests are welcome here on GitHub, and everyone taking part is
 
 ## Roadmap
 
-Wanted, but not planned for the first stable release: a shader language of rocinante's own style, a web target, arm64 desktops and Intel Macs, 3D physics, training models inside rocinante, MIDI and the microphone on the phones, HE-AAC files, a sketch-writing skill and an MCP server for AI assistants, editor tools in the source (inline sliders, a frame scrubber), turtle export to plotters and embroidery, and translated keywords and messages.
+Wanted, but not planned for the first stable release: a shader language of rocinante's own style, a web target, arm64 desktops other than Linux, and Intel Macs, 3D physics, training models inside rocinante, MIDI and the microphone on the phones, HE-AAC files, a sketch-writing skill and an MCP server for AI assistants, editor tools in the source (inline sliders, a frame scrubber), turtle export to plotters and embroidery, and translated keywords and messages.
 
 ## Versions
 

@@ -151,7 +151,7 @@ An open-source creative coding framework and language.
 
 Execution: **interpreted while you work, compiled to native code when you ship** (§4.7). Users never choose or notice; `roci run` interprets, `roci package` compiles.
 
-Target platforms, all first class from the start: FreeBSD, Linux, macOS, OpenBSD, Windows, iOS, Android. Five of them are also **host** platforms, where sketches are written, run (`roci run`) and packaged: FreeBSD, Linux, macOS, OpenBSD and Windows (OpenBSD joined on 2026-11-01). **iOS and Android are targets only** (decided 2026-10-25): `roci` does not run on them, nothing is developed on them, and a sketch gets there as a packaged app. Which hosts can package which targets is in §7. On the desktop, the first stable release covers x86-64 FreeBSD, Linux, OpenBSD and Windows and Apple silicon Macs; other processors are on the roadmap (decided 2026-10-26).
+Target platforms, all first class from the start: FreeBSD, Linux, macOS, OpenBSD, Windows, iOS, Android. Five of them are also **host** platforms, where sketches are written, run (`roci run`) and packaged: FreeBSD, Linux, macOS, OpenBSD and Windows (OpenBSD joined on 2026-11-01). **iOS and Android are targets only** (decided 2026-10-25): `roci` does not run on them, nothing is developed on them, and a sketch gets there as a packaged app. Which hosts can package which targets is in §7. On the desktop, the first stable release covers x86-64 FreeBSD, Linux, OpenBSD and Windows, arm64 Linux (added 2026-11-29) and Apple silicon Macs; other processors are on the roadmap (decided 2026-10-26).
 
 The smallest valid program:
 
@@ -504,6 +504,7 @@ One line per decision; the full text is in the section named, or here when there
 - **2026-10-25, All code needs the best possible unit-test coverage** (§3, §9).
 - **2026-10-25, iOS and Android are targets only**; `roci` never runs on a phone (§7).
 - **2026-10-26, Desktop processors for the first stable release**: x86-64 FreeBSD, Linux, OpenBSD (2026-11-01) and Windows, and Apple silicon; other processors are on the roadmap (§4.7).
+- **2026-11-29, arm64 Linux joins the first release** (chosen by Fabrizio, who asked why not): Odin publishes a `linux-arm64` archive, GitHub has `ubuntu-24.04-arm` runners (free and unlimited on the public mirror, 4 cores), and Docker on an Apple silicon Mac runs arm64 Linux natively, so it can be built and tried here. The download is built in Debian 12 (glibc 2.36) for both Linux processors (`tools/ci/release-linux.Containerfile`), AccessKit is built from source on arm64 where its releases publish no library, and the release workflow builds `linux-amd64` and `linux-arm64`. Windows arm64 stays out (Odin has no archive for it), as do Intel Macs and arm64 FreeBSD and OpenBSD.
 - **2026-10-26, Never commit on `main`** (§3).
 - **2026-10-26, LF line endings in every clone**, set by `.gitattributes`.
 - **2026-10-26, SDL patch releases count as the same SDL** (`docs/phases.md`).

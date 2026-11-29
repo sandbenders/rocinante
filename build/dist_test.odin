@@ -101,3 +101,34 @@ test_every_file_the_source_loads_is_shipped :: proc(t: ^testing.T) {
 		check_folder(t, folder)
 	}
 }
+
+@(test)
+test_ldd_lists_the_libraries_a_program_asks_for_and_those_it_cannot_find :: proc(t: ^testing.T) {
+	listing := "\tlinux-vdso.so.1 (0x0000ffff8a5f0000)\n\tlibSDL3.so.0 => /opt/sdl3/lib/libSDL3.so.0 (0x0000ffff89000000)\n\tlibshaderc_shared.so.1 => not found\n\tlibc.so.6 => /lib/aarch64-linux-gnu/libc.so.6 (0x0000ffff88e50000)\n\t/lib/ld-linux-aarch64.so.1 (0x0000ffff8a5b0000)\n"
+	found := dist_ldd_dependencies(listing)
+	if !testing.expect_value(t, len(found), 3) {return}
+	testing.expect_value(t, found[0], Dist_Dependency{name = "libSDL3.so.0", path = "/opt/sdl3/lib/libSDL3.so.0"})
+	testing.expect_value(t, found[1], Dist_Dependency{name = "libshaderc_shared.so.1", path = ""})
+	testing.expect_value(t, found[2].name, "libc.so.6")
+	testing.expect_value(t, len(dist_ldd_dependencies("")), 0)
+	testing.expect_value(t, len(dist_ldd_dependencies("\tstatically linked\n")), 0)
+}
+
+@(test)
+test_the_c_library_and_the_compilers_runtime_are_the_systems_and_the_rest_is_carried :: proc(t: ^testing.T) {
+	for name in ([]string{"libc.so.6", "libm.so.6", "libdl.so.2", "libpthread.so.0", "ld-linux-aarch64.so.1", "libgcc_s.so.1", "libstdc++.so.6", "linux-vdso.so.1"}) {
+		testing.expectf(t, dist_is_system_library(name), "%s is the system's", name)
+	}
+	for name in ([]string{"libSDL3.so.0", "libSDL3_ttf.so.0", "libshaderc_shared.so.1", "libspirv-cross-c-shared.so.0", "libfreetype.so.6", "libcrypto.so.3"}) {
+		testing.expectf(t, !dist_is_system_library(name), "%s is carried", name)
+	}
+}
+
+@(test)
+test_a_library_is_found_by_its_name_without_the_version :: proc(t: ^testing.T) {
+	testing.expect_value(t, dist_dev_name("libSDL3.so.0"), "libSDL3.so")
+	testing.expect_value(t, dist_dev_name("libshaderc_shared.so.1"), "libshaderc_shared.so")
+	testing.expect_value(t, dist_dev_name("libspirv-cross-c-shared.so.0.64.0"), "libspirv-cross-c-shared.so")
+	testing.expect_value(t, dist_dev_name("libSDL3.so"), "libSDL3.so")
+	testing.expect_value(t, dist_dev_name("libx.dylib"), "libx.dylib")
+}
