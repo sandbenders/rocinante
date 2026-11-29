@@ -149,6 +149,19 @@ test_a_record_is_shown_by_a_procedure_made_for_its_type :: proc(t: ^testing.T) {
 }
 
 @(test)
+test_a_mesh_passes_the_colors_pins_and_faces_it_was_given_and_nil_for_the_rest :: proc(t: ^testing.T) {
+	both := compile("quad = [ { 0, 0, 0 } { 1, 0, 0 } { 1, 1, 0 } { 0, 1, 0 } ]\nshades = [ red lime blue yellow ]\nplaces = [ { 0, 0 } { 1, 0 } { 1, 1 } { 0, 1 } ]\nwhich = [ 1 2 3 1 3 4 ]\ndraw [\n  fill white\n  mesh quad colors shades pins places faces which\n]\n")
+	testing.expectf(t, len(both.problems) == 0, "the options are compiled: %v", both.problems)
+	testing.expect(t, strings.contains(both.source, "rt.mesh(2, quad, false, shades, places, which"), both.source)
+	plain := compile("quad = [ { 0, 0, 0 } { 1, 0, 0 } { 1, 1, 0 } ]\ndraw [\n  fill white\n  mesh quad\n]\n")
+	testing.expect(t, strings.contains(plain.source, "rt.mesh(2, quad, false, nil, nil, nil"), plain.source)
+	// each on its own, whichever order they are written in
+	some := compile("quad = [ { 0, 0, 0 } { 1, 0, 0 } { 1, 1, 0 } ]\nwhich = [ 1 2 3 ]\ndraw [\n  fill white\n  mesh quad as wireframe faces which\n]\n")
+	testing.expectf(t, len(some.problems) == 0, "%v", some.problems)
+	testing.expect(t, strings.contains(some.source, "rt.mesh(2, quad, (\"wireframe\" == \"wireframe\"), nil, nil, which"), some.source)
+}
+
+@(test)
 test_a_shared_list_of_a_mix_says_where_the_mix_began :: proc(t: ^testing.T) {
 	// a list written with items of different kinds
 	refused_for(t, "nums = [ 1 2 ]\nmixed = [ 1 \"a\" ]\nnums = mixed\n", "the mix began at line 2, column 9: the items of this list are of different kinds")

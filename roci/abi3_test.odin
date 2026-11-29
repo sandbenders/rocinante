@@ -3,6 +3,7 @@
 // The C functions for the 3D verbs do what the Odin verbs they stand for do.
 package roci
 
+import "core:c"
 import "core:testing"
 
 import "gfx"
@@ -203,6 +204,37 @@ test_a_c_gradient_fill_paints_a_solid_from_the_bottom_to_the_top :: proc(t: ^tes
 	testing.expect_value(t, len(items), 2)
 	testing.expect(t, items[0].texture != 0, "the gradient is a picture on the solid")
 	testing.expect_value(t, items[1].texture, gfx.Image_Id(0))
+}
+
+@(test)
+test_the_c_mesh_takes_a_color_for_each_corner_and_the_triangles_by_number :: proc(t: ^testing.T) {
+	begin()
+	defer finish()
+	w := window(200, 200)
+	draw(proc() {
+		places := [4]Abi_Vec3{{0, 0, 0}, {10, 0, 0}, {10, 10, 0}, {0, 10, 0}}
+		colours := [4]Abi_Color{{255, 0, 0, 255}, {0, 255, 0, 255}, {0, 0, 255, 255}, {255, 255, 0, 255}}
+		pins := [4]Abi_Vec2{{0, 0}, {1, 0}, {1, 1}, {0, 1}}
+		faces := [6]c.int{1, 2, 3, 1, 3, 4}
+		abi_fill({255, 255, 255, 255})
+		abi_mesh_with("quad", raw_data(places[:]), 4, raw_data(colours[:]), 4, raw_data(pins[:]), 4, raw_data(faces[:]), 6, 0)
+		// nothing given: the same as abi_mesh
+		abi_mesh_with("plain", raw_data(places[:]), 3, nil, 0, nil, 0, nil, 0, 0)
+		abi_mesh_with("short", raw_data(places[:]), 2, nil, 0, nil, 0, nil, 0, 0) // no triangle
+		abi_mesh_with("none", nil, 4, nil, 0, nil, 0, nil, 0, 0)
+	})
+	step()
+	items := scene_items(w)
+	testing.expect_value(t, len(items), 2)
+	data := gfx.model_data(items[0].model_id)
+	testing.expect(t, data != nil)
+	testing.expect_value(t, len(data.indices), 6)
+	testing.expect_value(t, data.vertices[0].colour, [4]u8{255, 0, 0, 255})
+	testing.expect_value(t, data.vertices[4].colour, [4]u8{0, 0, 255, 255}) // the third place again, in the second triangle
+	testing.expect_value(t, data.vertices[5].colour, [4]u8{255, 255, 0, 255})
+	testing.expect_value(t, data.vertices[5].uv, [2]f32{0, 1})
+	plain := gfx.model_data(items[1].model_id)
+	testing.expect_value(t, plain.vertices[0].colour, [4]u8{255, 255, 255, 255})
 }
 
 @(test)

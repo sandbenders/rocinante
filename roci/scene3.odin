@@ -509,24 +509,38 @@ model_triangles :: proc(model: Model, x, y, z, size: f64, allocator := context.a
 	return gfx.scene_model_triangles(&current_list().scene, model, {x, y, z}, size, allocator)
 }
 
-// Draws a mesh the sketch made: `corners` are the corners of its triangles, three for each, in the coordinates of
-// the moment, flat shaded in the fill, or with `wireframe` only its edges as tubes as wide as the `thickness`
-// (which is 1 unless set), in the fill too. `key` names the call that draws it, so a list drawn again unchanged is
-// not sent to the graphics card again and one that changed takes the old one's place.
-mesh :: proc(key: string, corners: [][3]f64, wireframe := false, look := Look{}) {
+// What a mesh has besides its corners (see `gfx.Mesh_Detail`): a color for each corner, where each is on a picture and the
+// triangles by the number of their corners.
+Mesh_Detail :: gfx.Mesh_Detail
+
+// Draws a mesh the sketch made: `corners` are the corners of its triangles, three for each (or, when `detail.faces` has some,
+// listed once and used by number), in the coordinates of the moment, flat shaded in the fill, or with `wireframe` only its edges
+// as tubes as wide as the `thickness` (which is 1 unless set), in the fill too. A corner can have a color of its own, which
+// multiplies the fill's, and a place on the picture the fill is. `key` names the call that draws it, so a list drawn again
+// unchanged is not sent to the graphics card again and one that changed takes the old one's place.
+mesh :: proc(key: string, corners: [][3]f64, wireframe := false, look := Look{}, detail := Mesh_Detail{}) {
 	list := current_list()
 	opened := begin_look(list, look)
 	defer end_look(list, opened)
 	if !list.style.fill_on {
 		return
 	}
-	id := gfx.mesh_keep(key, corners)
+	detail := detail
+	if !wireframe {
+		// the picture of the fill paints the mesh (a canvas has no picture of its own to keep, so it paints nothing)
+		detail.image = list.style.fill_image.image
+	}
+	id := gfx.mesh_keep(key, corners, detail)
 	if id == 0 {
 		return
 	}
 	if wireframe {
 		gfx.scene_add_wireframe(&list.scene, id, f64(max(list.style.thickness, 0.5)), list.style.fill)
 	} else {
-		gfx.scene_add_mesh(&list.scene, id, fill_with_alpha(list))
+		colour := fill_with_alpha(list)
+		if detail.image != 0 {
+			colour = {255, 255, 255, colour.a} // the picture is the color
+		}
+		gfx.scene_add_mesh(&list.scene, id, colour)
 	}
 }

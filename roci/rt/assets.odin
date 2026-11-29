@@ -1047,8 +1047,9 @@ turtle_roll :: proc(degrees: f64) {
 @(thread_local) @(private) mesh_counts: map[int]int
 
 // `mesh corners`: the triangles of a list of corners, each call (and each time one call runs in a frame) keeping its own
-// mesh on the graphics card.
-mesh :: proc(site: int, corners: ^List([3]f64), wireframe: bool, look := roci.Look{}) {
+// mesh on the graphics card. `colors` (a color for each corner), `pins` (where each is on the picture of the fill) and `faces`
+// (the corners of each triangle by number, from 1) are nil when the call does not give them.
+mesh :: proc(site: int, corners: ^List([3]f64), wireframe: bool, colors: ^List(maths.Colour), pins: ^List([2]f64), faces: ^List(f64), look := roci.Look{}) {
 	if corners == nil || len(corners.items) < 3 {
 		return
 	}
@@ -1062,7 +1063,21 @@ mesh :: proc(site: int, corners: ^List([3]f64), wireframe: bool, look := roci.Lo
 	}
 	n := mesh_counts[site]
 	mesh_counts[site] = n + 1
-	roci.mesh(fmt.tprintf("mesh:%d:%d", site, n), corners.items[:], wireframe, look)
+	detail := roci.Mesh_Detail{}
+	if colors != nil {
+		detail.colours = colors.items[:]
+	}
+	if pins != nil {
+		detail.pins = pins.items[:]
+	}
+	if faces != nil {
+		numbers := make([]int, len(faces.items), context.temp_allocator)
+		for item, i in faces.items {
+			numbers[i] = int(item)
+		}
+		detail.faces = numbers
+	}
+	roci.mesh(fmt.tprintf("mesh:%d:%d", site, n), corners.items[:], wireframe, look, detail)
 }
 
 // ---- named styles ----

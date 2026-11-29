@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: 0BSD
 //
-// A mesh a sketch makes itself: a list of corners, three for each triangle, drawn flat shaded as a model is, or as
-// a wireframe. It becomes the data of a model (`Model_Data`, one part, a flat normal for each triangle) kept under a
+// A mesh a sketch makes itself: a list of corners, three for each triangle (or, with `faces`, listed once and used by
+// number), drawn flat shaded as a model is, or as a wireframe. A corner may have a color of its own and a place on a picture. It becomes the data of a model (`Model_Data`, one part, a flat normal for each triangle) kept under a
 // key of the call that makes it, so the same list drawn every frame is sent to the graphics card once and a list
 // that changes is sent again.
 //
@@ -37,27 +37,67 @@ quantised :: proc(p: [3]f32) -> [3]i32 {
 	return {i32(math.round(p.x * 1024)), i32(math.round(p.y * 1024)), i32(math.round(p.z * 1024))}
 }
 
-// A hash of the corners, which says whether a mesh drawn again is the one drawn before.
-mesh_hash :: proc(corners: [][3]f64) -> i64 {
+// What a mesh has besides its corners. A corner is a place in the list of corners, counted from 0 here and from 1 in the language.
+Mesh_Detail :: struct {
+	colours: []maths.Colour, // a color for each corner, 0 to 255 per channel, which multiplies the fill's; a corner past the end is white
+	pins:    [][2]f64,       // where each corner is on the picture, across and down from 0 to 1; a corner past the end is at 0, 0
+	faces:   []int,          // the corners of each triangle, three for each, counted from 1; none means the corners in turn, three for each
+	image:   Image_Id,       // the picture that paints the mesh, 0 for none
+}
+
+// A hash of the corners and everything else a mesh holds, which says whether a mesh drawn again is the one drawn before.
+mesh_hash :: proc(corners: [][3]f64, detail := Mesh_Detail{}) -> i64 {
 	if len(corners) == 0 {
 		return 0
 	}
-	bytes := ([^]u8)(raw_data(corners))[:len(corners) * size_of([3]f64)]
-	return i64(hash.fnv64a(bytes))
+	h := hash.fnv64a(([^]u8)(raw_data(corners))[:len(corners) * size_of([3]f64)])
+	if len(detail.colours) > 0 {
+		h = hash.fnv64a(([^]u8)(raw_data(detail.colours))[:len(detail.colours) * size_of(maths.Colour)], h)
+	}
+	if len(detail.pins) > 0 {
+		h = hash.fnv64a(([^]u8)(raw_data(detail.pins))[:len(detail.pins) * size_of([2]f64)], h)
+	}
+	if len(detail.faces) > 0 {
+		h = hash.fnv64a(([^]u8)(raw_data(detail.faces))[:len(detail.faces) * size_of(int)], h)
+	}
+	image := detail.image
+	h = hash.fnv64a(([^]u8)(&image)[:size_of(Image_Id)], h)
+	return i64(h)
 }
 
-// The data of a model made of the triangles of `corners` (three for each; a corner or two left over are ignored),
-// in the sketch's world, with a flat normal for each triangle and the feature edges for a wireframe. A triangle with
-// no area is left out. Nothing when there is no triangle.
-mesh_data :: proc(corners: [][3]f64, flat_cosine := f32(MESH_FLAT_COSINE)) -> (data: Model_Data, ok: bool) {
-	triangles := len(corners) / 3
+// The corner the k-th corner of triangle `i` is, or false for a corner that is not in the list.
+@(private = "file")
+triangle_corner :: proc(corners: [][3]f64, faces: []int, i, k: int) -> (corner: int, ok: bool) {
+	corner = i * 3 + k
+	if len(faces) > 0 {
+		corner = faces[i * 3 + k] - 1 // the language counts from 1
+	}
+	return corner, corner >= 0 && corner < len(corners)
+}
+
+@(private = "file")
+colour_bytes :: proc(c: maths.Colour) -> [4]u8 {
+	return {u8(clamp(c[0] + 0.5, 0, 255)), u8(clamp(c[1] + 0.5, 0, 255)), u8(clamp(c[2] + 0.5, 0, 255)), u8(clamp(c[3] + 0.5, 0, 255))}
+}
+
+// The data of a model made of the triangles of `corners` (three for each, or the ones `detail.faces` names; a corner or two
+// left over are ignored), in the sketch's world, with a flat normal for each triangle and the feature edges for a wireframe.
+// A triangle with no area, or with a corner that is not in the list, is left out. Nothing when there is no triangle.
+mesh_data :: proc(corners: [][3]f64, detail := Mesh_Detail{}, flat_cosine := f32(MESH_FLAT_COSINE)) -> (data: Model_Data, ok: bool) {
+	triangles := len(detail.faces) / 3 if len(detail.faces) > 0 else len(corners) / 3
 	if triangles == 0 {
 		return {}, false
 	}
 	seen := make(map[Edge_Key]Edge_Seen, context.temp_allocator)
 	low, high := [3]f32{max(f32), max(f32), max(f32)}, [3]f32{min(f32), min(f32), min(f32)}
 	for i in 0 ..< triangles {
-		a, b, c := to_f32(corners[i * 3]), to_f32(corners[i * 3 + 1]), to_f32(corners[i * 3 + 2])
+		ia, a_ok := triangle_corner(corners, detail.faces, i, 0)
+		ib, b_ok := triangle_corner(corners, detail.faces, i, 1)
+		ic, c_ok := triangle_corner(corners, detail.faces, i, 2)
+		if !a_ok || !b_ok || !c_ok {
+			continue
+		}
+		a, b, c := to_f32(corners[ia]), to_f32(corners[ib]), to_f32(corners[ic])
 		if !finite3(a) || !finite3(b) || !finite3(c) {
 			continue
 		}
@@ -68,8 +108,16 @@ mesh_data :: proc(corners: [][3]f64, flat_cosine := f32(MESH_FLAT_COSINE)) -> (d
 		}
 		n /= length
 		first := u32(len(data.vertices))
-		for p in ([3][3]f32{a, b, c}) {
-			append(&data.vertices, Vertex3{position = p, normal = n, colour = {255, 255, 255, 255}})
+		for p, k in ([3][3]f32{a, b, c}) {
+			corner := [3]int{ia, ib, ic}[k]
+			vertex := Vertex3{position = p, normal = n, colour = {255, 255, 255, 255}}
+			if corner < len(detail.colours) {
+				vertex.colour = colour_bytes(detail.colours[corner])
+			}
+			if corner < len(detail.pins) {
+				vertex.uv = {f32(detail.pins[corner].x), f32(detail.pins[corner].y)}
+			}
+			append(&data.vertices, vertex)
 			low = {min(low.x, p.x), min(low.y, p.y), min(low.z, p.z)}
 			high = {max(high.x, p.x), max(high.y, p.y), max(high.z, p.z)}
 		}
@@ -102,13 +150,20 @@ mesh_data :: proc(corners: [][3]f64, flat_cosine := f32(MESH_FLAT_COSINE)) -> (d
 	part.index_count = u32(len(data.indices))
 	part.metallic = 0
 	part.roughness = 0.6
+	part.textures[.Colour] = detail.image // a picture paints the mesh over the places its corners are pinned to
 	append(&data.parts, part)
 	data.low, data.high = low, high
 	data.edges_made = true
 	// the feature edges, in the order their triangles gave them, so the same mesh always draws the same lines
 	listed := make(map[Edge_Key]bool, context.temp_allocator)
 	for i in 0 ..< triangles {
-		points := [3][3]f32{to_f32(corners[i * 3]), to_f32(corners[i * 3 + 1]), to_f32(corners[i * 3 + 2])}
+		ia, a_ok := triangle_corner(corners, detail.faces, i, 0)
+		ib, b_ok := triangle_corner(corners, detail.faces, i, 1)
+		ic, c_ok := triangle_corner(corners, detail.faces, i, 2)
+		if !a_ok || !b_ok || !c_ok {
+			continue
+		}
+		points := [3][3]f32{to_f32(corners[ia]), to_f32(corners[ib]), to_f32(corners[ic])}
 		for e in 0 ..< 3 {
 			from, to := points[e], points[(e + 1) % 3]
 			p, q := quantised(from), quantised(to)
@@ -144,12 +199,12 @@ finite3 :: proc(p: [3]f32) -> bool {
 
 // Keeps the mesh of `corners` under `key` and gives its number, or 0 when there is no triangle in it. A key that is
 // there with the same corners gives the same number without making anything.
-mesh_keep :: proc(key: string, corners: [][3]f64) -> Model_Id {
-	stamp := mesh_hash(corners)
+mesh_keep :: proc(key: string, corners: [][3]f64, detail := Mesh_Detail{}) -> Model_Id {
+	stamp := mesh_hash(corners, detail)
 	if id, found := model_find(key, stamp); found {
 		return id
 	}
-	data, ok := mesh_data(corners)
+	data, ok := mesh_data(corners, detail)
 	if !ok {
 		return 0
 	}
@@ -273,7 +328,7 @@ shape_edges :: proc(shape: Shape3, params: [2]f64) -> [][2][3]f32 {
 		p.y += v.stretch * f32(params.x)
 		append(&corners, [3]f64{f64(p.x), f64(p.y), f64(p.z)})
 	}
-	data, ok := mesh_data(corners[:], f32(SHAPE_FLAT_COSINE))
+	data, ok := mesh_data(corners[:], flat_cosine = f32(SHAPE_FLAT_COSINE))
 	if !ok {
 		return nil
 	}
@@ -320,7 +375,7 @@ scene_add_loaded_wireframe :: proc(s: ^Scene3, id: Model_Id, at: [3]f64, size: f
 				append(&corners, [3]f64{f64(p.x), f64(p.y), f64(p.z)})
 			}
 		}
-		if found, ok := mesh_data(corners[:], f32(SHAPE_FLAT_COSINE)); ok {
+		if found, ok := mesh_data(corners[:], flat_cosine = f32(SHAPE_FLAT_COSINE)); ok {
 			append(&data.edges, ..found.edges[:])
 			found_copy := found
 			model_data_destroy(&found_copy)

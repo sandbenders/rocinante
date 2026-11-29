@@ -137,6 +137,8 @@ look_of :: proc(g: ^Gen, e: ^lang.IR, options: []lang.IR_Option) -> (look: strin
 			}
 		case "width", "height":
 			// the wrap width of a text and the size of a picture: said by the verb itself
+		case "colors", "pins", "faces":
+			// what a mesh has for each corner: said by `mesh` itself
 		case:
 			refuse(g, e.span, fmt.tprintf("the word `%s` after a shape", o.word))
 		}

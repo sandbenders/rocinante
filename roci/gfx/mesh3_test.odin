@@ -279,3 +279,97 @@ test_a_loaded_models_edges_are_found_from_its_triangles_the_first_time_and_it_is
 	testing.expect_value(t, scene_add_loaded_wireframe(&s, 0, {0, 0, 0}, 10, 0.2, maths.Colour{}), 0)
 	testing.expect_value(t, scene_add_loaded_wireframe(&s, id, {0, 0, 0}, 10, 0, maths.Colour{}), 0)
 }
+
+@(test)
+test_a_corner_has_the_color_given_for_it_and_white_past_the_end_of_the_list :: proc(t: ^testing.T) {
+	triangle := [][3]f64{{0, 0, 0}, {1, 0, 0}, {0, 1, 0}}
+	colours := []maths.Colour{{255, 0, 0, 255}, {0, 128, 0, 255}}
+	data, ok := mesh_data(triangle, Mesh_Detail{colours = colours})
+	defer model_data_destroy(&data)
+	testing.expect(t, ok)
+	testing.expect_value(t, data.vertices[0].colour, [4]u8{255, 0, 0, 255})
+	testing.expect_value(t, data.vertices[1].colour, [4]u8{0, 128, 0, 255})
+	testing.expect_value(t, data.vertices[2].colour, [4]u8{255, 255, 255, 255}) // no color for the third corner
+	// a channel past the range is held in it, and a half rounds up
+	wild := []maths.Colour{{300, -5, 127.5, 255}}
+	more, _ := mesh_data(triangle, Mesh_Detail{colours = wild})
+	defer model_data_destroy(&more)
+	testing.expect_value(t, more.vertices[0].colour, [4]u8{255, 0, 128, 255})
+}
+
+@(test)
+test_a_corner_has_the_place_on_the_picture_pinned_to_it_and_the_picture_is_the_color_of_the_part :: proc(t: ^testing.T) {
+	triangle := [][3]f64{{0, 0, 0}, {1, 0, 0}, {0, 1, 0}}
+	pins := [][2]f64{{0, 0}, {1, 0.25}}
+	data, _ := mesh_data(triangle, Mesh_Detail{pins = pins, image = Image_Id(9)})
+	defer model_data_destroy(&data)
+	testing.expect_value(t, data.vertices[0].uv, [2]f32{0, 0})
+	testing.expect_value(t, data.vertices[1].uv, [2]f32{1, 0.25})
+	testing.expect_value(t, data.vertices[2].uv, [2]f32{0, 0}) // no place for the third
+	testing.expect_value(t, data.parts[0].textures[.Colour], Image_Id(9))
+	plain, _ := mesh_data(triangle)
+	defer model_data_destroy(&plain)
+	testing.expect_value(t, plain.parts[0].textures[.Colour], Image_Id(0))
+}
+
+@(test)
+test_faces_name_the_corners_of_each_triangle_by_number_from_one :: proc(t: ^testing.T) {
+	// a square from four places and two triangles that share two of them
+	square := [][3]f64{{0, 0, 0}, {1, 0, 0}, {1, 1, 0}, {0, 1, 0}}
+	colours := []maths.Colour{{255, 0, 0, 255}, {0, 255, 0, 255}, {0, 0, 255, 255}, {255, 255, 0, 255}}
+	data, ok := mesh_data(square, Mesh_Detail{faces = {1, 2, 3, 1, 3, 4}, colours = colours})
+	defer model_data_destroy(&data)
+	testing.expect(t, ok)
+	testing.expect_value(t, len(data.indices), 6)
+	testing.expect_value(t, len(data.vertices), 6) // flat shaded: each triangle has corners of its own
+	testing.expect_value(t, data.vertices[2].position, [3]f32{1, 1, 0})
+	testing.expect_value(t, data.vertices[5].position, [3]f32{0, 1, 0})
+	testing.expect_value(t, data.vertices[3].colour, [4]u8{255, 0, 0, 255}) // the first place again, with its own color
+	testing.expect_value(t, data.vertices[5].colour, [4]u8{255, 255, 0, 255})
+	testing.expect_value(t, len(data.edges), 4) // the diagonal between the two is not an edge, as with corners in turn
+}
+
+@(test)
+test_a_face_with_a_corner_that_is_not_there_is_left_out_and_so_is_a_corner_or_two_left_over :: proc(t: ^testing.T) {
+	square := [][3]f64{{0, 0, 0}, {1, 0, 0}, {1, 1, 0}, {0, 1, 0}}
+	// 0 and 5 are not corners (they count from 1 to 4), and a negative number is none either
+	data, ok := mesh_data(square, Mesh_Detail{faces = {1, 2, 3, 0, 2, 3, 1, 2, 5, -1, 2, 3, 1, 3, 4, 2}})
+	defer model_data_destroy(&data)
+	testing.expect(t, ok)
+	testing.expect_value(t, len(data.indices), 6) // the first and the fifth were kept; the last 2 is left over
+	_, none := mesh_data(square, Mesh_Detail{faces = {0, 1, 2}})
+	testing.expect(t, !none, "a mesh whose only face is not one is nothing")
+	_, short := mesh_data(square, Mesh_Detail{faces = {1, 2}})
+	testing.expect(t, !short, "two numbers are no triangle")
+}
+
+@(test)
+test_a_mesh_with_other_colors_pins_faces_or_picture_is_another_mesh_for_the_key :: proc(t: ^testing.T) {
+	corners := [][3]f64{{0, 0, 0}, {1, 0, 0}, {0, 1, 0}}
+	plain := mesh_hash(corners)
+	testing.expect(t, plain == mesh_hash(corners, Mesh_Detail{}), "no detail is the same as none given")
+	hashes := [?]i64{
+		mesh_hash(corners, Mesh_Detail{colours = {{255, 0, 0, 255}}}),
+		mesh_hash(corners, Mesh_Detail{colours = {{254, 0, 0, 255}}}),
+		mesh_hash(corners, Mesh_Detail{pins = {{0, 0}}}),
+		mesh_hash(corners, Mesh_Detail{pins = {{0, 0.5}}}),
+		mesh_hash(corners, Mesh_Detail{faces = {1, 2, 3}}),
+		mesh_hash(corners, Mesh_Detail{faces = {1, 3, 2}}),
+		mesh_hash(corners, Mesh_Detail{image = Image_Id(1)}),
+		mesh_hash(corners, Mesh_Detail{image = Image_Id(2)}),
+	}
+	for a, i in hashes {
+		testing.expect(t, a != plain, "any detail changes the stamp")
+		for b, j in hashes {
+			testing.expectf(t, i == j || a != b, "details %d and %d have the same stamp", i, j)
+		}
+	}
+	// kept under a key, a mesh that gets other colors is sent again
+	defer models_stop()
+	first := mesh_keep("hash:test", corners)
+	again := mesh_keep("hash:test", corners)
+	painted := mesh_keep("hash:test", corners, Mesh_Detail{colours = {{255, 0, 0, 255}}})
+	testing.expect_value(t, first, again)
+	testing.expect(t, painted != 0)
+	testing.expect(t, mesh_hash(nil, Mesh_Detail{colours = {{1, 1, 1, 1}}}) == 0, "no corners, no stamp")
+}

@@ -197,6 +197,9 @@ MODEL_OPTIONS := []Option{
 // What `mesh` takes: how it is drawn (`as wireframe`), its color, and for a wireframe how thick the lines are.
 MESH_OPTIONS := []Option{
 	{"as", {.Name}, false},
+	{"colors", {.List}, false},
+	{"pins", {.List}, false},
+	{"faces", {.List}, false},
 	{"fill", {.Paint}, false},
 	{"thickness", {.Number}, false},
 	{"alpha", {.Number}, false},

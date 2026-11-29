@@ -1280,6 +1280,38 @@ abi_mesh :: proc "c" (key: cstring, corners: [^]Abi_Vec3, count: c.int, wirefram
 	mesh(text_from_abi(key), points, wireframe != 0)
 }
 
+// The same with what a mesh can have for each corner. Each of `colors`, `pins` and `faces` is NULL (or its count 0) for none:
+// a color for each corner (which multiplies the fill's), where each corner is on the picture of the fill (across and down, 0 to 1),
+// and the corners of each triangle by their number counting from 1, three for each, which makes `corners` a list of places used by
+// number and not three for each triangle.
+@(export, link_name = "roci_mesh_with")
+abi_mesh_with :: proc "c" (key: cstring, corners: [^]Abi_Vec3, count: c.int, colors: [^]Abi_Color, color_count: c.int, pins: [^]Abi_Vec2, pin_count: c.int, faces: [^]c.int, face_count: c.int, wireframe: c.int) {
+	context = abi_context()
+	if corners == nil || count < 3 {
+		return
+	}
+	points := ([^][3]f64)(corners)[:count]
+	detail := Mesh_Detail{}
+	if colors != nil && color_count > 0 {
+		made := make([]Colour, color_count, context.temp_allocator)
+		for i in 0 ..< int(color_count) {
+			made[i] = color_from_abi(colors[i])
+		}
+		detail.colours = made
+	}
+	if pins != nil && pin_count > 0 {
+		detail.pins = ([^][2]f64)(pins)[:pin_count]
+	}
+	if faces != nil && face_count > 0 {
+		made := make([]int, face_count, context.temp_allocator)
+		for i in 0 ..< int(face_count) {
+			made[i] = int(faces[i])
+		}
+		detail.faces = made
+	}
+	mesh(text_from_abi(key), points, wireframe != 0, detail = detail)
+}
+
 @(thread_local)
 abi_model_directory: string
 

@@ -7,6 +7,7 @@ package interp
 
 import "../"
 import "../lang"
+import "../maths"
 import "core:fmt"
 
 // How many meshes each call has drawn in the frame `frame`.
@@ -29,6 +30,35 @@ mesh_verb :: proc(it: ^Interp, e: ^lang.IR, call: lang.IR_Call) {
 	if word, found := option_value(it, call.options, "as"); found {
 		wireframe = as_text(word) == "wireframe"
 	}
+	// a color for each corner, where each is on the picture, and the triangles by the number of their corners
+	detail := roci.Mesh_Detail{}
+	if value, found := option_value(it, call.options, "colors"); found {
+		if colours := as_list(value); colours != nil {
+			made := make([dynamic]maths.Colour, 0, len(colours.items), context.temp_allocator)
+			for item in colours.items {
+				append(&made, as_colour(item))
+			}
+			detail.colours = made[:]
+		}
+	}
+	if value, found := option_value(it, call.options, "pins"); found {
+		if pins := as_list(value); pins != nil {
+			made := make([dynamic][2]f64, 0, len(pins.items), context.temp_allocator)
+			for item in pins.items {
+				append(&made, as_pair(item))
+			}
+			detail.pins = made[:]
+		}
+	}
+	if value, found := option_value(it, call.options, "faces"); found {
+		if faces := as_list(value); faces != nil {
+			made := make([dynamic]int, 0, len(faces.items), context.temp_allocator)
+			for item in faces.items {
+				append(&made, int(as_number(item)))
+			}
+			detail.faces = made[:]
+		}
+	}
 	look, _ := make_look(it, call.options)
 	frame := roci.frame_count()
 	if it.mesh_calls.counts == nil {
@@ -41,7 +71,7 @@ mesh_verb :: proc(it: ^Interp, e: ^lang.IR, call: lang.IR_Call) {
 	site := fmt.tprintf("mesh:%d:%d:%d", e.span.file, e.span.start, e.span.end)
 	n := it.mesh_calls.counts[site]
 	it.mesh_calls.counts[site] = n + 1
-	roci.mesh(fmt.tprintf("%s:%d", site, n), corners[:], wireframe, look)
+	roci.mesh(fmt.tprintf("%s:%d", site, n), corners[:], wireframe, look, detail)
 }
 
 // `polygon [ ... ]`: the corners are a list of vectors, or a list of such lists, which are the contours of one

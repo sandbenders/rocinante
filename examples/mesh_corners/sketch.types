@@ -1,0 +1,7 @@
+SIDE: a number
+cells: a list of colors
+cell: a number
+board: a picture
+square: a list of vectors of 3 numbers
+cube: a list of vectors of 3 numbers
+sides: a list of numbers

@@ -2033,6 +2033,17 @@ test_says_turtle_space_finds_the_word_where_a_line_or_a_block_starts :: proc(t: 
 }
 
 @(test)
+test_colors_pins_and_faces_are_options_of_mesh_and_still_names_a_sketch_may_use :: proc(t: ^testing.T) {
+	// the options of a mesh
+	expect_errors(t, "corners = [ { 0, 0, 0 } { 1, 0, 0 } { 0, 1, 0 } ]\nmesh corners colors [ red lime blue ] pins [ { 0, 0 } { 1, 0 } { 0, 1 } ] faces [ 1 2 3 ]", {})
+	// and a sketch's own names, which a name given a value anywhere in it makes free for everything but the option itself
+	expect_errors(t, "colors = [ red blue ]\nfaces = [ 1 2 3 ]\npins = [ { 0, 0 } ]\nprint (count colors)\nprint (count faces)\ncorners = [ { 0, 0, 0 } { 1, 0, 0 } { 0, 1, 0 } ]\nmesh corners colors colors faces faces pins pins", {})
+	expect_errors(t, "colors = [ red blue ]\np = picture from colors size 2 1\nprint p", {})
+	// a number where a list is wanted is said
+	expect_errors(t, "corners = [ { 0, 0, 0 } { 1, 0, 0 } { 0, 1, 0 } ]\nmesh corners colors 5", {.Wrong_Argument_Kind})
+}
+
+@(test)
 test_a_name_a_verb_gives_a_value_is_the_verbs_own_and_hides_nothing_elsewhere :: proc(t: ^testing.T) {
 	box :: "box = { pos: { 10, 10 }, size: { 50, 50 } }\n"
 	// `inside` is a name in the verb that gives it a value, and the built-in verb everywhere else

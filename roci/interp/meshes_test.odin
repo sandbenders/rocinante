@@ -94,3 +94,79 @@ test_corners_of_two_numbers_are_read_with_a_z_of_0 :: proc(t: ^testing.T) {
 	defer finish(p)
 	testing.expect_value(t, len(roci.scene_items(first_window())), 1)
 }
+
+@(test)
+test_a_mesh_takes_a_color_for_each_corner_which_multiplies_the_fill :: proc(t: ^testing.T) {
+	p := run_text(t, TRIANGLE_SKETCH + "draw [\n  fill white\n  mesh tris colors [ red lime blue ]\n]\n", 2)
+	defer finish(p)
+	items := roci.scene_items(first_window())
+	if !testing.expect_value(t, len(items), 1) {return}
+	data := gfx.model_data(items[0].model_id)
+	if !testing.expect(t, data != nil) {return}
+	testing.expect_value(t, data.vertices[0].colour, [4]u8{255, 0, 0, 255})
+	testing.expect_value(t, data.vertices[1].colour, [4]u8{0, 255, 0, 255})
+	testing.expect_value(t, data.vertices[2].colour, [4]u8{0, 0, 255, 255})
+	testing.expect_value(t, items[0].colour, [4]f32{1, 1, 1, 1}) // the fill is what they multiply
+	testing.expect_value(t, len(p.errors), 0)
+}
+
+@(test)
+test_a_mesh_takes_faces_by_number_and_a_place_on_the_picture_for_each_corner :: proc(t: ^testing.T) {
+	text := `quad = [ { 0, 0, 0 } { 10, 0, 0 } { 10, 10, 0 } { 0, 10, 0 } ]
+board = picture from [ red lime blue yellow ] size 2 2
+draw [
+  fill board
+  mesh quad faces [ 1 2 3 1 3 4 ] pins [ { 0, 0 } { 1, 0 } { 1, 1 } { 0, 1 } ]
+]
+`
+	p := run_text(t, text, 2)
+	defer finish(p)
+	items := roci.scene_items(first_window())
+	if !testing.expect_value(t, len(items), 1) {return}
+	data := gfx.model_data(items[0].model_id)
+	if !testing.expect(t, data != nil) {return}
+	testing.expect_value(t, len(data.indices), 6) // two triangles from four places
+	testing.expect_value(t, data.vertices[2].uv, [2]f32{1, 1})
+	testing.expect_value(t, data.vertices[4].uv, [2]f32{1, 1}) // the third place again
+	testing.expect_value(t, data.vertices[5].uv, [2]f32{0, 1})
+	testing.expect(t, data.parts[0].textures[.Colour] != 0, "the picture of the fill paints it")
+	testing.expect_value(t, items[0].colour, [4]f32{1, 1, 1, 1}) // the picture is the color
+	testing.expect_value(t, len(p.errors), 0)
+}
+
+@(test)
+test_a_mesh_with_no_picture_has_none_and_a_wireframe_ignores_what_a_corner_has :: proc(t: ^testing.T) {
+	p := run_text(t, TRIANGLE_SKETCH + "draw [\n  fill red\n  mesh tris colors [ blue blue blue ]\n]\n", 2)
+	defer finish(p)
+	items := roci.scene_items(first_window())
+	data := gfx.model_data(items[0].model_id)
+	testing.expect_value(t, data.parts[0].textures[.Colour], gfx.Image_Id(0))
+	// as a wireframe only its edges are drawn, in the fill
+	wire := run_text(t, TRIANGLE_SKETCH + "draw [\n  fill lime\n  mesh tris as wireframe colors [ blue blue blue ]\n]\n", 2)
+	defer finish(wire)
+	for item in roci.scene_items(first_window()) {
+		testing.expect_value(t, item.colour, [4]f32{0, 1, 0, 1})
+	}
+}
+
+@(test)
+test_the_mesh_corners_example_draws_a_pinned_square_and_a_cube_of_eight_colors_from_corners_used_by_number :: proc(t: ^testing.T) {
+	p := run_text(t, example_text("mesh_corners"), 2)
+	defer finish(p)
+	items := roci.scene_items(first_window())
+	if !testing.expect_value(t, len(items), 2) {return}
+	square := gfx.model_data(items[0].model_id)
+	cube := gfx.model_data(items[1].model_id)
+	testing.expect_value(t, len(square.indices), 6) // two triangles from four places
+	testing.expect(t, square.parts[0].textures[.Colour] != 0, "the board paints the square")
+	testing.expect_value(t, len(cube.indices), 36) // twelve triangles from eight places
+	testing.expect_value(t, cube.parts[0].textures[.Colour], gfx.Image_Id(0))
+	reds := 0
+	for vertex in cube.vertices {
+		if vertex.colour == {255, 0, 0, 255} {
+			reds += 1
+		}
+	}
+	testing.expect(t, reds > 0, "the first corner is red wherever a triangle uses it")
+	testing.expect_value(t, len(p.errors), 0)
+}

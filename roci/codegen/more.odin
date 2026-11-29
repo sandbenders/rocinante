@@ -205,8 +205,15 @@ more_verbs :: proc(g: ^Gen, e: ^lang.IR, c: lang.IR_Call, args: []string) -> (te
 		if o := option(c.options, "as"); o != nil {
 			wireframe = fmt.tprintf("(%s == \"wireframe\")", expr(g, o.args[0]))
 		}
+		// the options that give a color, a place on the picture or a triangle's corners for each corner, or nil for one not given
+		detail := [3]string{"nil", "nil", "nil"}
+		for word, i in ([3]string{"colors", "pins", "faces"}) {
+			if o := option(c.options, word); o != nil {
+				detail[i] = expr(g, o.args[0])
+			}
+		}
 		g.next_id += 1
-		return shape_call("rt.mesh", {fmt.tprintf("%d", g.next_id), args[0], wireframe}, look, ""), false
+		return shape_call("rt.mesh", {fmt.tprintf("%d", g.next_id), args[0], wireframe, detail[0], detail[1], detail[2]}, look, ""), false
 	case "save":
 		if c.shape == 1 {
 			if kind_of(g, c.args[0]) == .Image {

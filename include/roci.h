@@ -642,6 +642,9 @@ void roci_arrow_v(roci_vec3 from, roci_vec3 to);
 /* Draws a mesh of triangles: `corners` holds `count` corners, three for each triangle, in the coordinates of the moment, flat shaded in the fill; with `wireframe` 1 only the feature edges are drawn, as tubes as wide as the thickness. `key` names the call that draws it, so a list drawn again unchanged is sent to the graphics card once. */
 void roci_mesh(const char *key, const roci_vec3 *corners, int count, int wireframe);
 
+/* Draws a mesh of triangles with what a corner can have: `colors` is a color for each corner, which multiplies the fill's (so fill white to see them as they are); `pins` is where each corner is on the picture the fill gives (across and down from 0 to 1); `faces` names the corners of each triangle by number counting from 1, three for each, so `corners` lists each place once. Each is NULL, or its count 0, for none. The rest is as for roci_mesh. */
+void roci_mesh_with(const char *key, const roci_vec3 *corners, int count, const roci_color *colors, int color_count, const roci_vec2 *pins, int pin_count, const int *faces, int face_count, int wireframe);
+
 /* Reads a glTF (.glb or .gltf) or OBJ model from a file, with the pictures and data it names beside it, and gives its number, or 0 when it cannot be read. The same file read again, unchanged, gives the same number. */
 roci_model_id roci_load_model(const char *path);
 
