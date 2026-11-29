@@ -6,6 +6,7 @@ package platform
 
 import "core:c"
 import "core:strings"
+import "core:sync"
 import "core:sys/posix"
 import "core:testing"
 import "core:time"
@@ -15,6 +16,11 @@ Pty :: struct {
 	master: posix.FD,
 	slave:  string, // the path of the other end, which the program opens as a port
 }
+
+// `ptsname` gives the path in a buffer the C library keeps for the whole process, so two tests opening a pseudo-terminal at once
+// (the tests run in parallel threads) could be given each other's slave and read the wrong board; the path is taken and copied under a lock.
+@(private = "file")
+pty_name_lock: sync.Mutex
 
 @(private = "file")
 open_pty :: proc() -> (pty: Pty, ok: bool) {
@@ -26,6 +32,8 @@ open_pty :: proc() -> (pty: Pty, ok: bool) {
 		posix.close(master)
 		return {}, false
 	}
+	sync.mutex_lock(&pty_name_lock)
+	defer sync.mutex_unlock(&pty_name_lock)
 	name := posix.ptsname(master)
 	if name == nil {
 		posix.close(master)
