@@ -210,7 +210,6 @@ run_doctor :: proc(args: []string, out, err: ^strings.Builder) -> int {
 		when ODIN_OS == .Linux {
 			// only `roci package linux` needs these, and only for the formats asked for: they do not fail the report
 			// a download carries SDL3_ttf, so it needs neither cmake nor git to build one, and curl only to fetch Odin (said with Odin's line)
-			kit_root, in_kit := find_source()
 			carried := in_kit && kit_library_folder(kit_root) != ""
 			needed := [?][3]string{{"tar", "--version", "tar"}, {"readelf", "--version", "binutils"}, {"ar", "--version", "binutils"}, {"cmake", "--version", "cmake"}, {"git", "--version", "git"}, {"curl", "--version", "curl"}, {"zstd", "--version", "zstd"}, {"mksquashfs", "-version", "squashfs-tools"}}
 			missing := make([dynamic]string, context.temp_allocator)

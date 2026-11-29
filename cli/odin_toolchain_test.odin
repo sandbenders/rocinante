@@ -164,8 +164,8 @@ test_a_package_managers_folder_is_used_when_its_odin_is_the_pinned_release :: pr
 	_, found := find_known_odin({folder})
 	testing.expect(t, !found, "no odin in the folder")
 	// a stand-in that says it is the pinned release, and one that says it is another
-	script := strings.concatenate({"#!/bin/sh\necho \"odin version ", ODIN_VERSION, ":abc\"\n"}, context.temp_allocator)
 	when ODIN_OS != .Windows {
+		script := strings.concatenate({"#!/bin/sh\necho \"odin version ", ODIN_VERSION, ":abc\"\n"}, context.temp_allocator)
 		testing.expect(t, os.write_entire_file(odin_executable(folder), transmute([]u8)script) == nil)
 		testing.expect(t, os.chmod(odin_executable(folder), {.Read_User, .Write_User, .Execute_User}) == nil)
 		got, ok := find_known_odin({strings.concatenate({root, "/missing"}, context.temp_allocator), folder})

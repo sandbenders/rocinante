@@ -204,6 +204,13 @@ check_packages :: proc() -> bool {
 	// The spikes that build on any machine are type-checked; the Android and iOS
 	// ones need their SDKs and are built by hand.
 	ok = step("check roci command", {"odin", "check", "cli", "-vet", "-strict-style"}) && ok
+	// the code of `roci` and of the build script that only another system compiles (a `when ODIN_OS` branch) is checked from here for
+	// every system a download is made for, since a mistake in one showed only when that system's download was built
+	for target in ([]string{"linux_amd64", "linux_arm64", "darwin_arm64", "windows_amd64", "freebsd_amd64", "openbsd_amd64"}) {
+		for package_dir in ([]string{"cli", "build"}) {
+			ok = step(fmt.tprintf("check %s for %s", package_dir, target), {"odin", "check", package_dir, fmt.tprintf("-target:%s", target), "-vet", "-strict-style"}) && ok
+		}
+	}
 	ok = step("check header tool", {"odin", "check", "tools/header", "-vet", "-strict-style"}) && ok
 	ok = step("check site tool", {"odin", "check", "tools/site", "-vet", "-strict-style"}) && ok
 	ok = step("check model tool", {"odin", "check", "tools/model", "-vet", "-strict-style"}) && ok

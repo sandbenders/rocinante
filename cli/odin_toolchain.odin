@@ -87,13 +87,14 @@ data_folder :: proc() -> string {
 	if env := os.get_env("ROCI_DATA", context.temp_allocator); env != "" {
 		return strings.trim_right(env, "/\\")
 	}
-	home := os.get_env("HOME", context.temp_allocator)
 	when ODIN_OS == .Windows {
 		local := os.get_env("LOCALAPPDATA", context.temp_allocator)
 		return strings.concatenate({strings.trim_right(local, "\\"), "\\rocinante"}, context.temp_allocator)
 	} else when ODIN_OS == .Darwin {
+		home := os.get_env("HOME", context.temp_allocator)
 		return strings.concatenate({home, "/Library/Application Support/rocinante"}, context.temp_allocator)
 	} else {
+		home := os.get_env("HOME", context.temp_allocator)
 		if xdg := os.get_env("XDG_DATA_HOME", context.temp_allocator); xdg != "" {
 			return strings.concatenate({strings.trim_right(xdg, "/"), "/rocinante"}, context.temp_allocator)
 		}
