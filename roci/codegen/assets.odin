@@ -351,6 +351,27 @@ asset_verbs :: proc(g: ^Gen, e: ^lang.IR, c: lang.IR_Call, args: []string) -> (t
 		}
 		return fmt.aprintf("rt.numbers(%s, %s, %s)", expr(g, from.args[0]), expr(g, to.args[0]), maybe_or(g, c.options, "by", "1.0"), allocator = context.temp_allocator), true, true
 	case "outline":
+		if c.shape == 1 {
+			// the letters of a text; the style words are read as `text` reads them
+			style_words := make([dynamic]lang.IR_Option, context.temp_allocator)
+			for o in c.options {
+				if o.word != "at" && o.word != "width" {
+					append(&style_words, o)
+				}
+			}
+			look, _ := look_of(g, e, style_words[:])
+			at, wrap := "[2]f64{}", "0.0"
+			if o := option(c.options, "at"); o != nil {
+				at = point2(g, o^)
+			}
+			if o := option(c.options, "width"); o != nil {
+				wrap = expr(g, o.args[0])
+			}
+			if option(c.options, "font") != nil {
+				refuse(g, e.span, "`font`")
+			}
+			return fmt.aprintf("rt.outline_text(%s, %s, %s%s)", args[0], at, wrap, fmt.tprintf(", %s", look) if look != "" else "", allocator = context.temp_allocator), true, true
+		}
 		at, size := "[2]f64{}", "nil"
 		if o := option(c.options, "at"); o != nil {
 			at = point2(g, o^)

@@ -162,6 +162,10 @@ list_verb_type :: proc(c: ^Checker, verb: ^registry.Verb, e: ^Expr, k: Call, arg
 	case "keys":
 		return list_of(c.types, T_TEXT), true
 	case "outline":
+		// of a picture the corners of its solid part; of a text the contours of its letters, each a list of corners
+		if len(args) > 0 && kind_of(c.types, args[0].type) == .Text {
+			return list_of(c.types, list_of(c.types, vector_of(c.types, 2))), true
+		}
 		return list_of(c.types, vector_of(c.types, 2)), true
 	case "triangles":
 		return list_of(c.types, vector_of(c.types, 3)), true

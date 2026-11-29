@@ -162,6 +162,21 @@ test_a_mesh_passes_the_colors_pins_and_faces_it_was_given_and_nil_for_the_rest :
 }
 
 @(test)
+test_the_outline_of_a_text_is_made_by_the_runtime_with_the_style_words_given :: proc(t: ^testing.T) {
+	result := compile("letters = outline \"Hello\" at 40 70 size 150 align center leading 2 width 300\nprint (count letters)\n")
+	testing.expectf(t, len(result.problems) == 0, "compiled: %v", result.problems)
+	testing.expect(t, strings.contains(result.source, "rt.outline_text(\"Hello\", [2]f64{40.0, 70.0}, 300.0, roci.Look{"), result.source)
+	testing.expect(t, strings.contains(result.source, "size = 150.0"), result.source)
+	plain := compile("letters = outline \"Hello\"\nprint (count letters)\n")
+	testing.expect(t, strings.contains(plain.source, "rt.outline_text(\"Hello\", [2]f64{}, 0.0)"), plain.source)
+	// the picture's outline is still the picture's
+	photo := compile("photo = picture from [ white white white white ] size 2 2\ncorners = outline photo\nprint (count corners)\n")
+	testing.expect(t, strings.contains(photo.source, "rt.outline_of("), photo.source)
+	// a font written in the call is refused, as `text` refuses it
+	refused_for(t, "letters = outline \"Hello\" font \"Inter Bold\"\nprint (count letters)\n", "`font`")
+}
+
+@(test)
 test_a_shared_list_of_a_mix_says_where_the_mix_began :: proc(t: ^testing.T) {
 	// a list written with items of different kinds
 	refused_for(t, "nums = [ 1 2 ]\nmixed = [ 1 \"a\" ]\nnums = mixed\n", "the mix began at line 2, column 9: the items of this list are of different kinds")

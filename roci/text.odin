@@ -26,6 +26,17 @@ text_v :: proc(content: string, position: [2]f64, look := Look{}, wrap := f64(0)
 
 text :: proc{text_xy, text_v}
 
+// The letters of a text as shapes: the contours of every glyph, each a list of corners in the window's own coordinates, laid out as
+// `text` would lay it out with its top at (x, y), in the current font, size, alignment and leading (or those in `look`). A letter with
+// a hole, such as an o, has the hole as a contour inside the letter's; filled with `polygon`, it is a hole. `missing` says a letter
+// is not in the font. The contours are made with `allocator`. Nothing for a font whose letters cannot be read.
+text_outlines :: proc(content: string, x, y: f64, look := Look{}, wrap := f64(0), allocator := context.allocator) -> (contours: [][][2]f64, missing: bool) {
+	list := current_list()
+	opened := begin_look(list, look)
+	defer end_look(list, opened)
+	return gfx.text_outlines(list.style, content, f32(x), f32(y), f32(wrap), allocator)
+}
+
 // Sets the font of the text drawn from now on, and its size when `size` is above 0.
 // The built-in faces are "Inter" and "Inter Bold"; a face added with `add_font` is
 // found by the name it was added under. Gives false, changing nothing, when there is

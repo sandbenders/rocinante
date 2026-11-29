@@ -1,0 +1,37 @@
+// The letters of a text as shapes. `outline "rocinante" at 40 40 size 150` gives every contour of every letter as a list of
+// corners, laid out as `text` would set it, so a letter is something to work with and not only to draw. `polygon` fills them, a letter
+// with a hole (the o and the a) has it as a hole, and any fill works: the gradient here runs across the whole word. The corners
+// can be moved one by one: the second word wobbles because each corner is moved by a sine of where it is and of the time. And a
+// letter is a shape for collision: the ball under the mouse turns the letters it touches red. Move the mouse over the word.
+window size 760 420 title "letters"
+
+learn wobble letters t [
+  out = []
+  for each part in letters [
+    moved = []
+    for each corner in part [
+      add { corner.x + (sin (corner.y * 4 + t * 5)) * 5, corner.y + (sin (corner.x * 3 + t * 4)) * 4 } to moved
+    ]
+    add moved to out
+  ]
+  give out
+]
+
+draw [
+  background (rgb 14 16 30)
+  word = outline "rocinante" at 40 30 size 130
+  fill [ orange magenta violet ]
+  polygon word
+  waves = wobble (outline "letters" at 40 220 size 130) time
+  fill [ cyan lime ]
+  polygon waves
+  ball = { pos: mouse, radius: 16 }
+  fill (rgb 255 255 255 alpha 30)
+  circle at ball.pos radius 16
+  for each part in word [
+    if touching ball { points: part } [
+      fill red
+      polygon part
+    ]
+  ]
+]

@@ -38,6 +38,7 @@ WORD_CHOICES := []Word_Choices{
 	{"", "blend", BLEND_WORDS}, // the style word of a shape, a text, a picture and `with`
 	{"align", "side", ALIGN_WORDS},
 	{"text", "align", ALIGN_WORDS},
+	{"outline", "align", ALIGN_WORDS},
 	{"joins", "style", {"miter", "round", "bevel"}},
 	{"noise", "as", {"perlin", "simplex"}},
 	{"mesh", "as", {"solid", "wireframe"}},

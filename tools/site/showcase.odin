@@ -109,6 +109,7 @@ SHOWCASE := [?]Showcase_Entry{
 	{"canvas", 4, "Canvas", 60, 1},
 	{"canvas_layers", 4, "Canvas layers", 3, 1},
 	{"canvas_text", 4, "Canvas text", 3, 1},
+	{"letters", 4, "Letters as shapes", 30, 1},
 	{"outline", 4, "Outline", 3, 1},
 	{"vector", 4, "Vector drawing", 20, 1},
 	{"blend", 4, "Blend and clip", 3, 1},

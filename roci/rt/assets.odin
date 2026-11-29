@@ -1214,6 +1214,28 @@ outline_of :: proc(picture: roci.Image, alpha: f64, at: [2]f64, size: Maybe([2]f
 	return out
 }
 
+// `outline "Hello" at ...`: the letters of a text as a list of contours, each a list of corners, laid out as `text` would with
+// its top at `at`, in the look given (the style of the moment otherwise) and broken to `wrap` when that is above 0.
+outline_text :: proc(content: string, at: [2]f64, wrap: f64, look := roci.Look{}) -> ^List(^List([2]f64)) {
+	out := new_list(^List([2]f64), mark_corner_list)
+	contours, _ := roci.text_outlines(content, at.x, at.y, look, wrap, context.temp_allocator)
+	for contour in contours {
+		inner := new_list([2]f64)
+		for corner in contour {
+			add(corner, inner)
+		}
+		add(inner, out)
+	}
+	return out
+}
+
+@(private)
+mark_corner_list :: proc(item: ^List([2]f64)) {
+	if item != nil {
+		mark(&item.gc__)
+	}
+}
+
 // `save picture "name.png"`: a picture or a canvas written as a PNG at its own size, at once; a plain name goes in the `output`
 // folder of the sketch's folder.
 save_picture_file :: proc(picture: roci.Image, name: string, in_sketch := false) {

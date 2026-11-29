@@ -302,6 +302,9 @@ drop_entry :: proc(e: ^Shape_Cache) {
 // solid, an empty one and a canvas give an empty list, which touches nothing.
 @(private)
 outline_verb :: proc(it: ^Interp, call: lang.IR_Call) -> Value {
+	if call.shape == 1 {
+		return text_outline_verb(it, call)
+	}
 	picture := as_image(eval(it, call.args[0]))
 	at: [2]f64
 	size: Maybe([2]f64)
@@ -319,6 +322,35 @@ outline_verb :: proc(it: ^Interp, call: lang.IR_Call) -> Value {
 	out := new_list(it)
 	for c in corners {
 		append(&out.items, vec2(c))
+	}
+	return out
+}
+
+// `outline "Hello" [at x y] [size n] [font name] [align side] [leading n] [width n]`: the letters of a text as a list of contours,
+// each a list of corners, laid out as `text` would with its top at the point (0 0 unless said). The look is the one `text` takes.
+@(private)
+text_outline_verb :: proc(it: ^Interp, call: lang.IR_Call) -> Value {
+	content := as_text(eval(it, call.args[0]))
+	look, _ := make_look(it, call.options)
+	if name, named := look.font.?; named && !ensure_font(it, name, call.args[0].span) {
+		fail(it, .Font_Missing, call.args[0].span, name, "", "", "font \"Inter\"")
+	}
+	at: [2]f64
+	if pair, found := option_pair(it, call.options, "at"); found {
+		at = pair
+	}
+	wrap := 0.0
+	if v, found := option_value(it, call.options, "width"); found {
+		wrap = as_number(v)
+	}
+	contours, _ := roci.text_outlines(content, at.x, at.y, look, wrap, context.temp_allocator)
+	out := new_list(it)
+	for contour in contours {
+		inner := new_list(it)
+		for corner in contour {
+			append(&inner.items, vec2(corner))
+		}
+		append(&out.items, inner)
 	}
 	return out
 }

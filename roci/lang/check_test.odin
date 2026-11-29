@@ -2044,6 +2044,15 @@ test_colors_pins_and_faces_are_options_of_mesh_and_still_names_a_sketch_may_use 
 }
 
 @(test)
+test_the_outline_of_a_text_is_a_list_of_contours_and_the_outline_of_a_picture_a_list_of_corners :: proc(t: ^testing.T) {
+	expect_errors(t, "letters = outline \"Hello\" at 10 20 size 100 align center leading 1.5 width 300\nfor each part in letters [\n  for each corner in part [ print corner.x ]\n]\npolygon letters", {})
+	expect_errors(t, "photo = picture from [ white white white white ] size 2 2\ncorners = outline photo size 20 20 alpha 40\nprint (count corners)", {})
+	// a corner of a letter is a vector of two
+	expect_errors(t, "letters = outline \"o\" size 50\ncorner = item 1 of (item 1 of letters)\nprint corner.x", {})
+	expect_errors(t, "letters = outline \"o\" size 50\nx = item 1 of letters + 1\nprint x", {.Operator_Types})
+}
+
+@(test)
 test_a_name_a_verb_gives_a_value_is_the_verbs_own_and_hides_nothing_elsewhere :: proc(t: ^testing.T) {
 	box :: "box = { pos: { 10, 10 }, size: { 50, 50 } }\n"
 	// `inside` is a name in the verb that gives it a value, and the built-in verb everywhere else

@@ -238,6 +238,49 @@ test_the_c_mesh_takes_a_color_for_each_corner_and_the_triangles_by_number :: pro
 }
 
 @(test)
+test_the_c_text_outline_copies_the_contours_and_says_how_many_there_are :: proc(t: ^testing.T) {
+	begin()
+	defer finish()
+	window(300, 200)
+	draw(proc() {
+		font_size(100)
+		// a first call with nothing to write to says what to make room for
+		abi_test_contours = abi_text_outline("o", 10, 20, 0, nil, 0, nil, 0, &abi_test_total)
+		points := make([]Abi_Vec2, abi_test_total, context.temp_allocator)
+		lengths := make([]c.int, abi_test_contours, context.temp_allocator)
+		again := abi_text_outline("o", 10, 20, 0, raw_data(points), abi_test_total, raw_data(lengths), abi_test_contours, nil)
+		abi_test_again = again
+		abi_test_first = lengths[0]
+		abi_test_sum = 0
+		for n in lengths {
+			abi_test_sum += n
+		}
+		abi_test_inside = points[0].x >= 10 && points[0].y >= 20
+		// too little room: what fits is written, and the counts are still all of them
+		small: [4]Abi_Vec2
+		few: [1]c.int
+		abi_test_cut = abi_text_outline("o", 10, 20, 0, raw_data(small[:]), 4, raw_data(few[:]), 1, nil)
+		abi_test_few = few[0]
+		abi_test_nothing = abi_text_outline("", 10, 20, 0, nil, 0, nil, 0, &abi_test_empty_total)
+	})
+	step()
+	testing.expect_value(t, abi_test_contours, 2) // the outside and the hole of an o
+	testing.expect_value(t, abi_test_again, 2)
+	testing.expect_value(t, abi_test_sum, abi_test_total) // every corner belongs to a contour
+	testing.expect(t, abi_test_first > 8 && abi_test_total > 2 * 8, "an o is cut into many corners")
+	testing.expect(t, abi_test_inside, "the first corner is right of and below the point given")
+	testing.expect_value(t, abi_test_cut, 2)
+	testing.expect_value(t, abi_test_few, abi_test_first)
+	testing.expect_value(t, abi_test_nothing, 0)
+	testing.expect_value(t, abi_test_empty_total, 0)
+}
+
+@(thread_local)
+abi_test_contours, abi_test_total, abi_test_again, abi_test_first, abi_test_sum, abi_test_cut, abi_test_few, abi_test_nothing, abi_test_empty_total: c.int
+@(thread_local)
+abi_test_inside: bool
+
+@(test)
 test_the_c_mesh_is_kept_and_drawn_solid_or_as_a_wireframe :: proc(t: ^testing.T) {
 	begin()
 	defer finish()

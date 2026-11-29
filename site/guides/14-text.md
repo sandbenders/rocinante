@@ -130,6 +130,38 @@ A font that is free to share:  font "Inter"
 
 Emoji are drawn at the size of the text around them, one em wide, and measured the same way, so `measure` and a box around a line with an emoji in it fit.
 
+## Letters as shapes
+
+`outline` takes a text too: it gives the letters as a list of contours, each a list of corners, set as `text` would set them with their top at `at`, at the `size` given and in the `font`, `align` and `leading` of the moment (`width` breaks the lines). `polygon` fills them, so a gradient or a picture can paint a word, and a letter with a hole, such as an o, keeps it as a hole:
+
+```roci picture
+background (rgb 14 16 30)
+word = outline "Letters" at 40 60 size 120
+fill [ orange magenta violet ]
+polygon word
+```
+
+The corners can be moved one by one, and a contour is a shape for collision (`touching ball { points: contour }`). Here each corner moves by a sine of where it is:
+
+```roci picture
+background (rgb 14 16 30)
+learn wobble letters [
+  out = []
+  for each part in letters [
+    moved = []
+    for each corner in part [
+      add { corner.x + (sin (corner.y * 5)) * 6, corner.y } to moved
+    ]
+    add moved to out
+  ]
+  give out
+]
+fill [ cyan lime ]
+polygon (wobble (outline "Wobble" at 40 60 size 120))
+```
+
+The outlines are the font file's own, so a font whose outlines are in a CFF table (many `.otf` files) is not read, and there is no kerning between letters.
+
 ## Other scripts and emoji
 
 Inter covers the Latin alphabets, Greek and Cyrillic. For other scripts and emoji, rocinante looks for a font on the computer (Hiragino and Apple Color Emoji on a Mac, Noto or Segoe UI elsewhere), and shapes the text properly: Arabic joins and runs right to left, Devanagari gathers its marks. Those fonts belong to the computer, so they are never copied into your sketch: where there is none, a missing character shows as an empty box. To be sure a script looks the same everywhere, put a font that has it in `assets/fonts` and name it.

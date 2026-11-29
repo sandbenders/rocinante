@@ -22,6 +22,16 @@ OUTLINE_OPTIONS := []Option{
 	{"alpha", {.Number}, false},
 }
 
+// What `outline` takes for a text: where its top is, how big the letters are and the words `text` has for the way they are set.
+OUTLINE_TEXT_OPTIONS := []Option{
+	{"at", {.Number, .Number}, false},
+	{"size", {.Number}, false},
+	{"font", {.Text}, false},
+	{"align", {.Name}, false},
+	{"leading", {.Number}, false},
+	{"width", {.Number}, false},
+}
+
 // What `link` takes: how two shapes of the physics are held to each other.
 LINK_OPTIONS := []Option{
 	{"as", {.Name}, false},
@@ -315,7 +325,7 @@ LANGUAGE_VERBS := []Verb{
 		{{{"file", .Text}, {"x", .Number}, {"y", .Number}, {"width", .Number}, {"height", .Number}}, nil, .None},
 		{{{"file", .Text}, {"position", .Vector}, {"size", .Vector}}, nil, .None},
 	}, "Draws an SVG drawing from the sketch's assets with its top left at a point, at its own size or stretched to a size: `svg \"logo.svg\" at 20 20 size 200 100`. Its paths, rectangles, circles, ellipses, lines and polygons are drawn in the colors and strokes the file gives them, under the current transform; curves are cut into short pieces, fills are even-odd, and text, pictures, clips, masks, filters and patterns in the file are left out (a gradient is its first color)."},
-	{"outline", {{{{"picture", .Image}}, OUTLINE_OPTIONS, .List}}, "The corners of the solid part of a picture, as a list of vectors that makes a shape of its own: `touching ball { points: outline ship }`. A pixel is solid when it is more than 50 percent solid, or more than the `alpha` given; `at` puts the picture's top left where it is drawn and `size` stretches it as `image` does. Only the biggest solid piece is outlined, without its holes."},
+	{"outline", {{{{"picture", .Image}}, OUTLINE_OPTIONS, .List}, {{{"text", .Text}}, OUTLINE_TEXT_OPTIONS, .List}}, "The corners of the solid part of a picture, as a list of vectors that makes a shape of its own: `touching ball { points: outline ship }`. A pixel is solid when it is more than 50 percent solid, or more than the `alpha` given; `at` puts the picture's top left where it is drawn and `size` stretches it as `image` does. Only the biggest solid piece is outlined, without its holes. **Given a text** it gives the letters as shapes: a list of contours, each a list of vectors, every glyph of the text laid out as `text` would lay it out with its top at `at` (0 0 unless said), at the `size` of the letters, in the `font`, `align` and `leading` given or those of the moment, and broken to `width` when that is given. A letter with a hole, such as an o, has the hole as a contour inside the letter's, so `polygon (outline \"Hello\" at 40 60 size 120)` draws the letters with their holes, filled with whatever fill is in force, a gradient or a picture too; the corners can be moved one by one with `collect`, and one contour is a shape for collision: `touching ball { points: item 1 of letters }`. The letters are the font file's own, without kerning, and a font whose outlines are in a CFF table (many .otf files) is not read."},
 }
 
 // Every verb the language knows: the API's and the interpreter's. Built once at

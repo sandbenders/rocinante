@@ -249,6 +249,33 @@ abi_outline :: proc "c" (picture: c.int, alpha, at_x, at_y, width, height: f64, 
 	return c.int(len(found))
 }
 
+// The letters of a text as shapes, as the language's `outline "text"`: laid out as `roci_text` lays it out with its top at (x, y), in the
+// font, size, alignment and leading of the moment, broken to `wrap` pixels when that is above 0. The corners of every contour, one
+// contour after another, are copied into `points` as far as `point_capacity` allows, and how many corners each contour has into
+// `lengths` as far as `length_capacity` allows; either may be NULL. The result is how many contours there are, and `total_points` (if
+// it is not NULL) is how many corners in all, so a first call with NULL buffers says what to make room for.
+@(export, link_name = "roci_text_outline")
+abi_text_outline :: proc "c" (text: cstring, x, y, wrap: f64, points: [^]Abi_Vec2, point_capacity: c.int, lengths: [^]c.int, length_capacity: c.int, total_points: ^c.int) -> c.int {
+	context = abi_context()
+	contours, _ := text_outlines(text_from_abi(text), x, y, Look{}, wrap, context.temp_allocator)
+	corners := 0
+	for contour, i in contours {
+		if lengths != nil && i < int(max(length_capacity, 0)) {
+			lengths[i] = c.int(len(contour))
+		}
+		for corner in contour {
+			if points != nil && corners < int(max(point_capacity, 0)) {
+				points[corners] = {corner.x, corner.y}
+			}
+			corners += 1
+		}
+	}
+	if total_points != nil {
+		total_points^ = c.int(corners)
+	}
+	return c.int(len(contours))
+}
+
 // ---- saving and recording ----
 
 // Saves a picture as a PNG at its own size, at once. Gives 1 when it is written, and 0 for a name that does not end in .png, a picture that
@@ -501,6 +528,7 @@ abi_pictures_group :: proc(all: ^[dynamic]Abi_Entry) {
 	append(all, abi_entry("roci_filter", typeid_of(type_of(abi_filter)), "roci_image_id roci_filter(roci_image_id picture, const char *name, double amount)", "A new picture with a filter applied: \"gray\", \"invert\", \"threshold\", \"posterize\", \"blur\", \"edges\" or \"pixelate\". `amount` is what the filter uses (a brightness, a number of steps, a radius or a block size), or NaN for its usual. 0 for an unknown filter."))
 	append(all, abi_entry("roci_mask", typeid_of(type_of(abi_mask)), "roci_image_id roci_mask(roci_image_id picture, roci_image_id stencil)", "A new picture whose alpha is multiplied by how much of the stencil shows at each place, the stencil stretched over it."))
 	append(all, abi_entry("roci_outline", typeid_of(type_of(abi_outline)), "int roci_outline(roci_image_id picture, double alpha, double at_x, double at_y, double width, double height, roci_vec2 *points, int capacity)", "The corners of the solid part of a picture (its biggest piece, without holes), copied into `points` as far as `capacity` allows (it may be NULL), and how many there are. `alpha` is how solid a pixel has to be in percent (below 0 for 50); `at_x` and `at_y` put the picture where it is drawn, and a `width` and `height` of 0 leave it its own size."))
+	append(all, abi_entry("roci_text_outline", typeid_of(type_of(abi_text_outline)), "int roci_text_outline(const char *text, double x, double y, double wrap, roci_vec2 *points, int point_capacity, int *lengths, int length_capacity, int *total_points)", "The letters of a text as shapes: every contour of every glyph, laid out as roci_text lays the text out with its top at x and y, in the font, size, alignment and leading of the moment, and broken to `wrap` pixels when that is above 0. The corners of the contours, one after another, are copied into `points` as far as `point_capacity` allows and the number of corners of each contour into `lengths` as far as `length_capacity` allows (either may be NULL); the result is how many contours there are and `*total_points` (when not NULL) how many corners in all. A letter with a hole has the hole as a contour inside the letter's: roci_polygons fills it as a hole. There is no kerning, and a font whose outlines are in a CFF table is not read."))
 	append(all, abi_entry("roci_save", typeid_of(type_of(abi_save)), "int roci_save(const char *path)", "Saves the current window as a PNG, SVG or PDF once the frame is drawn; a run of # in the name is the frame number. Gives 0 for a name that is none of those. What goes wrong later comes from roci_next_message."))
 	append(all, abi_entry("roci_save_picture", typeid_of(type_of(abi_save_picture)), "int roci_save_picture(roci_image_id picture, const char *path)", "Saves a picture or a canvas as a PNG file at its own size, at once; a run of # in the name is the frame number. Gives 0 for a name that does not end in .png, a picture that is not there or a file that could not be written, and roci_next_message says why."))
 	append(all, abi_entry("roci_record", typeid_of(type_of(abi_record)), "int roci_record(const char *path)", "Starts recording the current window into a movie: \".apng\", or \".mp4\", \".mov\", \".webm\", \".mkv\" or \".gif\" through the user's ffmpeg. Gives 1, or 0 with the reason in roci_record_problem."))

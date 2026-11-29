@@ -1020,6 +1020,9 @@ roci_image_id roci_mask(roci_image_id picture, roci_image_id stencil);
 /* The corners of the solid part of a picture (its biggest piece, without holes), copied into `points` as far as `capacity` allows (it may be NULL), and how many there are. `alpha` is how solid a pixel has to be in percent (below 0 for 50); `at_x` and `at_y` put the picture where it is drawn, and a `width` and `height` of 0 leave it its own size. */
 int roci_outline(roci_image_id picture, double alpha, double at_x, double at_y, double width, double height, roci_vec2 *points, int capacity);
 
+/* The letters of a text as shapes: every contour of every glyph, laid out as roci_text lays the text out with its top at x and y, in the font, size, alignment and leading of the moment, and broken to `wrap` pixels when that is above 0. The corners of the contours, one after another, are copied into `points` as far as `point_capacity` allows and the number of corners of each contour into `lengths` as far as `length_capacity` allows (either may be NULL); the result is how many contours there are and `*total_points` (when not NULL) how many corners in all. A letter with a hole has the hole as a contour inside the letter's: roci_polygons fills it as a hole. There is no kerning, and a font whose outlines are in a CFF table is not read. */
+int roci_text_outline(const char *text, double x, double y, double wrap, roci_vec2 *points, int point_capacity, int *lengths, int length_capacity, int *total_points);
+
 /* Saves the current window as a PNG, SVG or PDF once the frame is drawn; a run of # in the name is the frame number. Gives 0 for a name that is none of those. What goes wrong later comes from roci_next_message. */
 int roci_save(const char *path);
 

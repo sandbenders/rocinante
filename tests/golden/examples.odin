@@ -88,6 +88,7 @@ EXAMPLES := [?]Example{
 	{"canvas", 60, {1}}, // a canvas that keeps its drawing: two dots with fading trails
 	{"canvas_layers", 3, {1}}, // a canvas that shows one made after it, three deep, and one of over two thousand shapes
 	{"canvas_text", 3, {1}}, // letters cut out of a canvas
+	{"letters", 30, {1}}, // a word as shapes filled with a gradient, holes of the o and the a left open, a second word whose corners wobble, and the ball under the mouse that turns the letters it touches red
 	{"fills", 5, {1}}, // shapes filled with a picture: cover, fit, stretch, tile and center, and an outline over one
 	{"outline", 3, {1}}, // the same ball against a picture as a rectangle and as its outline
 	{"vector", 20, {1}}, // an SVG badge of paths, curves, arcs, a ring cut out by a hole, groups, a use and a style, drawn at its own size, stretched, turned and growing and shrinking

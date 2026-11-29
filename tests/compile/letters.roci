@@ -1,0 +1,18 @@
+// The letters of a text as shapes: contours of corners, laid out as `text` lays them out, the same compiled and interpreted.
+letters = outline "Hello" at 40 70 size 150
+print (count letters)
+for each part in letters [
+  lo = { 9999, 9999 }
+  hi = { -9999, -9999 }
+  for each p in part [
+    lo = { min lo.x p.x, min lo.y p.y }
+    hi = { max hi.x p.x, max hi.y p.y }
+  ]
+  print ((count part) + " " + (round lo.x) + " " + (round lo.y) + " " + (round hi.x) + " " + (round hi.y))
+]
+centered = outline "ii" at 100 0 size 60 align center
+print (count centered)
+tall = outline "a\nb" at 0 0 size 40 leading 2
+print (count tall)
+nothing = outline "" at 0 0
+print (count nothing)
