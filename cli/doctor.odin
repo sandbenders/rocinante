@@ -111,7 +111,7 @@ odin_report :: proc(b: ^strings.Builder) -> bool {
 		tool_line(b, "Odin", fmt.tprintf("%s will be fetched into %s the first time a sketch is compiled", ODIN_VERSION, managed_odin_folder(ODIN_VERSION)), true, "")
 		return true
 	}
-	tool_line(b, "Odin", "", false, fmt.tprintf("Odin publishes no download for this computer. Install the release %s (FreeBSD: `pkg install odin-lang` when it is that release; OpenBSD: build it from source, https://odin-lang.org/docs/install/) and put it first on the PATH, or set ROCI_ODIN to its folder.", ODIN_VERSION))
+	tool_line(b, "Odin", "", false, odin_help(SYSTEM_NAME, ODIN_VERSION, installed_odin_release()))
 	return false
 }
 

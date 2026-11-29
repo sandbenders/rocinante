@@ -4,8 +4,9 @@
 # Turns the FreeBSD download into a package of `roci` itself, `roci-<version>.pkg`, for `pkg add`: the program in /usr/local/bin and
 # what a compiled sketch is built with in /usr/local/share/rocinante, where `roci` looks for it beside its `bin` folder, so nothing is
 # relocated. It carries no libraries: it depends on the packages that own the ones it asks for (the download lists them in
-# `share/rocinante/freebsd-packages.txt`), and it does not depend on Odin, which only the pinned release will do (the message `pkg`
-# shows after installing says so). Made with `pkg create`, which every FreeBSD has, from the download in `output/dist`.
+# `share/rocinante/freebsd-packages.txt`) and on `odin-lang`, so `pkg add` leaves a computer ready to compile sketches with nothing for
+# the person to know about. That package must be the pinned release on the computer that makes this one (checked here), and `roci`
+# says so in plain words on a computer where it later is not. Made with `pkg create`, which every FreeBSD has, from the download in `output/dist`.
 #
 #     ROCI_MAINTAINER="Name <address>" tools/release/freebsd-package.sh <version> [folder with the download, default output/dist]
 #
@@ -36,6 +37,11 @@ src="$work/unpacked/$name"
 cp "$src/bin/roci" "$work/root/usr/local/bin/roci"
 cp -R "$src/share/rocinante" "$work/root/usr/local/share/rocinante"
 packages=$(cat "$work/root/usr/local/share/rocinante/freebsd-packages.txt")
+# the Odin this rocinante is pinned to comes from the odin-lang package, which must be that release here
+odin_pin=$(tr -d '[:space:]' < "$src/share/rocinante/ODIN_VERSION")
+odin version | grep -q "$odin_pin" || { echo "freebsd-package: the Odin here is not $odin_pin, so a package that depends on odin-lang would promise what the repository may not have" >&2; exit 1; }
+pkg which -q "$(command -v odin)" > /dev/null || { echo "freebsd-package: the Odin here is not from a package (odin-lang)" >&2; exit 1; }
+packages="$packages odin-lang"
 rm "$work/root/usr/local/share/rocinante/freebsd-packages.txt"
 cp "$src/share/rocinante/LICENSE" "$work/root/usr/local/share/doc/roci/LICENSE"
 cp "$src/share/rocinante/docs/packaged-notices.txt" "$work/root/usr/local/share/doc/roci/notices.txt"
@@ -50,9 +56,8 @@ for p in $packages; do
   deps="$deps${deps:+,}\"$n\":{\"origin\":\"$o\",\"version\":\"$v\"}"
 done
 flatsize=$(find "$work/root" -type f -exec stat -f %z {} + | awk '{s += $1} END {print s}')
-odin_pin=$(tr -d '[:space:]' < "$src/share/rocinante/ODIN_VERSION")
 description="A small language and framework for creative coding sketches, with the roci command to run, check and package them."
-message="roci compiles sketches with Odin $odin_pin, which it does not install: pkg install odin-lang when that package is this release, else build it from its source tag (https://odin-lang.org/docs/install/). roci doctor says what is missing. roci examples copies the examples to ~/rocinante/examples."
+message="roci is ready: roci examples copies the examples to ~/rocinante/examples, and roci run runs one. Sketches are compiled with Odin $odin_pin, which is the odin-lang package; roci doctor says what is missing if it ever is not that release."
 cat > "$work/meta/+MANIFEST" <<JSON
 {"name":"roci","origin":"devel/roci","version":"$pkg_version","comment":"Run, check and package sketches written in rocinante","maintainer":"$maintainer","www":"https://rocinante-lang.org","abi":"$abi","arch":"$pkg_arch","prefix":"/usr/local","flatsize":$flatsize,"categories":["devel","graphics"],"desc":"$description","deps":{$deps},"messages":[{"message":"$message","type":"install"}]}
 JSON

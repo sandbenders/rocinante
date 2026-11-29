@@ -183,3 +183,17 @@ test_a_package_managers_folder_is_used_when_its_odin_is_the_pinned_release :: pr
 		testing.expect_value(t, known_odin_folders()[0], "/opt/homebrew/bin")
 	}
 }
+
+@(test)
+test_the_words_about_odin_say_what_is_installed_before_what_to_install :: proc(t: ^testing.T) {
+	none := odin_help("freebsd", "dev-2026-11", "")
+	testing.expect(t, strings.has_prefix(none, "Odin publishes no download for this computer. "), none)
+	testing.expect(t, strings.contains(none, "pkg install odin-lang") && !strings.contains(none, "pinned to"), none)
+	older := odin_help("freebsd", "dev-2026-11", "dev-2026-10")
+	testing.expect(t, strings.contains(older, "The Odin on the PATH is dev-2026-10, and this rocinante is pinned to dev-2026-11"), older)
+	testing.expect(t, strings.contains(older, "pkg upgrade odin-lang") && strings.contains(older, "source tag") && strings.contains(older, "ROCI_ODIN"), older)
+	openbsd := odin_help("openbsd", "dev-2026-11", "")
+	testing.expect(t, strings.contains(openbsd, "Build dev-2026-11 from its source tag") && !strings.contains(openbsd, "pkg"), openbsd)
+	other := odin_help("somewhere", "dev-2026-11", "dev-2026-09")
+	testing.expect(t, strings.contains(other, "your system's packages") && strings.contains(other, "dev-2026-09"), other)
+}

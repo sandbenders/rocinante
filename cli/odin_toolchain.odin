@@ -226,7 +226,7 @@ unpack_odin :: proc(archive, destination: string, err: ^strings.Builder) -> bool
 install_odin :: proc(archive_path: string, err: ^strings.Builder) -> (folder: string, ok: bool) {
 	name, has_archive := odin_archive_name(ODIN_VERSION)
 	if !has_archive {
-		fmt.sbprintf(err, "Odin publishes no download for this computer (%s, %s), so I cannot fetch it. Install the release %s from your system's packages or build it from source (https://odin-lang.org/docs/install/), and put it first on the PATH.\n", SYSTEM_NAME, ARCH_NAME, ODIN_VERSION)
+		fmt.sbprintf(err, "%s\n", odin_help(SYSTEM_NAME, ODIN_VERSION, installed_odin_release()))
 		return "", false
 	}
 	want, has_sum := odin_checksum_for(ODIN_CHECKSUMS, name)
@@ -341,4 +341,40 @@ find_pinned_odin :: proc() -> (where_: string, found: bool) {
 		return known, true
 	}
 	return "", false
+}
+
+// What to do about Odin on a system where Odin publishes no download to fetch: `installed` is what `odin version` says of the Odin on
+// the PATH ("" when there is none), `release` the pinned one. A person with another release is told so before being told what to
+// install, since "install Odin" would sound as if there were none.
+odin_help :: proc(system, release, installed: string, allocator := context.temp_allocator) -> string {
+	b := strings.builder_make(allocator)
+	fmt.sbprintf(&b, "Odin publishes no download for this computer. ")
+	if installed != "" {
+		fmt.sbprintf(&b, "The Odin on the PATH is %s, and this rocinante is pinned to %s, so that every sketch is built the same everywhere. ", installed, release)
+	}
+	switch system {
+	case "freebsd":
+		if installed != "" {
+			fmt.sbprintf(&b, "Update it with `pkg upgrade odin-lang` (as root); if the packages do not have %s yet, build it from its source tag (https://odin-lang.org/docs/install/) and put it first on the PATH, or set ROCI_ODIN to its folder.", release)
+		} else {
+			fmt.sbprintf(&b, "Install it with `pkg install odin-lang` (as root); if that package is not %s, build it from its source tag (https://odin-lang.org/docs/install/) and put it first on the PATH, or set ROCI_ODIN to its folder.", release)
+		}
+	case "openbsd":
+		fmt.sbprintf(&b, "Build %s from its source tag (https://odin-lang.org/docs/install/) and put it first on the PATH, or set ROCI_ODIN to its folder.", release)
+	case:
+		fmt.sbprintf(&b, "Install the release %s from your system's packages or build it from source (https://odin-lang.org/docs/install/), and put it first on the PATH or set ROCI_ODIN to its folder.", release)
+	}
+	return strings.to_string(b)
+}
+
+// The release the Odin on the PATH says it is (`dev-2026-10`), or "" when there is none.
+installed_odin_release :: proc() -> string {
+	line, ok := probe("odin", "version")
+	if !ok {
+		return ""
+	}
+	if at := strings.index(line, "version "); at >= 0 {
+		return strings.trim_space(line[at + len("version "):])
+	}
+	return strings.trim_space(line)
 }
