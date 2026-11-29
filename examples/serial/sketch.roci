@@ -3,12 +3,13 @@
 // runs for each one, with `received.number` the reading (and `received.numbers` all of them when it
 // prints several, "512 17 1023"). `serial open "board" baud 115200` opens the first port this computer
 // lists, which is the board when one is plugged in, or name it: `port "/dev/ttyACM0"`; `serial ports`
-// lists them. A click sends a line back (`serial send`), which the Arduino reads with
+// lists them. A click sends a line back (`serial send`, once the port is open), which the Arduino reads with
 // `Serial.readStringUntil('\n')`. With no board, the sketch says so and shows the ports it found.
 window size 640 360 title "serial"
 
 readings = []
 status = "looking for a board..."
+open_now = false
 ports = serial ports
 
 if (count ports) > 0 [
@@ -17,8 +18,15 @@ if (count ports) > 0 [
   status = "no board found: plug one in and save this file"
 ]
 
-on serial open "board" [ status = "listening to " + received.from ]
-on serial close "board" [ status = "closed: " + received.text ]
+on serial open "board" [
+  status = "listening to " + received.from
+  open_now = true
+]
+
+on serial close "board" [
+  status = "closed: " + received.text
+  open_now = false
+]
 
 // Keeps the last 200 readings.
 on serial "board" [
@@ -26,7 +34,9 @@ on serial "board" [
   if (count readings) > 200 [ remove (item 1 of readings) from readings ]
 ]
 
-on mouse down [ serial send "board" "ping" ]
+on mouse down [
+  if open_now [ serial send "board" "ping" ]
+]
 
 draw [
   background 24

@@ -143,11 +143,10 @@ firmata_connect :: proc(label, port: string, baud: f64) -> Firmata_Result {
 	}
 	name := port
 	if name == "" {
-		ports := serial_port_names(context.temp_allocator)
-		if len(ports) == 0 {
+		found: bool
+		if name, found = serial_default_port(); !found {
 			return .No_Port
 		}
-		name = ports[0]
 	}
 	if old, found := firmata_entries[label]; found && old.port == name && old.baud == int(baud) && old.stage != .Over {
 		return .Ok

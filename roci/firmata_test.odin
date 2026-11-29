@@ -277,3 +277,28 @@ test_pins_are_named_by_number_or_by_analog_name :: proc(t: ^testing.T) {
 	_, bad_big := pin_from_number(128)
 	testing.expect(t, !bad_fraction && !bad_negative && !bad_big)
 }
+
+// A headless run has no ports of its own to pick from, so a sketch that names none still runs there, on every computer: it is given
+// the stand-in port and nothing is opened. Only a test that says which ports there are gets "none" back.
+@(test)
+test_a_headless_run_opens_the_stand_in_port_when_none_is_named :: proc(t: ^testing.T) {
+	begin()
+	defer finish()
+	defer firmata_clear_sent()
+	testing.expect_value(t, firmata_connect("uno", "", 57600), Firmata_Result.Ok)
+	asked := firmata_asked_for()
+	if !testing.expect_value(t, len(asked), 1) {return}
+	testing.expect_value(t, asked[0].port, SERIAL_STAND_IN_PORT)
+	testing.expect_value(t, serial_open("board", "", 9600), Serial_Result.Ok)
+	serial_asked := serial_asked_for()
+	if !testing.expect_value(t, len(serial_asked), 1) {return}
+	testing.expect_value(t, serial_asked[0].port, SERIAL_STAND_IN_PORT)
+	// the list of ports stays empty, so a sketch that looks first still says there is no board
+	testing.expect_value(t, len(serial_port_names(context.temp_allocator)), 0)
+	// a port that is named is used as it was written
+	testing.expect_value(t, serial_open("named", "/dev/ttyACM0", 9600), Serial_Result.Ok)
+	// and a test that says the computer has no ports gets none
+	set_serial_ports({}, true)
+	defer set_serial_ports(nil, false)
+	testing.expect_value(t, serial_open("none", "", 9600), Serial_Result.No_Port)
+}

@@ -1,3 +1,4 @@
 readings: a list of numbers
 status: text
+open_now: true or false
 ports: a list of text

@@ -89,6 +89,24 @@ serial_port_names :: proc(allocator := context.allocator) -> []string {
 	return platform.serial_ports(allocator)
 }
 
+// The name a headless run gives the port it was not told to use. A headless run has no computer's ports to choose from (`serial ports`
+// is empty), and a sketch that opens one must run the same on every computer, in a test or when the documentation is made, so it
+// is given this one: nothing is opened and the sketch goes on, as `tcp connect` does.
+SERIAL_STAND_IN_PORT :: "stand-in port"
+
+// The port a request that named none opens: the first this computer lists (a board plugged in comes first). False when there is
+// none. A headless run is given the stand-in port, unless a test has said which ports there are.
+serial_default_port :: proc() -> (name: string, ok: bool) {
+	if serial_pretend() && !serial_pretend_listing {
+		return SERIAL_STAND_IN_PORT, true
+	}
+	ports := serial_port_names(context.temp_allocator)
+	if len(ports) == 0 {
+		return "", false
+	}
+	return ports[0], true
+}
+
 // A test knob: while it is set, `serial_port_names` gives these (copied here). `listing` false puts the real list back.
 set_serial_ports :: proc(ports: []string, listing := true) {
 	allocator := osc_allocator()
@@ -150,11 +168,10 @@ serial_open :: proc(label, port: string, baud: f64) -> Serial_Result {
 	}
 	name := port
 	if name == "" {
-		ports := serial_port_names(context.temp_allocator)
-		if len(ports) == 0 {
+		found: bool
+		if name, found = serial_default_port(); !found {
 			return .No_Port
 		}
-		name = ports[0]
 	}
 	if old, found := serial_entries[label]; found && old.port == name && old.baud == int(baud) && !old.closing && (old.endpoint == nil || platform.serial_alive(old.endpoint)) {
 		return .Ok
