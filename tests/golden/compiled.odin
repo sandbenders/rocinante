@@ -134,6 +134,9 @@ run_compiled_example :: proc(name, picture_name, binary: string) -> bool {
 	defer limits = saved
 	if limits == STRICT && slice.contains(SHADED_PICTURES[:], fmt.tprintf("example_%s_1", name)) {
 		limits = SHADED
+		if name == "solids" {
+			limits = SHADED_SOLIDS
+		}
 	}
 	diff := gfx.image_diff(picture, reference, limits.tolerance)
 	if !diff.same_size {

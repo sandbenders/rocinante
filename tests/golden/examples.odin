@@ -33,6 +33,10 @@ SHADED :: Limits{tolerance = 12, allowed = 60, worst = 40}
 // Ubuntu's lavapipe differs from the Mac's on a few hundred pixels by small steps (390 pixels over 12,
 // worst channel 40, found by the first run on GitHub). A shifted or wrongly lit ship still fails.
 SHADED_MODEL :: Limits{tolerance = 12, allowed = 160, worst = 48}
+// `example_solids` has a glass cube and a cage of wireframe tubes, whose many soft edges lavapipe 23.1.4 on ORION (256-bit vectors)
+// draws a little differently from the 23.1.6 the reference was drawn with (128-bit): 237 pixels over 12, worst channel 26, found by the
+// pipeline on 2026-11-28. A cage or a cube that is missing, moved or lit wrongly still fails.
+SHADED_SOLIDS :: Limits{tolerance = 12, allowed = 140, worst = 40}
 SHADED_PICTURES := [?]string{"example_solids_1", "example_shapes3d_1", "example_stage_1", "example_lights_1", "example_shadows_1", "example_model_1", "example_turtle3d_1", "example_collide3d_1", "example_voyage_1", "example_textured_1", "example_wireframe_1", "example_lamp_1", "model_pictures", "model_colours"}
 
 // `benchmark` has no picture: 100,000 small circles hardly compress (737 KB), and an
@@ -239,6 +243,9 @@ run_example :: proc(example: Example, number: int, name: string, update: bool) -
 		limits = SHADED
 		if name == "example_model_1" {
 			limits = SHADED_MODEL
+		}
+		if name == "example_solids_1" {
+			limits = SHADED_SOLIDS
 		}
 	}
 	diff := gfx.image_diff(picture, reference, limits.tolerance)
