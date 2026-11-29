@@ -188,12 +188,38 @@ test_a_package_managers_folder_is_used_when_its_odin_is_the_pinned_release :: pr
 test_the_words_about_odin_say_what_is_installed_before_what_to_install :: proc(t: ^testing.T) {
 	none := odin_help("freebsd", "dev-2026-11", "")
 	testing.expect(t, strings.has_prefix(none, "Odin publishes no download for this computer. "), none)
-	testing.expect(t, strings.contains(none, "pkg install odin-lang") && !strings.contains(none, "pinned to"), none)
+	testing.expect(t, strings.contains(none, "pkg install git gmake llvm19") && !strings.contains(none, "pinned to"), none)
 	older := odin_help("freebsd", "dev-2026-11", "dev-2026-10")
 	testing.expect(t, strings.contains(older, "The Odin on the PATH is dev-2026-10, and this rocinante is pinned to dev-2026-11"), older)
-	testing.expect(t, strings.contains(older, "pkg upgrade odin-lang") && strings.contains(older, "source tag") && strings.contains(older, "ROCI_ODIN"), older)
+	testing.expect(t, strings.contains(older, "ROCI_ODIN") && strings.contains(older, "built once from its source"), older)
 	openbsd := odin_help("openbsd", "dev-2026-11", "")
 	testing.expect(t, strings.contains(openbsd, "Build dev-2026-11 from its source tag") && !strings.contains(openbsd, "pkg"), openbsd)
 	other := odin_help("somewhere", "dev-2026-11", "dev-2026-09")
 	testing.expect(t, strings.contains(other, "your system's packages") && strings.contains(other, "dev-2026-09"), other)
+}
+
+@(test)
+test_the_pinned_commit_is_a_whole_commit_name :: proc(t: ^testing.T) {
+	testing.expect(t, is_commit_name(odin_commit()), odin_commit())
+	testing.expect(t, is_commit_name("e28f5d1ff420ce2cfd7f1f5a9a91f8b37956445e"))
+	for bad in ([]string{"", "e28f5d1", "E28F5D1FF420CE2CFD7F1F5A9A91F8B37956445E", "e28f5d1ff420ce2cfd7f1f5a9a91f8b37956445g", "e28f5d1ff420ce2cfd7f1f5a9a91f8b37956445e0"}) {
+		testing.expectf(t, !is_commit_name(bad), "%q is not a commit name", bad)
+	}
+	testing.expect_value(t, odin_commit("abc\n"), "abc")
+}
+
+@(test)
+test_llvm_config_is_looked_for_by_every_name_odins_script_knows :: proc(t: ^testing.T) {
+	names := llvm_config_names()
+	testing.expect_value(t, names[0], "llvm-config22") // newest first, as FreeBSD names it, then as Linux and OpenBSD do
+	testing.expect_value(t, names[1], "llvm-config-22")
+	testing.expect_value(t, names[len(names) - 1], "llvm-config")
+	testing.expect_value(t, len(names), 6 * 2 + 1)
+}
+
+@(test)
+test_the_words_about_missing_build_tools_name_them_and_the_packages :: proc(t: ^testing.T) {
+	text := odin_build_tools_help("dev-2026-11", {"git", "llvm-config"})
+	testing.expect(t, strings.contains(text, "Odin dev-2026-11") && strings.contains(text, "needs git, llvm-config"), text)
+	testing.expect(t, strings.has_suffix(text, "pkg install git gmake llvm19"), text)
 }

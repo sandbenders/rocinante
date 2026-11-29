@@ -111,6 +111,17 @@ odin_report :: proc(b: ^strings.Builder) -> bool {
 		tool_line(b, "Odin", fmt.tprintf("%s will be fetched into %s the first time a sketch is compiled", ODIN_VERSION, managed_odin_folder(ODIN_VERSION)), true, "")
 		return true
 	}
+	if ODIN_BUILDS_FROM_SOURCE {
+		// no download exists, so the pinned release is built once from its source, beside any Odin the person has, which is left alone
+		installed := installed_odin_release()
+		other := fmt.tprintf(" (the Odin on the PATH, %s, is left alone)", installed) if installed != "" else ""
+		if missing := missing_odin_build_tools(); len(missing) > 0 {
+			tool_line(b, "Odin", "", false, odin_build_tools_help(ODIN_VERSION, missing))
+			return false
+		}
+		tool_line(b, "Odin", fmt.tprintf("%s will be built once from its source into %s the first time a sketch is compiled, a few minutes%s", ODIN_VERSION, managed_odin_folder(ODIN_VERSION), other), true, "")
+		return true
+	}
 	tool_line(b, "Odin", "", false, odin_help(SYSTEM_NAME, ODIN_VERSION, installed_odin_release()))
 	return false
 }

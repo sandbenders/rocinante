@@ -313,12 +313,18 @@ prepare_odin :: proc(err: ^strings.Builder) -> bool {
 		put_known_odin_on_path(known)
 		return true
 	}
-	folder, installed := install_odin("", err)
+	folder: string
+	installed: bool
+	if _, fetchable := odin_archive_name(ODIN_VERSION); !fetchable && ODIN_BUILDS_FROM_SOURCE {
+		folder, installed = build_odin(err)
+	} else {
+		folder, installed = install_odin("", err)
+	}
 	if !installed {
 		return false
 	}
 	if !odin_is_pinned(odin_executable(folder)) {
-		fmt.sbprintf(err, "The Odin I fetched does not say it is %s, so I did not use it.\n", ODIN_VERSION)
+		fmt.sbprintf(err, "The Odin I %s does not say it is %s, so I did not use it.\n", "built" if ODIN_BUILDS_FROM_SOURCE else "fetched", ODIN_VERSION)
 		return false
 	}
 	put_first_on_path(folder)
@@ -354,11 +360,8 @@ odin_help :: proc(system, release, installed: string, allocator := context.temp_
 	}
 	switch system {
 	case "freebsd":
-		if installed != "" {
-			fmt.sbprintf(&b, "Update it with `pkg upgrade odin-lang` (as root); if the packages do not have %s yet, build it from its source tag (https://odin-lang.org/docs/install/) and put it first on the PATH, or set ROCI_ODIN to its folder.", release)
-		} else {
-			fmt.sbprintf(&b, "Install it with `pkg install odin-lang` (as root); if that package is not %s, build it from its source tag (https://odin-lang.org/docs/install/) and put it first on the PATH, or set ROCI_ODIN to its folder.", release)
-		}
+		// rocinante builds the release itself from its source when it is not there, so this is for an archive given by hand
+		fmt.sbprintf(&b, "Leave out ROCI_ODIN to have it built once from its source (that needs %s installed: pkg install %s), or set ROCI_ODIN to a folder with Odin %s in it.", "git, gmake and LLVM", ODIN_BUILD_PACKAGES, release)
 	case "openbsd":
 		fmt.sbprintf(&b, "Build %s from its source tag (https://odin-lang.org/docs/install/) and put it first on the PATH, or set ROCI_ODIN to its folder.", release)
 	case:
@@ -377,4 +380,167 @@ installed_odin_release :: proc() -> string {
 		return strings.trim_space(line[at + len("version "):])
 	}
 	return strings.trim_space(line)
+}
+
+// ---- building the pinned Odin from its source, where Odin publishes no download ----
+//
+// FreeBSD has no archive of Odin to fetch, and the package of Odin is whatever release the repository has. So `roci` builds the pinned
+// release itself, once, from the source at the tag, into its own folder (`odin/<release>` beside the fetched ones) and never touches
+// the Odin a person has: the build is cloned and made in `odin/<release>.build`, only `odin` and the folders it needs are kept, and
+// the whole thing is moved into place when it works. It takes a few minutes (about two and a half on a fast computer) and needs git,
+// gmake and LLVM, which the package of `roci` depends on. The tag's commit is checked against `ODIN_COMMIT`, since Odin's version
+// is made from the date of the commit it was built from: a tarball without git would call itself by the day it was built.
+
+// The commit the pinned release's tag points to, one line, read into the program. **Update the file with every new pin**; a test
+// fails when it is not a full commit name.
+ODIN_COMMIT :: #load("../ODIN_COMMIT", string)
+
+ODIN_SOURCE_URL :: "https://github.com/odin-lang/Odin"
+
+// Whether this system builds the pinned Odin from source when it has none. OpenBSD joins when its build has been tried.
+ODIN_BUILDS_FROM_SOURCE :: ODIN_OS == .FreeBSD
+
+// What the build needs, as a FreeBSD installs it.
+ODIN_BUILD_PACKAGES :: "git gmake llvm19"
+
+// The commit in `ODIN_COMMIT` without its line ending.
+odin_commit :: proc(text: string = ODIN_COMMIT) -> string {
+	return strings.trim_space(text)
+}
+
+// Whether a text is a whole git commit name: forty hexadecimal digits.
+is_commit_name :: proc(text: string) -> bool {
+	if len(text) != 40 {
+		return false
+	}
+	for c in text {
+		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f') {
+			return false
+		}
+	}
+	return true
+}
+
+// The names `llvm-config` goes by on the systems that build Odin from source, newest release first: Odin's own script knows these
+// LLVM releases, and finds the first of them itself; this is only to say whether there is one.
+llvm_config_names :: proc(allocator := context.temp_allocator) -> []string {
+	found := make([dynamic]string, allocator)
+	for version in ([]string{"22", "21", "20", "19", "18", "17"}) {
+		append(&found, strings.concatenate({"llvm-config", version}, allocator), strings.concatenate({"llvm-config-", version}, allocator))
+	}
+	append(&found, "llvm-config")
+	return found[:]
+}
+
+// What is missing of what building Odin needs: the names of the tools (`git`, `gmake`, `llvm-config`), none when it can be built.
+missing_odin_build_tools :: proc() -> []string {
+	missing := make([dynamic]string, context.temp_allocator)
+	for tool in ([]string{"git", "gmake", "clang"}) {
+		if _, here := probe("sh", "-c", strings.concatenate({"command -v ", tool}, context.temp_allocator)); !here {
+			append(&missing, tool)
+		}
+	}
+	has_llvm := false
+	for name in llvm_config_names() {
+		if _, here := probe("sh", "-c", strings.concatenate({"command -v ", name}, context.temp_allocator)); here {
+			has_llvm = true
+			break
+		}
+	}
+	if !has_llvm {
+		append(&missing, "llvm-config")
+	}
+	return missing[:]
+}
+
+// What to say when the build cannot start for want of tools.
+odin_build_tools_help :: proc(release: string, missing: []string, allocator := context.temp_allocator) -> string {
+	return fmt.aprintf("Compiling a sketch needs Odin %s, which rocinante builds once from its source, and that needs %s, which this computer lacks. Install them (as root): pkg install %s", release, strings.join(missing, ", ", context.temp_allocator), ODIN_BUILD_PACKAGES, allocator = allocator)
+}
+
+// Asks, where someone can answer, before the first build. `ROCI_ASSUME_YES` answers for a script.
+confirm_odin_build :: proc() -> bool {
+	if os.get_env("ROCI_ASSUME_YES", context.temp_allocator) != "" {
+		return true
+	}
+	if !term.in_terminal() {
+		return false
+	}
+	fmt.eprintfln("%s", term.err(fmt.tprintf("Compiling a sketch needs Odin %s, which this computer does not have and which has no download here. It is built once from its source (%s, a few minutes), and kept in rocinante's folder; the Odin you may have is not touched.", ODIN_VERSION, ODIN_SOURCE_URL), .Bold_Cyan))
+	return ask_yes_no("Build it now?")
+}
+
+// Runs a command in a folder and keeps what it says. False, with the last of it in `err`, when it fails.
+run_in :: proc(err: ^strings.Builder, what, working_dir: string, command: ..string) -> (output: string, ok: bool) {
+	state, stdout, stderr, run_err := os.process_exec({command = command, working_dir = working_dir}, context.temp_allocator)
+	text := strings.concatenate({string(stdout), string(stderr)}, context.temp_allocator)
+	if run_err != nil || state.exit_code != 0 {
+		fmt.sbprintf(err, "%s did not work.\n", what)
+		lines := strings.split_lines(strings.trim_space(text), context.temp_allocator)
+		for line in lines[max(len(lines) - 12, 0):] {
+			fmt.sbprintf(err, "  %s\n", line)
+		}
+		return text, false
+	}
+	return text, true
+}
+
+// Builds the pinned Odin from its source tag into rocinante's folder. False, with what to do in `err`, when it cannot.
+build_odin :: proc(err: ^strings.Builder) -> (folder: string, ok: bool) {
+	if missing := missing_odin_build_tools(); len(missing) > 0 {
+		fmt.sbprintf(err, "%s\n", odin_build_tools_help(ODIN_VERSION, missing))
+		return "", false
+	}
+	if !confirm_odin_build() {
+		fmt.sbprintf(err, "Compiling needs Odin %s. Say yes to building it, or get it yourself and set ROCI_ODIN to its folder. To build it without being asked, set ROCI_ASSUME_YES=1.\n", ODIN_VERSION)
+		return "", false
+	}
+	destination := managed_odin_folder(ODIN_VERSION)
+	work := strings.concatenate({destination, ".build"}, context.temp_allocator)
+	os.remove_all(work)
+	if parent_end := strings.last_index_byte(destination, '/'); parent_end > 0 {
+		os.make_directory_all(destination[:parent_end])
+	}
+	defer os.remove_all(work)
+	fmt.eprintfln("%s", term.err(fmt.tprintf("Fetching the source of Odin %s", ODIN_VERSION), .Bold_Cyan))
+	if _, cloned := run_in(err, "Fetching Odin's source (git clone)", "", "git", "clone", "--quiet", "--depth", "1", "--branch", ODIN_VERSION, ODIN_SOURCE_URL, work); !cloned {
+		fmt.sbprintf(err, "Check the network, or get Odin yourself and set ROCI_ODIN to its folder.\n")
+		return "", false
+	}
+	head, have_head := run_in(err, "Reading which commit that is", work, "git", "rev-parse", "HEAD")
+	if !have_head {
+		return "", false
+	}
+	if strings.trim_space(head) != odin_commit() {
+		fmt.sbprintf(err, "The source at Odin's tag %s is commit %s, and this rocinante expects %s, so I did not build it.\n", ODIN_VERSION, strings.trim_space(head), odin_commit())
+		return "", false
+	}
+	fmt.eprintfln("%s", term.err(fmt.tprintf("Building Odin %s: this takes a few minutes, once", ODIN_VERSION), .Bold_Cyan))
+	if _, built := run_in(err, "Building Odin", work, "gmake", "release-native"); !built {
+		return "", false
+	}
+	if !odin_is_pinned(strings.concatenate({work, "/odin"}, context.temp_allocator)) {
+		fmt.sbprintf(err, "The Odin I built does not say it is %s, so I did not use it.\n", ODIN_VERSION)
+		return "", false
+	}
+	// only what Odin needs to compile: itself, its licence and the folders of its own library
+	partial := strings.concatenate({destination, ".partial"}, context.temp_allocator)
+	os.remove_all(partial)
+	if make_err := os.make_directory_all(partial); make_err != nil {
+		fmt.sbprintf(err, "I cannot make the folder %s for Odin: %v.\n", partial, make_err)
+		return "", false
+	}
+	for part in ([]string{"odin", "LICENSE", "base", "core", "vendor"}) {
+		if _, copied := run_in(err, "Keeping what Odin needs", "", "cp", "-R", strings.concatenate({work, "/", part}, context.temp_allocator), partial); !copied {
+			os.remove_all(partial)
+			return "", false
+		}
+	}
+	os.remove_all(destination)
+	if move_err := os.rename(partial, destination); move_err != nil {
+		fmt.sbprintf(err, "I could not move Odin into %s: %v.\n", destination, move_err)
+		os.remove_all(partial)
+		return "", false
+	}
+	return destination, true
 }
