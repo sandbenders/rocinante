@@ -6,8 +6,6 @@
 // Here a round lamp is a toggle, a fader is a slider (the arrow keys move it too) and the pad is a button that squashes while it is held.
 window size 760 340 title "own widgets"
 
-background (rgb 14 16 30)
-
 presses = 0
 
 // A ring round whatever has the keyboard focus, so a person using Tab can see where they are.
@@ -19,42 +17,48 @@ learn ring_round x y w h [
   no stroke
 ]
 
-ui [
-  lamp = widget "lamp" at 60 60 size 120 120 as toggle
-  fill (rgb 40 44 70)
-  circle at { 120, 120 } radius 60
-  if lamp.on [
-    fill (rgb 255 214 90)
-    circle at { 120, 120 } radius 50
-    fill (rgb 255 244 200 alpha 60)
-    circle at { 120, 120 } radius 62
-  ]
-  if lamp.hovered and not lamp.on [
-    fill (rgb 90 96 140)
-    circle at { 120, 120 } radius 50
-  ]
-  if lamp.focused [ ring_round 60 60 120 120 ]
+// The look is drawn every frame, so it sits in a draw block: a sketch with none keeps what it drew, and a thumb moved with the
+// mouse would leave a trail of itself.
+draw [
+  background (rgb 14 16 30)
 
-  fader = widget "volume" at 260 100 size 300 40 as slider from 0 to 100 start 35
-  fill (rgb 40 44 70)
-  rect at 260 112 size 300 16 round 8
-  fill (rgb 90 200 255)
-  rect at 260 112 size (300 * fader.value / 100) 16 round 8
-  thumb = 14
-  if fader.held [ thumb = 18 ]
-  fill white
-  circle at { 260 + 300 * fader.value / 100, 120 } radius thumb
-  if fader.focused [ ring_round 260 100 300 40 ]
-  text ("volume " + (round fader.value)) at 260 150 size 20
+  ui [
+    lamp = widget "lamp" at 60 60 size 120 120 as toggle
+    fill (rgb 40 44 70)
+    circle at { 120, 120 } radius 60
+    if lamp.on [
+      fill (rgb 255 214 90)
+      circle at { 120, 120 } radius 50
+      fill (rgb 255 244 200 alpha 60)
+      circle at { 120, 120 } radius 62
+    ]
+    if lamp.hovered and not lamp.on [
+      fill (rgb 90 96 140)
+      circle at { 120, 120 } radius 50
+    ]
+    if lamp.focused [ ring_round 60 60 120 120 ]
 
-  pad = widget "pad" at 260 200 size 300 100
-  shrink = 0
-  if pad.held [ shrink = 6 ]
-  fill (rgb 70 140 120)
-  if pad.hovered [ fill (rgb 90 170 145) ]
-  rect at (260 + shrink) (200 + shrink) size (300 - shrink * 2) (100 - shrink * 2) round 20
-  if pad.pressed [ presses = presses + 1 ]
-  fill white
-  text ("pressed " + presses + " times") at 290 235 size 22
-  if pad.focused [ ring_round 260 200 300 100 ]
+    fader = widget "volume" at 260 100 size 300 40 as slider from 0 to 100 start 35
+    fill (rgb 40 44 70)
+    rect at 260 112 size 300 16 round 8
+    fill (rgb 90 200 255)
+    rect at 260 112 size (300 * fader.value / 100) 16 round 8
+    thumb = 14
+    if fader.held [ thumb = 18 ]
+    fill white
+    circle at { 260 + 300 * fader.value / 100, 120 } radius thumb
+    if fader.focused [ ring_round 260 100 300 40 ]
+    text ("volume " + (round fader.value)) at 260 150 size 20
+
+    pad = widget "pad" at 260 200 size 300 100
+    shrink = 0
+    if pad.held [ shrink = 6 ]
+    fill (rgb 70 140 120)
+    if pad.hovered [ fill (rgb 90 170 145) ]
+    rect at (260 + shrink) (200 + shrink) size (300 - shrink * 2) (100 - shrink * 2) round 20
+    if pad.pressed [ presses = presses + 1 ]
+    fill white
+    text ("pressed " + presses + " times") at 290 235 size 22
+    if pad.focused [ ring_round 260 200 300 100 ]
+  ]
 ]

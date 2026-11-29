@@ -28,10 +28,20 @@ draw [
   ball = { pos: mouse, radius: 16 }
   fill (rgb 255 255 255 alpha 30)
   circle at ball.pos radius 16
+  // Every contour the ball touches is a letter to turn red, and so is every contour inside one of them (the hole of an o, a
+  // and e), so the red letter keeps its hole: all of them go to one `polygon`, where a contour inside another is a hole.
+  hit = []
   for each part in word [
-    if touching ball { points: part } [
-      fill red
-      polygon part
-    ]
+    if touching ball { points: part } [ add part to hit ]
   ]
+  red_parts = []
+  for each part in word [
+    keep = false
+    for each other in hit [
+      if inside (item 1 of part) { points: other } [ keep = true ]
+    ]
+    if keep [ add part to red_parts ]
+  ]
+  fill red
+  polygon red_parts
 ]

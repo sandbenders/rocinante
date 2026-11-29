@@ -1,3 +1,6 @@
 word: a list of a list of vectors of 2 numbers
 waves: a list of a list of vectors of 2 numbers
 ball: a record with pos and radius
+hit: a list of a list of vectors of 2 numbers
+red_parts: a list of a list of vectors of 2 numbers
+keep: true or false
