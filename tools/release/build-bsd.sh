@@ -11,7 +11,8 @@
 set -eu
 version="${1:?usage: build-bsd.sh <version>}"
 workspace=$(pwd)
-work="$HOME/work"
+# not $HOME/work: the workflow's action links that to the folder holding the checkout, and --delete below would empty it
+work="$HOME/roci-build"
 mkdir -p "$work" out
 rsync -a --delete --exclude .cache --exclude output --exclude out ./ "$work/"
 # the Odin the prepare step built, when the system's own is not the pinned release
