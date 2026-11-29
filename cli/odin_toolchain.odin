@@ -7,7 +7,9 @@
 //
 //   1. `ROCI_ODIN`: a folder holding `odin`, or an archive of the release, for a computer with no network;
 //   2. rocinante's own folder (`odin/<release>` in its data folder), where a release fetched before was put;
-//   3. the Odin on the PATH, when it is the pinned release;
+//   3. the Odin on the PATH, or in the places a package manager puts it (Homebrew's `/opt/homebrew/bin` and `/usr/local/bin` on a
+//      Mac, `/usr/local/bin` elsewhere) when the PATH of a program started from a menu does not name them, when it is the pinned
+//      release;
 //   4. otherwise the release is fetched from Odin's own releases on GitHub (after asking, where someone can answer), checked
 //      against the SHA-256 in `ODIN_SHA256` and unpacked into rocinante's own folder.
 //
@@ -113,6 +115,48 @@ put_first_on_path :: proc(folder: string) {
 	separator := ";" if ODIN_OS == .Windows else ":"
 	old := os.get_env("PATH", context.temp_allocator)
 	_ = os.set_env("PATH", strings.concatenate({folder, separator, old}, context.temp_allocator))
+}
+
+// Where a package manager puts Odin, for a program whose PATH does not name them (one started from a menu or a launcher).
+known_odin_folders :: proc() -> []string {
+	when ODIN_OS == .Darwin {
+		return KNOWN_ODIN_FOLDERS_MAC[:]
+	} else when ODIN_OS == .Windows {
+		return nil
+	} else {
+		return KNOWN_ODIN_FOLDERS_UNIX[:]
+	}
+}
+
+@(private = "file")
+KNOWN_ODIN_FOLDERS_MAC := [?]string{"/opt/homebrew/bin", "/usr/local/bin"}
+@(private = "file")
+KNOWN_ODIN_FOLDERS_UNIX := [?]string{"/usr/local/bin"}
+
+// The first of those folders (or of `folders`) whose `odin` is the pinned release.
+find_known_odin :: proc(folders: []string) -> (folder: string, found: bool) {
+	for candidate in folders {
+		if odin_is_pinned(odin_executable(candidate)) {
+			return candidate, true
+		}
+	}
+	return "", false
+}
+
+// Makes `odin` of a shared folder such as Homebrew's available to what this program starts without putting the whole folder
+// first on the PATH (it holds other programs too): a link to it in rocinante's own `bin` folder, which goes first instead. Where
+// a link cannot be made the shared folder goes first.
+put_known_odin_on_path :: proc(folder: string) {
+	shim := strings.concatenate({data_folder(), "/bin"}, context.temp_allocator)
+	link := odin_executable(shim)
+	if os.make_directory_all(shim) == nil {
+		os.remove(link)
+		if os.symlink(odin_executable(folder), link) == nil && odin_is_pinned(link) {
+			put_first_on_path(shim)
+			return
+		}
+	}
+	put_first_on_path(folder)
 }
 
 // Whether the Odin at `executable` (or on the PATH, when it is empty) is the pinned release.
@@ -264,6 +308,10 @@ prepare_odin :: proc(err: ^strings.Builder) -> bool {
 	if odin_is_pinned() {
 		return true
 	}
+	if known, found := find_known_odin(known_odin_folders()); found {
+		put_known_odin_on_path(known)
+		return true
+	}
 	folder, installed := install_odin("", err)
 	if !installed {
 		return false
@@ -287,6 +335,9 @@ find_pinned_odin :: proc() -> (where_: string, found: bool) {
 	}
 	if odin_is_pinned() {
 		return "the PATH", true
+	}
+	if known, in_known := find_known_odin(known_odin_folders()); in_known {
+		return known, true
 	}
 	return "", false
 }

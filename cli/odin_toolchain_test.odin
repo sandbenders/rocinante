@@ -154,3 +154,32 @@ scratch_folder :: proc(name: string) -> string {
 	os.make_directory_all(root)
 	return root
 }
+
+@(test)
+test_a_package_managers_folder_is_used_when_its_odin_is_the_pinned_release :: proc(t: ^testing.T) {
+	root := scratch_folder("odin-known")
+	defer os.remove_all(root)
+	folder := strings.concatenate({root, "/bin"}, context.temp_allocator)
+	testing.expect(t, os.make_directory_all(folder) == nil)
+	_, found := find_known_odin({folder})
+	testing.expect(t, !found, "no odin in the folder")
+	// a stand-in that says it is the pinned release, and one that says it is another
+	script := strings.concatenate({"#!/bin/sh\necho \"odin version ", ODIN_VERSION, ":abc\"\n"}, context.temp_allocator)
+	when ODIN_OS != .Windows {
+		testing.expect(t, os.write_entire_file(odin_executable(folder), transmute([]u8)script) == nil)
+		testing.expect(t, os.chmod(odin_executable(folder), {.Read_User, .Write_User, .Execute_User}) == nil)
+		got, ok := find_known_odin({strings.concatenate({root, "/missing"}, context.temp_allocator), folder})
+		testing.expect(t, ok, "the first folder that has the pinned release is the one used")
+		testing.expect_value(t, got, folder)
+		other := strings.concatenate({root, "/other"}, context.temp_allocator)
+		testing.expect(t, os.make_directory_all(other) == nil)
+		testing.expect(t, os.write_entire_file(odin_executable(other), transmute([]u8)string("#!/bin/sh\necho \"odin version dev-2020-01\"\n")) == nil)
+		testing.expect(t, os.chmod(odin_executable(other), {.Read_User, .Write_User, .Execute_User}) == nil)
+		_, ok = find_known_odin({other})
+		testing.expect(t, !ok, "another release is not used")
+	}
+	testing.expect(t, len(known_odin_folders()) > 0 || ODIN_OS == .Windows)
+	when ODIN_OS == .Darwin {
+		testing.expect_value(t, known_odin_folders()[0], "/opt/homebrew/bin")
+	}
+}
