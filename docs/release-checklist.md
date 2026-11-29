@@ -9,6 +9,16 @@ Work through this before tagging `vYYYY.MINOR.MICRO`. Record the results in the 
 - [ ] `README.md` status and build instructions are current.
 - [ ] Anything that breaks existing sketches, the stable verb ABI or `ui.toml` is written down for the top of the release notes, with the fix for each.
 
+## The downloads and how they install
+
+The release workflow (`.github/workflows/release.yml`, on the tag) builds the Mac download on a runner, tries it from an unpacked copy and makes the release with `SHA256SUMS`, `install.sh` and the package-manager files; the other systems' downloads are built by hand on them (`odin run build -- dist <version>`, once that system is supported) and added with `gh release upload`. Check by hand, on a computer or fresh user account that has none of rocinante's tools:
+
+- [ ] Mac with no Homebrew SDL: `install.sh` installs the download, `roci run` draws a sketch, `roci run --compile` and `roci package macos` work with only Xcode's tools (the first fetch of Odin asks, once). The libraries are carried, so this has to be seen on a Mac where `/opt/homebrew` does not exist.
+- [ ] `brew install sandbenders/rocinante/roci` from the tap made from `packages/homebrew/roci.rb`, `brew audit --strict` and `brew test roci`.
+- [ ] Linux (Debian 12, Ubuntu 24.04, Fedora, Arch), FreeBSD and OpenBSD: the download, `install.sh`, `roci doctor`, `roci run`, `roci package <system>` with a freshly fetched Odin (OpenBSD and FreeBSD: the pinned Odin from the package or a source build, not done yet).
+- [ ] Windows 11: the installer (also `/S`), the zip, `winget validate` and a pull request for the manifests, `scoop install` from the bucket; `roci run` with nothing on the PATH.
+- [ ] On each: an Odin the person installed (another release too) is left as it was, `odin version` on the PATH unchanged.
+
 ## On each platform
 
 For FreeBSD, macOS, OpenBSD and Windows: build on that system, run every example, run the golden-image suite and the back-end equivalence suite, and build the platform's download. For iOS and Android, which have no download: package from a host that can (a Mac for iOS; macOS, Linux x86-64 or Windows for Android), install on a real device, and run every example there.

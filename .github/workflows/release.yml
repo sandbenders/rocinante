@@ -1,0 +1,92 @@
+# SPDX-License-Identifier: 0BSD
+#
+# The release downloads (CLAUDE.md section 11). On a version tag every system that has a runner builds its download with the build
+# script's `dist` command, tries it from an unpacked copy, and one last job collects them with a SHA256SUMS file, the install script
+# for that version and the package-manager files into a GitHub release. Downloads for the systems with no runner here (FreeBSD,
+# OpenBSD, and for now Linux and Windows) are built by hand on those computers and added to the release with `gh release upload`.
+# The tag is `vYYYY.MINOR.MICRO[-stage]`; a stage (alpha, beta) makes the release a pre-release.
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write # the last job creates the release
+
+jobs:
+  macos:
+    runs-on: macos-14 # Apple silicon, pinned
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install what the build needs
+        run: brew install sdl3 sdl3_ttf shaderc spirv-cross cmake ninja
+      - name: Install the pinned Odin
+        # from Odin's own release, its SHA-256 checked against ODIN_SHA256, which is also what the downloaded roci checks
+        run: |
+          version=$(tr -d '[:space:]' < ODIN_VERSION)
+          name="odin-macos-arm64-$version.tar.gz"
+          curl -fsSL -o "$RUNNER_TEMP/$name" "https://github.com/odin-lang/Odin/releases/download/$version/$name"
+          (cd "$RUNNER_TEMP" && grep " $name\$" "$GITHUB_WORKSPACE/ODIN_SHA256" | shasum -a 256 -c -)
+          mkdir -p "$HOME/odin" && tar -xzf "$RUNNER_TEMP/$name" -C "$HOME/odin"
+          odin_bin=$(find "$HOME/odin" -name odin -type f -perm -u+x | head -n 1)
+          echo "$(dirname "$odin_bin")" >> "$GITHUB_PATH"
+      - name: Check the build
+        run: |
+          odin version
+          odin run build -- ci --fast
+      - name: Make the download
+        run: odin run build -- dist "${GITHUB_REF_NAME#v}"
+      - name: Try the download from an unpacked copy
+        # the program of a fresh folder, with a PATH that has neither Homebrew nor this checkout: it must run a sketch headless, say
+        # what it needs, and install through install.sh
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          archive="output/dist/rocinante-$version-macos-arm64.tar.gz"
+          trial=$(mktemp -d)
+          cp "$archive" "$trial/"
+          cp "$archive.sha256" "$trial/SHA256SUMS"
+          sed "s/@VERSION@/$version/" tools/install.sh > "$trial/install.sh"
+          env -i HOME="$trial/home" PATH=/usr/bin:/bin:/usr/sbin:/sbin ROCI_BASE_URL="file://$trial" sh "$trial/install.sh"
+          roci="$trial/home/.local/bin/roci"
+          cp -R examples/circle "$trial/circle"
+          env -i HOME="$trial/home" PATH=/usr/bin:/bin:/usr/sbin:/sbin "$roci" run "$trial/circle" --frames 3 --screenshot "$trial/circle.png"
+          test -s "$trial/circle.png"
+          env -i HOME="$trial/home" PATH=/usr/bin:/bin:/usr/sbin:/sbin "$roci" doctor
+      - uses: actions/upload-artifact@v5
+        with:
+          name: download-macos-arm64
+          path: |
+            output/dist/*.tar.gz
+            output/dist/*.sha256
+
+  publish:
+    needs: [macos]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: download-*
+          path: downloads
+          merge-multiple: true
+      - name: Collect the release
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          mkdir -p release
+          cp downloads/*.tar.gz downloads/*.zip downloads/*.exe release/ 2>/dev/null || true
+          (cd release && sha256sum * > SHA256SUMS)
+          sed "s/@VERSION@/$version/" tools/install.sh > release/install.sh
+          tools/release/manifests.sh "$version" release/SHA256SUMS release/packages
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flags=""
+          case "$GITHUB_REF_NAME" in *-alpha* | *-beta*) flags="--prerelease" ;; esac
+          tar -czf package-manager-files.tar.gz -C release packages
+          set -- release/SHA256SUMS release/install.sh package-manager-files.tar.gz
+          for file in release/*.tar.gz release/*.zip release/*.exe; do
+            [ -f "$file" ] && set -- "$@" "$file"
+          done
+          gh release create "$GITHUB_REF_NAME" --title "rocinante ${GITHUB_REF_NAME#v}" --generate-notes $flags "$@"

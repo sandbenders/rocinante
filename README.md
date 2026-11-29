@@ -33,6 +33,18 @@ All of it is at <https://rocinante-lang.org/>, built from this repository.
 
 An alpha. The language, the `roci` command (`run`, `check`, `fmt`, `man`, `test`, `new`, `get`), 2D and 3D drawing, text, pictures, shaders, widgets with screen readers, sound, MIDI and OSC all work, on macOS, Linux, FreeBSD, OpenBSD and Windows, and on an iPhone and an Android phone (`roci run --compile --target ios|android` puts a compiled sketch on a phone that is plugged in). `roci package` makes an app of a sketch for macOS, Linux, FreeBSD, OpenBSD, Windows, Android and the iPhone. What each phase built and measured is in [docs/phases.md](docs/phases.md).
 
+## Installing
+
+A release has a download for each system, with everything `roci run` needs inside, so nothing has to be built or installed first. `roci doctor` says what a system still lacks for compiling or packaging a sketch; the pinned Odin is fetched once by `roci` itself, into its own folder, and never touches an Odin you have.
+
+| System | Install |
+|---|---|
+| macOS (Apple silicon) | `brew install sandbenders/rocinante/roci` (or the install script below) |
+| Linux, FreeBSD, OpenBSD | `curl -fsSL https://github.com/sandbenders/rocinante/releases/download/v<version>/install.sh \| sh` |
+| Windows | the installer, `winget` or `scoop` (coming with the Windows download) |
+
+The install script checks the download against the release's `SHA256SUMS` and keeps everything in `~/.local/share/rocinante`, with a link to `roci` in `~/.local/bin`. The releases page has the plain archives too.
+
 ## Building and contributing
 
 You need git, the Odin release named in `ODIN_VERSION` and SDL3; [docs/building.md](docs/building.md) has the packages for every system and the commands for trying it. Then:
