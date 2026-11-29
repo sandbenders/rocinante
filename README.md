@@ -43,7 +43,7 @@ A release has a download for each system, with everything `roci run` needs insid
 | Linux, FreeBSD, OpenBSD | `curl -fsSL https://github.com/sandbenders/rocinante/releases/download/v<version>/install.sh \| sh` |
 | Windows | the installer, `winget` or `scoop` (coming with the Windows download) |
 
-The install script checks the download against the release's `SHA256SUMS` and keeps everything in `~/.local/share/rocinante`, with a link to `roci` in `~/.local/bin`. The releases page has the plain archives too.
+`roci examples` copies the examples into `~/rocinante/examples`, where you can run and change them (`roci run ~/rocinante/examples/circle`); the install script does it for you. The install script checks the download against the release's `SHA256SUMS` and keeps everything in `~/.local/share/rocinante`, with a link to `roci` in `~/.local/bin`. The releases page has the plain archives too.
 
 ## Building and contributing
 

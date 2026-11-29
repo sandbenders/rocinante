@@ -80,6 +80,9 @@ ln -sfn "$PREFIX/$name" "$PREFIX/current"
 ln -sf "$PREFIX/current/bin/roci" "$BIN/roci"
 
 echo "Installed rocinante $VERSION in $PREFIX/$name"
+# the examples, in a folder of the person's own (a file that is already there is not written over)
+"$PREFIX/current/bin/roci" examples || echo "install: the examples were not copied; run: roci examples"
+
 case ":$PATH:" in
   *":$BIN:"*) echo "Run: roci doctor" ;;
   *) echo "Add $BIN to your PATH (for example: export PATH=\"$BIN:\$PATH\" in ~/.profile), then run: roci doctor" ;;

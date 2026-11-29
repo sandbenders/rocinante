@@ -17,6 +17,7 @@ The release workflow (`.github/workflows/release.yml`, on the tag) builds the Ma
 - [ ] `brew install sandbenders/rocinante/roci` from the tap made from `packages/homebrew/roci.rb`, `brew audit --strict` and `brew test roci`.
 - [ ] Linux (Debian 12, Ubuntu 24.04, Fedora, Arch), FreeBSD and OpenBSD: the download, `install.sh`, `roci doctor`, `roci run`, `roci package <system>` with a freshly fetched Odin (OpenBSD and FreeBSD: the pinned Odin from the package or a source build, not done yet).
 - [ ] Windows 11: the installer (also `/S`), the zip, `winget validate` and a pull request for the manifests, `scoop install` from the bucket; `roci run` with nothing on the PATH.
+- [ ] On each: `roci examples` makes `~/rocinante/examples` (`%USERPROFILE%\rocinante\examples` on Windows), `roci run` of one of them works, and running it again says the files are already there and never writes over one that was changed.
 - [ ] On each: an Odin the person installed (another release too) is left as it was, `odin version` on the PATH unchanged.
 
 ## On each platform

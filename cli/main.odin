@@ -24,6 +24,7 @@ COMMANDS :: `roci, a powerful and expressive language for sketches.
   roci test [folder]    run the checks of a sketch and compare its picture with the stored one
   roci fmt [file]       write a sketch in the house style
   roci man [word]       how a verb or statement is written
+  roci examples         copy the examples into your home folder
   roci doctor           say which targets this computer can build and which tools it lacks
   roci package <target> make the sketch an app to distribute 
   roci vault show       look into what a sketch keeps in its vault, or change it
@@ -72,6 +73,8 @@ main :: proc() {
 		code = run_man(os.args[2:], &out, &err)
 	case "vault":
 		code = run_vault(os.args[2:], &out, &err)
+	case "examples":
+		code = run_examples(os.args[2:], &out, &err)
 	case "doctor":
 		code = run_doctor(os.args[2:], &out, &err)
 	case "package":
@@ -123,6 +126,8 @@ help_asked :: proc(command: string, args: []string) -> (usage: string, asked: bo
 		return MAN_USAGE, true
 	case "vault":
 		return VAULT_USAGE, true
+	case "examples":
+		return EXAMPLES_USAGE, true
 	case "doctor":
 		return DOCTOR_USAGE, true
 	case "package":

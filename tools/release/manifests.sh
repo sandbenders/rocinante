@@ -47,6 +47,13 @@ class Roci < Formula
     bin.install_symlink libexec/"bin/roci"
   end
 
+  def caveats
+    <<~EOS
+      The examples are in #{libexec}/share/rocinante/examples. Copy them to your home folder, where you can change them, with:
+        roci examples
+    EOS
+  end
+
   test do
     assert_match "this computer is a Mac", shell_output("#{bin}/roci doctor")
   end

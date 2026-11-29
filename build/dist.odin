@@ -6,7 +6,8 @@
 //       bin/roci                 the program, pointed at ../lib for the libraries it needs
 //       lib/                     SDL3 and SDL3_ttf, the copies built by tools/package-libs.sh (not the computer's own)
 //       share/rocinante/         the source a compiled sketch is built with (ODIN_VERSION, roci, vendor, shaders, the notices
-//                                and the libraries those link, at the same places under .cache)
+//                                and the libraries those link, at the same places under .cache) and the examples, which
+//                                `roci examples` copies to the person's home folder
 //
 // `roci` looks for `share/rocinante` beside its own `bin` folder, so `roci run` needs nothing installed and packaging needs only
 // Odin and the system's own tools. Only macOS is made so far; the other systems say so.
@@ -171,6 +172,16 @@ dist_source :: proc(root: string) -> bool {
 			return false
 		}
 	}
+	// the examples: the files git tracks, so nothing a run left in a folder (a vault, a memory, artifacts) goes out
+	listed, listed_ok := dist_tracked_files("examples")
+	if !listed_ok {
+		return false
+	}
+	for file in listed {
+		if !dist_copy_file(file, fmt.tprintf("%s/%s", share, file)) {
+			return false
+		}
+	}
 	for library in DIST_STATIC_LIBRARIES {
 		if !dist_copy_file(library, fmt.tprintf("%s/%s", share, library)) {
 			return false
@@ -226,6 +237,16 @@ dist_homebrew_lib :: proc() -> string {
 		}
 	}
 	return ""
+}
+
+// The files git tracks under a folder of the repository, by their paths from its root.
+dist_tracked_files :: proc(folder: string) -> (files: []string, ok: bool) {
+	state, stdout, _, err := os.process_exec({command = {"git", "ls-files", folder}}, context.temp_allocator)
+	if err != nil || state.exit_code != 0 {
+		fmt.eprintfln("%s", term.err(fmt.tprintf("dist: cannot list the files of %s (git ls-files)", folder), .Bold_Red))
+		return nil, false
+	}
+	return strings.split_lines(strings.trim_space(string(stdout)), context.temp_allocator), true
 }
 
 dist_copy_file :: proc(from, to: string) -> bool {
