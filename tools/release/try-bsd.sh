@@ -7,6 +7,7 @@
 # The packages the download's README names (and Odin) must already be installed. Run from the root of the repository.
 #
 #     tools/release/try-bsd.sh <version> [folder with the download, default output/dist]
+#     ROCI_TRIAL_KEEP=1 tools/release/try-bsd.sh <version>     keeps the folder, whose name it says, to install the app's package from
 set -eu
 version="${1:?usage: try-bsd.sh <version> [folder]}"
 dist="${2:-output/dist}"
@@ -17,7 +18,8 @@ system=$(uname -s | tr '[:upper:]' '[:lower:]')
 name="rocinante-$version-$system-$arch"
 
 trial=$(mktemp -d "${TMPDIR:-/tmp}/roci-trial.XXXXXX")
-trap 'rm -rf "$trial"' EXIT INT TERM
+# the folder is removed at the end, unless ROCI_TRIAL_KEEP is set: then what was made in it (the app's package, for one) can be tried by hand
+trap 'if [ -z "${ROCI_TRIAL_KEEP:-}" ]; then rm -rf "$trial"; else echo "try-bsd: kept $trial"; fi' EXIT INT TERM
 mkdir -p "$trial/files" "$trial/home"
 cp "$dist/$name.tar.gz" "$trial/files/"
 cp "$dist/$name.tar.gz.sha256" "$trial/files/SHA256SUMS"
