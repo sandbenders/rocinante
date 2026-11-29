@@ -17,7 +17,7 @@ out="${3:?usage: manifests.sh <version> <SHA256SUMS> <folder>}"
 repo="sandbenders/rocinante"
 base="https://github.com/$repo/releases/download/v$version"
 home="https://rocinante-lang.org"
-summary="A small language and framework for creative coding sketches"
+summary="Small language and framework for creative coding sketches"
 
 # the checksum of a download, empty when the sums have none
 sum_of() { awk -v f="$1" '$2 == f || $2 == "*" f { print $1; exit }' "$sums"; }
@@ -40,8 +40,8 @@ class Roci < Formula
   depends_on arch: :arm64
   depends_on :macos
 
-  # The download is a folder with bin/roci, the libraries it carries in lib and the source a compiled sketch is built from in
-  # share/rocinante; roci finds them beside its own bin folder, so the whole folder is kept together.
+  # The download is a folder: bin/roci, the libraries it carries in lib, and the source a compiled sketch is
+  # built from in share/rocinante. roci finds them beside its own bin folder, so it is kept together.
   def install
     libexec.install Dir["*"]
     bin.install_symlink libexec/"bin/roci"

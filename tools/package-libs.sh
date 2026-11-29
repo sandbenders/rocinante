@@ -107,7 +107,27 @@ if [ "$target" = linux ]; then
   exit 0
 fi
 
-[ -f "$lib/libSDL3.0.dylib" ] && [ -f "$lib/libSDL3_ttf.0.dylib" ] && { echo "$lib"; exit 0; }
+# A library made by cmake keeps the folder it was built in as a search path for the libraries it needs (SDL3_ttf's points at the
+# build of SDL3), which shows where this computer builds and, where that folder exists, makes the program load two copies of SDL3.
+# Every search path that is not relative to the library is taken out and the library's own folder is put in its place, which is
+# how SDL3_ttf finds SDL3 beside it. Changing a library takes its signature away, so it is signed again (ad hoc, as the rest are).
+tidy_rpaths() {
+  for dylib in "$lib/libSDL3.0.dylib" "$lib/libSDL3_ttf.0.dylib"; do
+    changed=no
+    for path in $(otool -l "$dylib" | awk '/cmd LC_RPATH/ {found=1} found && /path / {print $2; found=0}'); do
+      case "$path" in
+        @*) ;;
+        *) install_name_tool -delete_rpath "$path" "$dylib"; changed=yes ;;
+      esac
+    done
+    if [ "$dylib" != "$lib/libSDL3.0.dylib" ] && ! otool -l "$dylib" | grep -q 'path @loader_path '; then
+      install_name_tool -add_rpath @loader_path "$dylib"; changed=yes
+    fi
+    [ "$changed" = no ] || codesign --force --sign - "$dylib"
+  done
+}
+
+[ -f "$lib/libSDL3.0.dylib" ] && [ -f "$lib/libSDL3_ttf.0.dylib" ] && { tidy_rpaths; echo "$lib"; exit 0; }
 arch=$(uname -m)
 
 # SDL's release archive, in the folder the phones' build uses
@@ -150,4 +170,5 @@ if otool -L "$lib/libSDL3_ttf.0.dylib" | tail -n +2 | awk '{print $1}' | grep -v
   otool -L "$lib/libSDL3_ttf.0.dylib" >&2
   exit 1
 fi
+tidy_rpaths
 echo "$lib"
