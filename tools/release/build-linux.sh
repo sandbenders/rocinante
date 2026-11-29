@@ -14,3 +14,5 @@ cd /work
 git config --global --add safe.directory /work
 odin run build -- dist "$version"
 cp output/dist/rocinante-*.tar.gz output/dist/rocinante-*.tar.gz.sha256 /out/
+# the same download as a .deb, an .rpm and an Arch package
+sh /src/tools/release/linux-packages.sh "$version"

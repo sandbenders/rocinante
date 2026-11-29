@@ -97,8 +97,13 @@ jobs:
       - name: Load the build image
         if: steps.image.outputs.cache-hit == 'true'
         run: docker load -i image-cache/image.tar
-      - name: Make the download and try it
-        run: tools/release/linux-in-docker.sh "${GITHUB_REF_NAME#v}" "${{ matrix.arch }}"
+      - name: Make the download and the packages, and try them
+        env:
+          # who the packages name as their packager: a repository variable ("Name <address>"), set in Settings, Secrets and variables
+          ROCI_MAINTAINER: ${{ vars.ROCI_MAINTAINER }}
+        run: |
+          test -n "$ROCI_MAINTAINER" || { echo "::error::set the repository variable ROCI_MAINTAINER to the packager, as: Name <address>"; exit 1; }
+          tools/release/linux-in-docker.sh "${GITHUB_REF_NAME#v}" "${{ matrix.arch }}"
       - name: Keep the build image
         if: always() && steps.image.outputs.cache-hit != 'true'
         run: |
@@ -116,6 +121,9 @@ jobs:
           if-no-files-found: error
           path: |
             output/dist-linux-${{ matrix.arch }}/*.tar.gz
+            output/dist-linux-${{ matrix.arch }}/*.deb
+            output/dist-linux-${{ matrix.arch }}/*.rpm
+            output/dist-linux-${{ matrix.arch }}/*.pkg.tar.zst
             output/dist-linux-${{ matrix.arch }}/*.sha256
 
   publish:
@@ -132,7 +140,7 @@ jobs:
         run: |
           version="${GITHUB_REF_NAME#v}"
           mkdir -p release
-          cp downloads/*.tar.gz downloads/*.zip downloads/*.exe release/ 2>/dev/null || true
+          cp downloads/*.tar.gz downloads/*.zip downloads/*.exe downloads/*.deb downloads/*.rpm downloads/*.pkg.tar.zst release/ 2>/dev/null || true
           (cd release && sha256sum * > SHA256SUMS)
           sed "s/@VERSION@/$version/" tools/install.sh > release/install.sh
           tools/release/manifests.sh "$version" release/SHA256SUMS release/packages
@@ -144,7 +152,7 @@ jobs:
           case "$GITHUB_REF_NAME" in *-alpha* | *-beta*) flags="--prerelease" ;; esac
           tar -czf package-manager-files.tar.gz -C release packages
           set -- release/SHA256SUMS release/install.sh package-manager-files.tar.gz
-          for file in release/*.tar.gz release/*.zip release/*.exe; do
+          for file in release/*.tar.gz release/*.zip release/*.exe release/*.deb release/*.rpm release/*.pkg.tar.zst; do
             [ -f "$file" ] && set -- "$@" "$file"
           done
           gh release create "$GITHUB_REF_NAME" --title "rocinante ${GITHUB_REF_NAME#v}" --generate-notes $flags "$@"
