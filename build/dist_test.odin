@@ -6,6 +6,8 @@ import "core:slice"
 import "core:strings"
 import "core:testing"
 
+import "../roci/install"
+
 @(test)
 test_a_download_is_named_by_version_system_and_processor :: proc(t: ^testing.T) {
 	testing.expect_value(t, dist_name("2026.1.0-alpha", "macos", "arm64"), "rocinante-2026.1.0-alpha-macos-arm64")
@@ -212,4 +214,31 @@ test_the_package_that_owns_a_file_is_named_without_its_version_on_openbsd :: pro
 	}
 	testing.expect_value(t, dist_bsd_packages_file("openbsd"), "openbsd-packages.txt")
 	testing.expect_value(t, dist_bsd_packages_file("freebsd"), "freebsd-packages.txt")
+}
+
+@(test)
+test_the_windows_installer_is_named_beside_the_zip_and_carries_roci_as_a_command :: proc(t: ^testing.T) {
+	testing.expect_value(t, dist_setup_name("rocinante-2026.1.0-alpha-windows-amd64"), "rocinante-2026.1.0-alpha-windows-amd64-setup.exe")
+	app := dist_setup_app("2026.1.0-alpha", 2049)
+	testing.expect_value(t, app.version, "2026.1.0-alpha")
+	testing.expect_value(t, app.size_kb, 3)
+	testing.expect_value(t, app.command, "bin")
+	testing.expect_value(t, app.executable, "roci.exe")
+	_, ok := install.read_ini(install.write_ini(app, context.temp_allocator), context.temp_allocator)
+	testing.expect(t, ok, "the installer reads what dist writes")
+	for library in DIST_WINDOWS_LIBRARIES {
+		testing.expect(t, strings.has_prefix(library[0], "vendor/sdl3/") && strings.has_suffix(library[1], ".dll"))
+	}
+}
+
+@(test)
+test_a_checksum_line_is_written_as_shasum_writes_it :: proc(t: ^testing.T) {
+	testing.expect_value(t, dist_sha256_line(transmute([]byte)string("abc"), "a.zip"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad  a.zip\n")
+	testing.expect_value(t, dist_sha256_line(nil, "empty"), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  empty\n")
+}
+
+@(test)
+test_the_installer_resource_names_its_manifest_with_backslashes_escaped :: proc(t: ^testing.T) {
+	testing.expect_value(t, dist_setup_rc(`C:\work\setup.manifest`), "#pragma code_page(65001)\n1 24 \"" + `C:\\work\\setup.manifest` + "\"\n")
+	testing.expect(t, strings.contains(install.SETUP_MANIFEST, `level="requireAdministrator"`))
 }

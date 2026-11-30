@@ -10,7 +10,8 @@
 //                                `roci examples` copies to the person's home folder
 //
 // `roci` looks for `share/rocinante` beside its own `bin` folder, so `roci run` needs nothing installed and packaging needs only
-// Odin and the system's own tools. Made for macOS, Linux, FreeBSD and OpenBSD so far; Windows says so.
+// Odin and the system's own tools. On Windows the program is `bin/roci.exe` with its two libraries beside it, there is no `lib`,
+// and the folder is zipped and put in an installer (dist_windows_parts.odin).
 package build
 
 import "core:fmt"
@@ -100,8 +101,8 @@ dist_foreign_dependencies :: proc(otool_output: string, allocator := context.tem
 }
 
 dist :: proc(version: string) -> bool {
-	when ODIN_OS != .Darwin && ODIN_OS != .Linux && ODIN_OS != .FreeBSD && ODIN_OS != .OpenBSD {
-		fmt.eprintfln("%s", term.err("dist: only the Mac's, Linux's, FreeBSD's and OpenBSD's downloads are made so far; this system's comes next", .Bold_Red))
+	when ODIN_OS != .Darwin && ODIN_OS != .Linux && ODIN_OS != .FreeBSD && ODIN_OS != .OpenBSD && ODIN_OS != .Windows {
+		fmt.eprintfln("%s", term.err("dist: downloads are made on macOS, Linux, FreeBSD, OpenBSD and Windows; this system has none", .Bold_Red))
 		return false
 	}
 	if !check_odin() || !check_ui() || !check_accesskit() || !check_sound() || !check_net() || !check_physics() {
@@ -110,13 +111,16 @@ dist :: proc(version: string) -> bool {
 	name := dist_name(version, dist_system(), dist_arch())
 	root := fmt.tprintf("%s/%s", DIST_OUT, name)
 	os.remove_all(root)
-	// a FreeBSD download carries no libraries: the computer's packages hold them
-	folders := []string{"bin", "share/rocinante"} when ODIN_OS == .FreeBSD else []string{"bin", "lib", "share/rocinante"}
+	// a FreeBSD download carries no libraries (the computer's packages hold them), and a Windows one keeps them beside roci.exe
+	folders := []string{"bin", "share/rocinante"} when ODIN_OS == .FreeBSD || ODIN_OS == .Windows else []string{"bin", "lib", "share/rocinante"}
 	for sub in folders {
 		if err := os.make_directory_all(fmt.tprintf("%s/%s", root, sub)); err != nil {
 			fmt.eprintfln("%s", term.err(fmt.tprintf("dist: cannot make %s/%s: %v", root, sub, err), .Bold_Red))
 			return false
 		}
+	}
+	when ODIN_OS == .Windows {
+		return dist_program(root) && dist_source(root) && dist_archive_windows(name, version)
 	}
 	return dist_libraries(root) && dist_program(root) && dist_source(root) && dist_archive(name)
 }
@@ -150,6 +154,8 @@ dist_program :: proc(root: string) -> bool {
 		return dist_program_freebsd(root)
 	} else when ODIN_OS == .OpenBSD {
 		return dist_program_openbsd(root)
+	} else when ODIN_OS == .Windows {
+		return dist_program_windows(root)
 	} else {
 		return dist_program_linux(root)
 	}
@@ -320,6 +326,8 @@ dist_platform_libraries :: proc(root, share: string) -> bool {
 		return dist_mac_libraries(share)
 	} else when ODIN_OS == .FreeBSD {
 		return true // the computer's packages hold them
+	} else when ODIN_OS == .Windows {
+		return true // the fetched Odin has SDL3's import libraries, and Windows compiles shaders itself
 	} else {
 		return dist_linux_libraries(root, share)
 	}
