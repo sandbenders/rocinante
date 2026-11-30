@@ -6,8 +6,8 @@
 # OpenBSD, and for now Windows) are built by hand on those computers and added to the release with `gh release upload`.
 # The tag is `vYYYY.MINOR.MICRO[-stage]`; a stage (alpha, beta) makes the release a pre-release.
 #
-# Run by hand (Actions, release, Run workflow) it makes only the FreeBSD download and package in a virtual machine, for the version
-# typed in, and keeps them as the run's artifact: no release is made, so this is how that job is tried on a fork or before a tag.
+# Run by hand (Actions, release, Run workflow) every job makes its download (and packages) for the version typed in and keeps them as
+# the run's artifacts, with the BSD jobs in virtual machines: no release is made, so this is how they are tried on a fork or before a tag.
 name: release
 
 on:
@@ -16,7 +16,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version for the FreeBSD download and package (a trial: nothing is published)'
+        description: 'Version of the downloads and packages of every system (a trial: nothing is published)'
         default: '2026.1.0-alpha'
         required: true
 
@@ -25,8 +25,9 @@ permissions:
 
 jobs:
   macos:
-    if: ${{ github.event_name == 'push' }}
     runs-on: macos-15 # Apple silicon, pinned (GitHub's table of runners lists macos-15 and macos-26 for arm64)
+    env:
+      VERSION: ${{ inputs.version || github.ref_name }} # the tag, or the version typed in a hand run
     steps:
       - uses: actions/checkout@v7
       - name: Install what the build needs
@@ -46,12 +47,12 @@ jobs:
           odin version
           odin run build -- ci --fast
       - name: Make the download
-        run: odin run build -- dist "${GITHUB_REF_NAME#v}"
+        run: odin run build -- dist "${VERSION#v}"
       - name: Try the download from an unpacked copy
         # the program of a fresh folder, with a PATH that has neither Homebrew nor this checkout: it must install through install.sh,
         # say what it needs, read a sketch, and find and check with the pinned Odin that it fetches itself
         run: |
-          version="${GITHUB_REF_NAME#v}"
+          version="${VERSION#v}"
           archive="output/dist/rocinante-$version-macos-arm64.tar.gz"
           trial=$(mktemp -d)
           cp "$archive" "$trial/"
@@ -86,7 +87,6 @@ jobs:
   linux:
     # Linux for both processors, each built on its own runner in Debian 12 (glibc 2.36, so the download runs on Debian 12 and newer,
     # Ubuntu 24.04 and newer and Fedora 37 and newer) and tried in a clean Debian 12 container with nothing of rocinante in it
-    if: ${{ github.event_name == 'push' }}
     strategy:
       matrix:
         include:
@@ -95,6 +95,8 @@ jobs:
           - runner: ubuntu-24.04-arm
             arch: arm64
     runs-on: ${{ matrix.runner }}
+    env:
+      VERSION: ${{ inputs.version || github.ref_name }}
     steps:
       - uses: actions/checkout@v7
       # The image takes about half an hour to build (SDL3, SDL_ttf, SPIRV-Cross and shaderc from source), so it is kept between
@@ -111,10 +113,10 @@ jobs:
       - name: Make the download and the packages, and try them
         env:
           # who the packages name as their packager: a repository variable ("Name <address>"), set in Settings, Secrets and variables
-          ROCI_MAINTAINER: ${{ vars.ROCI_MAINTAINER }}
+          ROCI_MAINTAINER: ${{ vars.ROCI_MAINTAINER || (github.event_name == 'workflow_dispatch' && 'Trial <trial@example.invalid>') || '' }}
         run: |
           test -n "$ROCI_MAINTAINER" || { echo "::error::set the repository variable ROCI_MAINTAINER to the packager, as: Name <address>"; exit 1; }
-          tools/release/linux-in-docker.sh "${GITHUB_REF_NAME#v}" "${{ matrix.arch }}"
+          tools/release/linux-in-docker.sh "${VERSION#v}" "${{ matrix.arch }}"
       - name: Keep the build image
         if: always() && steps.image.outputs.cache-hit != 'true'
         run: |
@@ -200,9 +202,12 @@ jobs:
           path: out/*
 
   openbsd:
-    if: ${{ github.event_name == 'push' && vars.RELEASE_OPENBSD == 'true' }}
+    # on a tag when RELEASE_OPENBSD is true; run by hand, always, for the version typed in
+    if: ${{ github.event_name == 'workflow_dispatch' || vars.RELEASE_OPENBSD == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 180
+    env:
+      VERSION: ${{ inputs.version || github.ref_name }}
     steps:
       - uses: actions/checkout@v7
       - name: Read the pinned Odin
@@ -213,21 +218,31 @@ jobs:
           release: '8.0'
           mem: 8192
           sync: rsync
-          envs: 'ROCI_ODIN ROCI_TRIAL_NO_PICTURE'
+          envs: 'VERSION ROCI_MAINTAINER ROCI_ODIN ROCI_TRIAL_NO_PICTURE'
           cache-after-prepare: true
           prepare: |
             # the pinned Odin is ${{ steps.odin.outputs.pin }}; OpenBSD has no package or archive of it, so it is built from its tag
-            pkg_add git gmake bash curl rsync cmake ninja rust llvm%19 sdl3 shaderc spirv-cross
+            # a download from a mirror can stall or fail, so the install is tried again, three times at most (OpenBSD has no timeout command)
+            n=0
+            until pkg_add git gmake bash curl rsync cmake ninja rust llvm%19 sdl3 shaderc spirv-cross; do
+              n=$((n + 1))
+              [ "$n" -lt 3 ] || { echo "pkg_add failed three times" >&2; exit 1; }
+              echo "pkg_add failed, try $((n + 1)) of 3"
+            done
             git clone --depth 1 --branch "${{ steps.odin.outputs.pin }}" https://github.com/odin-lang/Odin "$HOME/odin-src"
             # OpenBSD 7.8 and later need the fix of Odin's master that the pinned release lacks (tools/odin-openbsd-8.patch; left out once the source has it)
             git -C "$HOME/odin-src" apply --reverse --check "$PWD/tools/odin-openbsd-8.patch" 2> /dev/null || git -C "$HOME/odin-src" apply "$PWD/tools/odin-openbsd-8.patch"
             (cd "$HOME/odin-src" && LLVM_CONFIG="$(ls /usr/local/bin/llvm-config* | head -n 1)" gmake release-native)
           run: |
-            sh tools/release/build-bsd.sh "${GITHUB_REF_NAME#v}"
+            sh tools/release/build-bsd.sh "${VERSION#v}"
             # the download as a person would install it; the machine has no graphics card or software Vulkan (OpenBSD has none), so nothing is drawn
             ROCI_ODIN="$HOME/odin-src"; export ROCI_ODIN
             ROCI_TRIAL_NO_PICTURE=1; export ROCI_TRIAL_NO_PICTURE
-            sh tools/release/try-bsd.sh "${GITHUB_REF_NAME#v}" out
+            sh tools/release/try-bsd.sh "${VERSION#v}" out
+            # the package of roci itself for pkg_add, made from that download (the packager is the repository variable ROCI_MAINTAINER)
+            sh tools/release/openbsd-package.sh "${VERSION#v}" out
+        env:
+          ROCI_MAINTAINER: ${{ vars.ROCI_MAINTAINER || (github.event_name == 'workflow_dispatch' && 'Trial <trial@example.invalid>') || '' }}
       - uses: actions/upload-artifact@v7
         with:
           name: download-openbsd-amd64
@@ -250,7 +265,7 @@ jobs:
         run: |
           version="${GITHUB_REF_NAME#v}"
           mkdir -p release
-          cp downloads/*.tar.gz downloads/*.zip downloads/*.exe downloads/*.deb downloads/*.rpm downloads/*.pkg.tar.zst downloads/*.pkg release/ 2>/dev/null || true
+          cp downloads/*.tar.gz downloads/*.zip downloads/*.exe downloads/*.deb downloads/*.rpm downloads/*.pkg.tar.zst downloads/*.pkg downloads/*.tgz release/ 2>/dev/null || true
           (cd release && sha256sum * > SHA256SUMS)
           sed "s/@VERSION@/$version/" tools/install.sh > release/install.sh
           tools/release/manifests.sh "$version" release/SHA256SUMS release/packages
@@ -262,7 +277,7 @@ jobs:
           case "$GITHUB_REF_NAME" in *-alpha* | *-beta*) flags="--prerelease" ;; esac
           tar -czf package-manager-files.tar.gz -C release packages
           set -- release/SHA256SUMS release/install.sh package-manager-files.tar.gz
-          for file in release/*.tar.gz release/*.zip release/*.exe release/*.deb release/*.rpm release/*.pkg.tar.zst release/*.pkg; do
+          for file in release/*.tar.gz release/*.zip release/*.exe release/*.deb release/*.rpm release/*.pkg.tar.zst release/*.pkg release/*.tgz; do
             [ -f "$file" ] && set -- "$@" "$file"
           done
           gh release create "$GITHUB_REF_NAME" --title "rocinante ${GITHUB_REF_NAME#v}" --generate-notes $flags "$@"
