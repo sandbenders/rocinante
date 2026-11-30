@@ -99,6 +99,7 @@ The phone scripts need SDL 3.4.18 built for the phone, which is not in the repos
 **The code map** (the invariants, traps and why of every package: read the entry of a package before changing it) is `§4.13` in `docs/design.md`. The packages are `roci` (the public API and C ABI), `roci/maths`, `roci/registry` (the data the language is made from), `roci/lang` (front end, no GPU), `roci/interp`, `roci/gfx` (drawing, no GPU), `roci/platform` (SDL), `roci/audio`, `roci/ui`, `roci/collide`, `roci/geom`, `roci/folder`, `roci/osc`, `roci/toml`, `roci/install`, `cli`, `vendor/` (our own bindings and the sound decoders) and `tools/` (the site, the header, the generators). A new package updates that section and `TEST_PACKAGES` in the same commit.
 
 **Shell and tool gotchas** (these have all cost time):
+
 - Fabrizio's `ls` is an alias for `eza` and adds colour codes, so scripts and anything piped must use `command ls`. Use `rg`, not `grep`, in anything written for him; portable scripts that contributors run (hooks, CI) use POSIX tools.
 - macOS has no `timeout`, and BSD `sed` (macOS, FreeBSD, OpenBSD) needs `-i ''`. A replacement holding backticks does not survive `sed` in a shell variable: splice the line with `head` and `tail`, or use the edit tool.
 - **macOS and lavapipe** (checked 2026-11-05, macOS 26, Apple silicon): `brew install mesa` builds Mesa's software Vulkan (`swrast`, which is lavapipe) and puts its manifest in `/opt/homebrew/share/vulkan/icd.d/lvp_icd.aarch64.json`; the golden step of `ci` finds it there and tells SDL where Homebrew's Vulkan loader is (`SDL_VULKAN_LIBRARY`, because macOS does not look in `/opt/homebrew/lib`), and every reference matched to 0 pixels off against the Linux ones, so references may be drawn on a Mac too. By hand: `VK_DRIVER_FILES=/opt/homebrew/share/vulkan/icd.d/lvp_icd.aarch64.json SDL_VIDEODRIVER=offscreen SDL_VULKAN_LIBRARY=/opt/homebrew/lib/libvulkan.1.dylib odin run tests/golden`. The `kosmickrisp` manifest beside it is Vulkan on Metal, a real GPU, and is not used.
@@ -286,7 +287,7 @@ Package boundaries can change; record the change here.
 **Where the sections of `docs/design.md` are** (section numbers are global; this file is §1 to §4.2 and §7 to §12):
 
 | § | Topic |
-|---|---|
+| --- | --- |
 | 4.3 | rendering: commands, shaders, text, pictures, pixels, export, vector tessellation, 3D |
 | 4.4, 4.5 | threads; windows and messaging |
 | 4.6 | audio: files and formats, analysis, instruments, MIDI, OSC, effects, recording |
@@ -327,11 +328,11 @@ Packaging notes:
 - **iOS**: App Store distribution requires a Mac with full Xcode and an Apple Developer Program account. `roci package ios` drives Odin and Xcode's command-line tools, and runs on macOS only; there is no hand-off to another machine.
 - **Android**: `roci` fetches and manages the SDK, the NDK and a JDK (Temurin 21) on first use and keeps the signing keystore out of the user's way. It can package from macOS, Linux x86-64 and Windows hosts only, because Google's NDK has no other hosts (§4.7).
 - **FreeBSD**: `roci package` uses the `odin-lang` package (port `lang/odin`) when it is the pinned Odin, and builds the pinned release from source otherwise (decided 2026-10-30, §4.7). Produce a package of the sketch; later, a port of `roci` itself (named `roci`, because `sysutils/rocinante` is another project's port) (`poudriere bulk -t`).
-- **OpenBSD** (decided 2026-11-01): Odin has neither an archive nor a package there, so `roci package` builds the pinned release from Odin's source tag into its cache, as FreeBSD does when its package is another version (`gmake release-native` with the `llvm%19` package's `llvm-config`, the recipe Fabrizio used for the first OpenBSD run).
+- **OpenBSD** (decided 2026-11-01): Odin has neither an archive nor a package there, so `roci package` builds the pinned release from Odin's source tag into its cache, as FreeBSD does when its package is another version (`gmake release-native` with the `llvm` package's `llvm-config`, the recipe Fabrizio used for the first OpenBSD run).
 - **Hosts and targets** (decided 2026-10-25). Sketches are written, run and packaged on FreeBSD, Linux, macOS, OpenBSD and Windows computers; iOS and Android are targets only. A target can be packaged only on the hosts below. **There is no cross-compilation between desktop systems** (decided 2026-10-25): each desktop system packages for itself. Odin on macOS can cross-build for Intel Macs, can cross-link Windows only with a Windows SDK root and `lld`, and does not link Linux or FreeBSD at all (checked with `dev-2026-10`), and building for macOS needs Apple's SDK and tools on a Mac. The more useful route to artefacts for systems you do not own is to run `roci package` on a machine of that system, such as a CI runner.
 
   | Target | Can be packaged on | Why |
-  |---|---|---|
+  | --- | --- | --- |
   | `linux` | Linux | built with the host's clang and linker (§4.7) |
   | `freebsd` | FreeBSD | the same |
   | `openbsd` | OpenBSD | the same |
@@ -363,7 +364,9 @@ What each one built, its measurements and findings, and how it met its exit are 
 **Phase 5, sound** (done 2026-11-15): sound files decoded whole or, past 30 seconds, streamed from the disk or memory with a buffer size per sound; `level`, `bands` and `mic`; instruments (`synth`) with an envelope and SoundFonts; sixteen effects; MIDI in and out (our own backends on every desktop system); OSC; and recording what plays to a file (`record speakers "take.wav"`, WAV by rocinante, the other formats through the user's ffmpeg); all in the C API too. Exit met: a MIDI controller drives an audio-visual sketch, about 8.7 ms from a key to its sound on Linux (measured, in `docs/phases.md`). All of it is our own code over miniaudio's decoders; `vendor:portmidi` was turned down. Carried on: MIDI, the microphone and recording on the phones (Phase 8; their sound plays), and checking by hand what could not be run here (WinMM and the BSDs' MIDI out, the Windows AAC decoder). Afterwards (2026-11-16): AIFF, Opus and AAC files and the whole SoundFont filter, LFO and modulator set.
 
 ### Phase 6: The world outside
+
 Taken in this order (decided 2026-11-16):
+
 1. Gamepads, joysticks, actions and the `controls` widget (§5.12): they sit on SDL3, which we already use, and they feed the exit game sketch.
 2. Files and data formats, dialogs, network.
 3. Webcam, video playback and recording (§4.11).
@@ -371,10 +374,13 @@ Taken in this order (decided 2026-11-16):
 5. 2D physics on Box2D v3 worlds (§5.13). Built 2026-11-28 (`simulate`, `fixed`, `no simulate`, `gravity`, `kick`, body fields, interpreter, compiler and C, `examples/pachinko`); `link` (hinge, rod, spring, weld, wheel, slider; limits and motors), `examples/car`, the `hit` field (how hard a shape hit something, for sounds and sparks) and outlines (`points`, concave too, `examples/tumble`) and zones (`sensor: true` with `on enter zone things` and `on leave zone things`, `visitor` the shape that crossed) since 2026-11-28; checked on this Mac and, with `examples/car` compiled and put on it, the Pixel 9 (2026-11-28: it rests on its wheel links); untried: Windows, an iPhone.
 6. The LiteRT spike (open question 1).
 7. Machine learning (§4.10): LiteRT bindings, `predict`, the built-in tasks and their chosen models, `roci add` conversion, `roci doctor ml`.
+
 - **Exit**: an installation-style sketch (camera in, OSC out, UI control window, runs for 24 hours without leaks); a webcam sketch driven by `hands` at full frame rate on all seven platforms; a game-style sketch played with two different gamepads, remapped by a player through `controls`.
 
 ### Phase 7: The compiler
+
 **Started 2026-11-19**: `roci/codegen`, `roci/rt` and `roci run --compile` cover numbers, vectors, colours, text, lists, records, the control statements, taught verbs, `draw`, `every`, `on key` and `on mouse`, shapes, style and maths (scenes, messages between windows, the events of MIDI, OSC, UDP, TCP and web sockets and their verbs were added after; what is left is in `docs/design.md`'s code map); the equivalence suite compiles `tests/compile/*.roci` and compares what they print with the interpreter (`roci/builds`), and the golden harness compiles seven examples and judges their pictures against the interpreter's references. all 92 examples compile, byte-identical to the interpreted pictures (values of mixed kinds are boxes: `docs/design.md`'s code map entry for `roci/codegen`).
+
 - `codegen`: typed IR → readable Odin source, built with the user's Odin together with the core, on all four desktop OSes.
 - Lists of same-shaped records as contiguous arrays (or `#soa`); vector maths as Odin array programming; boxed fallback as tagged unions. The optimisation passes of §4.7 (blocks as plain loops, construction in place, bounds-check elimination, frame-local values on the stack or the arena) run here.
 - Source mapping from packaged sketches back to `.roci` lines (§4.7).
@@ -385,6 +391,7 @@ Taken in this order (decided 2026-11-16):
 - **Measured 2026-11-19** (Apple M4 Pro, headless, so the CPU's share of a frame; 100,000 records, each moved, tested against the window's edges and drawn as a circle): interpreted 20.8 ms a frame with the passes on and 24.2 ms with them off; compiled 4.9 ms either way (the code generator does not read the passes' marks, since Odin does the work they exist for). `roci doctor` now says which targets this computer can build and which tools compiling a sketch lacks (`cli/doctor.odin`); packaging build times, source mapping into packaged sketches and the other desktop systems wait for Phase 8 and the release checklist.
 
 ### Phase 8: Packaging
+
 - `roci package` for all seven targets (generate, build, bundle, sign where needed); `roci doctor` for every target.
   - **Linux next (2026-11-21):** `roci package linux` makes a `.tar.gz`, a `.deb`, an RPM (2026-11-22), an Arch package and an AppImage (`--format`), tried in a container; see the code map entry in `docs/design.md` for what was and was not tried.
   - **FreeBSD (2026-11-22):** `roci package freebsd` makes a `.pkg` (written by `roci` in `pkg create`'s format) and a `.tar.gz`, depending on the ports' libraries instead of carrying any; installed with `pkg add` and working with its icons and command (Fabrizio, 2026-11-22); another release and arm64 are untried (`docs/design.md` code map). Windows, Android and iOS are next.
@@ -402,6 +409,7 @@ Taken in this order (decided 2026-11-16):
 - **Exit**: the same sketch file packaged and installed on all seven platforms by someone other than Fabrizio, following only the docs, starting from a machine with nothing installed except what `roci doctor` asked for.
 
 ### Phase 9: Community and tooling
+
 - Language server (diagnostics and inferred-type hovers reuse the checker), syntax highlighting for nvim, Helix, VS Code and Zed.
 - Documentation site where every verb has a runnable example (started for the alpha, 2026-10-30: `site/`, `tools/site`, `odin run build -- docs`; Phase 9 adds search, versions per release and the language server's hovers from the same data).
 - Nature of Code and Generative Design example ports.
@@ -632,7 +640,7 @@ Decide these with Fabrizio; move each to "Decided" with the date.
 4. The accessible canvas (planned for Phase 3 and not done there; still to be placed): scene descriptions built from the command records (§4.3), a `describe "…"` verb, a live region that updates only when the scene changes, and colour-contrast checks, extending §4.8 from widgets to the canvas (p5.js does this with `describe` and `textOutput`, §12).
 5. Libraries and `sketch.toml` (Phase 9): whether a library keeps its version in the same file, so `roci update` can say "flocking 1.2.0 to 1.3.0" (§4.9).
 6. Teaching profiles (Phase 9): lint settings over one stable language, not Hedy-style levels where commands change.
-8. **Window settings still not offered** (read from `vendor:sdl3`'s `WindowFlag` and `SDL_SetWindow*` procedures, 3.4.2 bindings): `transparent` (SDL's GPU API refuses to claim a transparent window, "The GPU API doesn't support transparent windows", checked 2026-10-28 on Metal; other systems untried), `UTILITY`, `TOOLTIP` and `POPUP_MENU` (they need a parent and belong with the UI work), `SetWindowIcon` (with packaging) and `FILL_DOCUMENT` (web). `HIGH_PIXEL_DENSITY` is always asked for. Caveats for the ones that are offered: some are only requests on Wayland and tiling window managers (position, topmost, borderless), and the phones ignore most of them (§7).
+7. **Window settings still not offered** (read from `vendor:sdl3`'s `WindowFlag` and `SDL_SetWindow*` procedures, 3.4.2 bindings): `transparent` (SDL's GPU API refuses to claim a transparent window, "The GPU API doesn't support transparent windows", checked 2026-10-28 on Metal; other systems untried), `UTILITY`, `TOOLTIP` and `POPUP_MENU` (they need a parent and belong with the UI work), `SetWindowIcon` (with packaging) and `FILL_DOCUMENT` (web). `HIGH_PIXEL_DENSITY` is always asked for. Caveats for the ones that are offered: some are only requests on Wayland and tiling window managers (position, topmost, borderless), and the phones ignore most of them (§7).
 
 ---
 
@@ -691,66 +699,66 @@ Decide these with Fabrizio; move each to "Decided" with the date.
 
 ## 12. References
 
-- Odin FAQ (design rationale for §5.2; MSVC on Windows): https://odin-lang.org/docs/faq/
-- Odin install guide (per-OS toolchain requirements): https://odin-lang.org/docs/install/
-- Odin vendor library collection: https://pkg.odin-lang.org/vendor/
-- Odin releases: https://github.com/odin-lang/Odin/releases
-- FreeBSD port lang/odin: https://freshports.org/lang/odin
-- SDL3 GPU API: https://wiki.libsdl.org/SDL3/CategoryGPU
-- SDL_shadercross: https://github.com/libsdl-org/SDL_shadercross
-- SDL3_ttf GPU text engine: https://wiki.libsdl.org/SDL3_ttf/TTF_CreateGPUTextEngine
-- SDL3 text input: https://wiki.libsdl.org/SDL3/SDL_StartTextInput and https://wiki.libsdl.org/SDL3/SDL_StartTextInputWithProperties
-- Dear ImGui SDL_GPU backend (`imgui_impl_sdlgpu3`): https://flutter.googlesource.com/third_party/imgui/+/refs/heads/master/backends/imgui_impl_sdlgpu3.cpp
-- dear_bindings (C API and JSON metadata for Dear ImGui): https://github.com/dearimgui/dear_bindings
-- AccessKit (platform adapters): https://github.com/AccessKit/accesskit
-- accesskit-c (C bindings): https://github.com/AccessKit/accesskit-c
-- Accessible immediate-mode GUIs (discussion of Dear ImGui and AccessKit): https://ziggit.dev/t/accessible-immediate-mode-guis/12210
-- miniaudio (public domain or MIT-0; built-in decoders): https://github.com/mackron/miniaudio and https://miniaud.io/docs/manual/index.html
-- Processing reference: https://processing.org/reference
-- openFrameworks reference: https://openframeworks.cc/documentation/
-- Cinder documentation: https://libcinder.org/docs/
-- CSS Color 4, named colours (colour names in §5.9): https://www.w3.org/TR/css-color-4/#named-colors
-- cargo new / cargo init (model for `roci new` / `roci init`): https://doc.rust-lang.org/cargo/commands/cargo-new.html
-- Git LFS (`git lfs install`, `git lfs track`, `.gitattributes`): https://git-lfs.com/
-- gofmt's style (model for `roci fmt`): https://go.dev/blog/gofmt
-- Brian Harvey, Computer Science Logo Style vol. 1 ch. 2 (fixed arity, optional parentheses for readability): https://people.eecs.berkeley.edu/~bh/v1ch2/proced.html
-- NetLogo Programming Guide (reporters bind tighter than arithmetic): https://docs.netlogo.org/programming.html
-- Rebol, math precedence (operators before functions, "a source of programming errors"): https://www.rebol.com/r3/docs/concepts/math-precedence.html
-- Inform 7, "a random number from 2 to 5" (range phrase closed by connecting words): https://ganelson.github.io/inform-website/book/WI_8_18.html
-- Stefik & Siebert (2013), An Empirical Investigation into Programming Language Syntax: https://www.vidarholen.net/~vidar/An_Empirical_Investigation_into_Programming_Language_Syntax.pdf
-- Elm, Compiler Errors for Humans: https://elm-lang.org/news/compiler-errors-for-humans
-- Cook, "AppleScript" (HOPL III, 2007; why naturalistic syntax is hard to write and diagnose): https://pdos.csail.mit.edu/6.828/2007/readings/applescript.pdf
-- Solomon, Harvey, Kahn et al., "History of Logo" (HOPL IV, 2020; Logo's parsing, scope and sigil traps): https://people.eecs.berkeley.edu/~bh/HOPL.pdf
-- Victor, "Learnable Programming" (hidden state in Processing, the turtle): https://worrydream.com/LearnableProgramming/
-- Hermans, "Gradual Programming in Hedy: A First User Study" (2021; errors read aloud): https://www.hedy.org/research/Gradual_Programming_in_Hedy_A_First_User_Study_2021.pdf
-- Swidan and Hermans, "A Framework for the Localization of Programming Languages" (SPLASH-E 2023): https://www.hedy.org/research/A_Framework_for_the_Localization_of_Programming_Languages_2023.pdf
-- Becker et al., compiler error messages considered unhelpful (summary): https://neverworkintheory.org/2021/09/02/compiler-error-messages-considered-unhelpful.html
-- Sam Aaron, live coding in education (Sonic Pi: a loop that never waits is an error): https://sonic-pi.net/files/articles/Live-Coding-Education.pdf
-- Schanzer, Bahram and Krishnamurthi, accessible AST-based programming: https://cs.brown.edu/~sk/Publications/Papers/Published/sbk-accessible-ast-blocks/paper.pdf
-- p5.js web accessibility (`describe`, `textOutput`): https://p5js.org/contribute/web_accessibility/
-- Odin newsletter 2026 Q1 (`#must_tail`, `"preserve/none"`): https://odin-lang.org/news/newsletter-2026-q1/
-- Android app versioning (`versionCode`, `versionName`): https://developer.android.com/studio/publish/versioning
-- Windows VERSIONINFO resource: https://learn.microsoft.com/en-us/windows/win32/menurc/versioninfo-resource
-- Apple App Review Guidelines (2.5.2): https://developer.apple.com/app-store/review/guidelines/
-- nannou (prior art, built on Bevy): https://github.com/nannou-org/nannou
-- LiteRT (runtime, platforms, accelerators, LiteRT Torch converter): https://github.com/google-ai-edge/LiteRT
-- LiteRT C APIs (`tflite/c/c_api.h` classic, `litert/c/` newer; the old `tensorflow/lite/c/` path is gone): https://github.com/google-ai-edge/LiteRT
-- LiteRT, JAX models (`jax2tf`, then the TFLite converter): https://developers.google.com/edge/litert/conversion/jax/overview
-- ONNX Runtime FreeBSD port (fallback candidate): https://www.freshports.org/misc/onnxruntime/
-- ExecuTorch desktop platforms (open question 2): https://docs.pytorch.org/executorch/1.1/desktop-section.html
-- ml5.js (model for the built-in ML tasks): https://docs.ml5js.org/
-- SDL3 gamepad API (mappings, positional buttons, labels, rumble): https://wiki.libsdl.org/SDL3/CategoryGamepad
-- SDL3 gamepad buttons (`SDL_GamepadButton`, names mapped in §5.12): https://wiki.libsdl.org/SDL3/SDL_GamepadButton
-- accesskit-c release workflow (published targets): https://github.com/AccessKit/accesskit-c/blob/main/.github/workflows/publish.yml
-- Box3D (3D sibling of Box2D, MIT; 3D physics on the roadmap): https://github.com/erincatto/box3d
-- F# type providers (model for JSON shapes in §5.3): https://learn.microsoft.com/en-us/dotnet/fsharp/tutorials/type-providers/
-- dav1d (AV1 decoder, BSD-2-Clause): https://code.videolan.org/videolan/dav1d
-- libvpx (VP8/VP9, BSD-3-Clause): https://github.com/webmproject/libvpx
-- pl_mpeg (MPEG-1, MIT): https://github.com/phoboslab/pl_mpeg
-- OpenType `OS/2` table, `fsType` embedding bits (font licence check in §4.9): https://learn.microsoft.com/en-us/typography/opentype/spec/os2#fstype
-- Calendar Versioning (CalVer, segment names `YYYY`, `MINOR`, `MICRO`): https://calver.org/
-- Zero-Clause BSD (OSI): https://opensource.org/license/0BSD
-- GitLab CI job rules (`$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH`, merge request pipelines): https://docs.gitlab.com/ci/jobs/job_rules/
-- GitHub Actions, events that trigger workflows (push to branches and tags): https://docs.github.com/en/actions/writing-workflows/choosing-when-your-workflow-runs/events-that-trigger-workflows
-- Claude Code settings reference (`attribution`): https://code.claude.com/docs/en/settings-reference
-- Report that an empty `attribution.commit` didn't remove the trailer: https://claudeissues.com/issue/45137-attribution-commit-does-not-disable-co-authored-by-trailer
+- Odin FAQ (design rationale for §5.2; MSVC on Windows): <https://odin-lang.org/docs/faq/>
+- Odin install guide (per-OS toolchain requirements): <https://odin-lang.org/docs/install/>
+- Odin vendor library collection: <https://pkg.odin-lang.org/vendor/>
+- Odin releases: <https://github.com/odin-lang/Odin/releases>
+- FreeBSD port lang/odin: <https://freshports.org/lang/odin>
+- SDL3 GPU API: <https://wiki.libsdl.org/SDL3/CategoryGPU>
+- SDL_shadercross: <https://github.com/libsdl-org/SDL_shadercross>
+- SDL3_ttf GPU text engine: <https://wiki.libsdl.org/SDL3_ttf/TTF_CreateGPUTextEngine>
+- SDL3 text input: <https://wiki.libsdl.org/SDL3/SDL_StartTextInput> and <https://wiki.libsdl.org/SDL3/SDL_StartTextInputWithProperties>
+- Dear ImGui SDL_GPU backend (`imgui_impl_sdlgpu3`): <https://flutter.googlesource.com/third_party/imgui/+/refs/heads/master/backends/imgui_impl_sdlgpu3.cpp>
+- dear_bindings (C API and JSON metadata for Dear ImGui): <https://github.com/dearimgui/dear_bindings>
+- AccessKit (platform adapters): <https://github.com/AccessKit/accesskit>
+- accesskit-c (C bindings): <https://github.com/AccessKit/accesskit-c>
+- Accessible immediate-mode GUIs (discussion of Dear ImGui and AccessKit): <https://ziggit.dev/t/accessible-immediate-mode-guis/12210>
+- miniaudio (public domain or MIT-0; built-in decoders): <https://github.com/mackron/miniaudio> and <https://miniaud.io/docs/manual/index.html>
+- Processing reference: <https://processing.org/reference>
+- openFrameworks reference: <https://openframeworks.cc/documentation/>
+- Cinder documentation: <https://libcinder.org/docs/>
+- CSS Color 4, named colours (colour names in §5.9): <https://www.w3.org/TR/css-color-4/#named-colors>
+- cargo new / cargo init (model for `roci new` / `roci init`): <https://doc.rust-lang.org/cargo/commands/cargo-new.html>
+- Git LFS (`git lfs install`, `git lfs track`, `.gitattributes`): <https://git-lfs.com/>
+- gofmt's style (model for `roci fmt`): <https://go.dev/blog/gofmt>
+- Brian Harvey, Computer Science Logo Style vol. 1 ch. 2 (fixed arity, optional parentheses for readability): <https://people.eecs.berkeley.edu/~bh/v1ch2/proced.html>
+- NetLogo Programming Guide (reporters bind tighter than arithmetic): <https://docs.netlogo.org/programming.html>
+- Rebol, math precedence (operators before functions, "a source of programming errors"): <https://www.rebol.com/r3/docs/concepts/math-precedence.html>
+- Inform 7, "a random number from 2 to 5" (range phrase closed by connecting words): <https://ganelson.github.io/inform-website/book/WI_8_18.html>
+- Stefik & Siebert (2013), An Empirical Investigation into Programming Language Syntax: <https://www.vidarholen.net/~vidar/An_Empirical_Investigation_into_Programming_Language_Syntax.pdf>
+- Elm, Compiler Errors for Humans: <https://elm-lang.org/news/compiler-errors-for-humans>
+- Cook, "AppleScript" (HOPL III, 2007; why naturalistic syntax is hard to write and diagnose): <https://pdos.csail.mit.edu/6.828/2007/readings/applescript.pdf>
+- Solomon, Harvey, Kahn et al., "History of Logo" (HOPL IV, 2020; Logo's parsing, scope and sigil traps): <https://people.eecs.berkeley.edu/~bh/HOPL.pdf>
+- Victor, "Learnable Programming" (hidden state in Processing, the turtle): <https://worrydream.com/LearnableProgramming/>
+- Hermans, "Gradual Programming in Hedy: A First User Study" (2021; errors read aloud): <https://www.hedy.org/research/Gradual_Programming_in_Hedy_A_First_User_Study_2021.pdf>
+- Swidan and Hermans, "A Framework for the Localization of Programming Languages" (SPLASH-E 2023): <https://www.hedy.org/research/A_Framework_for_the_Localization_of_Programming_Languages_2023.pdf>
+- Becker et al., compiler error messages considered unhelpful (summary): <https://neverworkintheory.org/2021/09/02/compiler-error-messages-considered-unhelpful.html>
+- Sam Aaron, live coding in education (Sonic Pi: a loop that never waits is an error): <https://sonic-pi.net/files/articles/Live-Coding-Education.pdf>
+- Schanzer, Bahram and Krishnamurthi, accessible AST-based programming: <https://cs.brown.edu/~sk/Publications/Papers/Published/sbk-accessible-ast-blocks/paper.pdf>
+- p5.js web accessibility (`describe`, `textOutput`): <https://p5js.org/contribute/web_accessibility/>
+- Odin newsletter 2026 Q1 (`#must_tail`, `"preserve/none"`): <https://odin-lang.org/news/newsletter-2026-q1/>
+- Android app versioning (`versionCode`, `versionName`): <https://developer.android.com/studio/publish/versioning>
+- Windows VERSIONINFO resource: <https://learn.microsoft.com/en-us/windows/win32/menurc/versioninfo-resource>
+- Apple App Review Guidelines (2.5.2): <https://developer.apple.com/app-store/review/guidelines/>
+- nannou (prior art, built on Bevy): <https://github.com/nannou-org/nannou>
+- LiteRT (runtime, platforms, accelerators, LiteRT Torch converter): <https://github.com/google-ai-edge/LiteRT>
+- LiteRT C APIs (`tflite/c/c_api.h` classic, `litert/c/` newer; the old `tensorflow/lite/c/` path is gone): <https://github.com/google-ai-edge/LiteRT>
+- LiteRT, JAX models (`jax2tf`, then the TFLite converter): <https://developers.google.com/edge/litert/conversion/jax/overview>
+- ONNX Runtime FreeBSD port (fallback candidate): <https://www.freshports.org/misc/onnxruntime/>
+- ExecuTorch desktop platforms (open question 2): <https://docs.pytorch.org/executorch/1.1/desktop-section.html>
+- ml5.js (model for the built-in ML tasks): <https://docs.ml5js.org/>
+- SDL3 gamepad API (mappings, positional buttons, labels, rumble): <https://wiki.libsdl.org/SDL3/CategoryGamepad>
+- SDL3 gamepad buttons (`SDL_GamepadButton`, names mapped in §5.12): <https://wiki.libsdl.org/SDL3/SDL_GamepadButton>
+- accesskit-c release workflow (published targets): <https://github.com/AccessKit/accesskit-c/blob/main/.github/workflows/publish.yml>
+- Box3D (3D sibling of Box2D, MIT; 3D physics on the roadmap): <https://github.com/erincatto/box3d>
+- F# type providers (model for JSON shapes in §5.3): <https://learn.microsoft.com/en-us/dotnet/fsharp/tutorials/type-providers/>
+- dav1d (AV1 decoder, BSD-2-Clause): <https://code.videolan.org/videolan/dav1d>
+- libvpx (VP8/VP9, BSD-3-Clause): <https://github.com/webmproject/libvpx>
+- pl_mpeg (MPEG-1, MIT): <https://github.com/phoboslab/pl_mpeg>
+- OpenType `OS/2` table, `fsType` embedding bits (font licence check in §4.9): <https://learn.microsoft.com/en-us/typography/opentype/spec/os2#fstype>
+- Calendar Versioning (CalVer, segment names `YYYY`, `MINOR`, `MICRO`): <https://calver.org/>
+- Zero-Clause BSD (OSI): <https://opensource.org/license/0BSD>
+- GitLab CI job rules (`$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH`, merge request pipelines): <https://docs.gitlab.com/ci/jobs/job_rules/>
+- GitHub Actions, events that trigger workflows (push to branches and tags): <https://docs.github.com/en/actions/writing-workflows/choosing-when-your-workflow-runs/events-that-trigger-workflows>
+- Claude Code settings reference (`attribution`): <https://code.claude.com/docs/en/settings-reference>
+- Report that an empty `attribution.commit` didn't remove the trailer: <https://claudeissues.com/issue/45137-attribution-commit-does-not-disable-co-authored-by-trailer>

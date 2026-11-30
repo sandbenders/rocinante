@@ -6,20 +6,20 @@
 # `share/rocinante`), with `/usr/local/bin/roci` a link to the program, which finds its libraries and its source beside its own `bin`
 # folder whichever way it is started (a link or a search of the PATH both tried). It depends on the packages that own the libraries
 # the program asks for (found with `readelf`, `ldd` and `pkg_info`, as `roci package openbsd` does for an app) and on what building the
-# pinned Odin needs, git, gmake and LLVM 19: `roci` builds that release itself, once, the first time a sketch is compiled, and never
+# pinned Odin needs, git, gmake and LLVM: `roci` builds that release itself, once, the first time a sketch is compiled, and never
 # touches an Odin the person has. Made by the base system's `pkg_create` from the download in `output/dist`; the package is unsigned,
 # so it is installed with `pkg_add -D unsigned`.
 #
 #     ROCI_MAINTAINER="Name <address>" tools/release/openbsd-package.sh <version> [folder with the download, default output/dist]
 #
-# `ROCI_LLVM` is the LLVM the package depends on, as a version pattern of pkg_info and pkg_add (default `llvm->=19,<20`), and is
+# `ROCI_LLVM` is the LLVM the package depends on, as a version pattern of pkg_info and pkg_add (default `llvm`), and is
 # meant for trying this on a computer that has another one. A version with a stage (`2026.1.0-alpha`) is `2026.1.0alpha` for pkg_add, which sorts before `2026.1.0`.
 # Run from the root of the repository, on OpenBSD.
 set -eu
 version="${1:?usage: openbsd-package.sh <version> [folder]}"
 dist="${2:-output/dist}"
 maintainer="${ROCI_MAINTAINER:?set ROCI_MAINTAINER to the packager, as: Name <address>}"
-llvm="${ROCI_LLVM:-llvm->=19,<20}"
+llvm="${ROCI_LLVM:-llvm}"
 [ "$(uname -s)" = OpenBSD ] || { echo "openbsd-package: this makes a package for OpenBSD, on OpenBSD" >&2; exit 1; }
 arch=$(uname -m)
 case "$arch" in arm64 | aarch64) arch=arm64 ;; x86_64 | amd64) arch=amd64 ;; esac
@@ -89,7 +89,7 @@ for want in "git-*" "gmake-*" "$llvm"; do
   full=$(pkg_info -I "$want" | awk 'NR == 1 {print $1}')
   [ -n "$full" ] || { echo "openbsd-package: no package $want is installed here, and the package depends on it (pkg_add)" >&2; exit 1; }
   case "$want" in
-    llvm-*) add_dep "$(depend_for "$full" "$want")" ;; # LLVM 19 and no other: the Odin pinned is built with it
+    llvm-*) add_dep "$(depend_for "$full" "$want")" ;;
     *) add_dep "$(depend_for "$full")" ;;
   esac
 done
