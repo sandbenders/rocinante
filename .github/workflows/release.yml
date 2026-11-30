@@ -178,12 +178,11 @@ jobs:
               done
             }
             install git gmake bash curl rsync cmake ninja pkgconf rust llvm19 sdl3 sdl3_ttf shaderc spirv-cross mesa-dri vulkan-loader
-            if install odin-lang && odin version | grep -q "${{ steps.odin.outputs.pin }}"; then
-              echo "the package is the pinned Odin"
-            else
-              git clone --depth 1 --branch "${{ steps.odin.outputs.pin }}" https://github.com/odin-lang/Odin "$HOME/odin-src"
-              (cd "$HOME/odin-src" && LLVM_CONFIG=llvm-config19 gmake release-native)
-            fi
+            # the pinned release is always built from its tag, never taken from the odin-lang package: its `odin version` also says only
+            # dev-2026-11 for a snapshot that lacks what rocinante imports (core:compress/deflate), and it brings LLVM 21 with it
+            git clone --depth 1 --branch "${{ steps.odin.outputs.pin }}" https://github.com/odin-lang/Odin "$HOME/odin-src"
+            (cd "$HOME/odin-src" && LLVM_CONFIG=llvm-config19 gmake release-native)
+            "$HOME/odin-src/odin" version
           run: |
             sh tools/release/build-bsd.sh "${VERSION#v}"
             # the download as a person would install it, with only the packages and the Odin the prepare step put there
