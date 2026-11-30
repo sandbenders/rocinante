@@ -54,7 +54,8 @@ esac
 
 case "$(uname -s)" in
 MINGW* | MSYS* | CYGWIN*)
-	cmake -S "$source" -B "$build/box2d" -G "NMake Makefiles" $options >/dev/null
+	# the static C runtime (-MT), which Odin links; cmake's default is the DLL one (-MD), whose __imp_ symbols do not link
+	cmake -S "$source" -B "$build/box2d" -G "NMake Makefiles" -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded $options >/dev/null
 	;;
 *)
 	cmake -S "$source" -B "$build/box2d" $options $cross >/dev/null
