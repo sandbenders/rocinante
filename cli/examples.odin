@@ -89,7 +89,8 @@ default_examples_folder :: proc() -> string {
 	} else {
 		home := os.get_env("HOME", context.temp_allocator)
 	}
-	return strings.concatenate({strings.trim_right(home, "/\\"), "/rocinante/examples"}, context.temp_allocator)
+	// with slashes throughout, as rocinante writes paths, so Windows' `C:\Users\ada` does not come out as `C:\Users\ada/rocinante/...`
+	return slashed(strings.concatenate({strings.trim_right(home, "/\\"), "/rocinante/examples"}, context.temp_allocator))
 }
 
 run_examples :: proc(args: []string, out, err: ^strings.Builder) -> int {

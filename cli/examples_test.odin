@@ -85,6 +85,7 @@ test_a_folder_that_is_not_there_is_said_not_made_up :: proc(t: ^testing.T) {
 @(test)
 test_the_default_folder_is_rocinante_examples_in_the_home_folder_and_too_many_words_are_refused :: proc(t: ^testing.T) {
 	testing.expect(t, strings.has_suffix(default_examples_folder(), "/rocinante/examples"))
+	testing.expect(t, !strings.contains(default_examples_folder(), "\\"), "written with slashes, on Windows too")
 	out, err := strings.builder_make(context.temp_allocator), strings.builder_make(context.temp_allocator)
 	testing.expect_value(t, run_examples({"a", "b"}, &out, &err), 2)
 	testing.expect(t, strings.contains(strings.to_string(err), "at most one folder"))
