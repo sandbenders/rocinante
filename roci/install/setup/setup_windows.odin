@@ -7,6 +7,9 @@
 // copy with `/remove <folder> /wait <its process>` and ends, and the copy takes the folder, the shortcut and the entry away, then
 // has Windows delete it at the next start. What the app keeps for each person (`%APPDATA%\<id>`) is left alone.
 //
+// A command (`command = bin` in `setup.ini`, which is how `roci` itself is installed) gets no shortcut: its folder goes on the PATH
+// of everyone on the computer instead, and comes off it when it is removed.
+//
 // Its manifest asks for an administrator, so Windows asks before it runs. Every question and message is a Windows message box,
 // which screen readers read. The exit code is 0 when it did what it was asked, 1 when it was told no, 2 when it failed and 3 when
 // the app was open.
@@ -157,7 +160,16 @@ run_install :: proc(command: install.Command) -> int {
 			return EXIT_FAILED
 		}
 	}
-	if !make_shortcut(app, folder) {
+	if app.command != "" {
+		// a command is typed in a terminal: its folder goes on everyone's PATH (and the one of the version before, if it was
+		// elsewhere, comes off it), and there is no shortcut
+		if previous_folder != "" && !strings.equal_fold(strings.trim_right(previous_folder, `\/`), folder) {
+			_ = change_machine_path(install.command_folder(app, strings.trim_right(previous_folder, `\/`)), false)
+		}
+		if !change_machine_path(install.command_folder(app, folder), true) {
+			say(fmt.tprintf("%s is installed, but I could not add %s to the PATH, so a terminal will not find it by name.", app.name, install.command_folder(app, folder)), title, .Error, command.silent)
+		}
+	} else if !make_shortcut(app, folder) {
 		say("The app is installed, but I could not add it to the Start menu.", title, .Error, command.silent)
 	}
 	if !write_entry(app, folder) {
@@ -269,6 +281,58 @@ remove_entry :: proc(id: string) {
 	path := win.utf8_to_wstring(strings.concatenate({install.UNINSTALL_KEY, id}))
 	_ = RegDeleteKeyExW(win.HKEY_LOCAL_MACHINE, path, win.KEY_WOW64_64KEY, 0)
 }
+
+// ---- the PATH of everyone on the computer, for a command ----
+
+MACHINE_ENVIRONMENT_KEY :: `SYSTEM\CurrentControlSet\Control\Session Manager\Environment`
+
+// Adds a folder to the computer's PATH, or takes it off, and tells the programs that are open (Explorer, so that a terminal
+// started from it has the new PATH). The PATH is read and written as it is kept, with what Windows expands (`%SystemRoot%`) left
+// as it is. True when the PATH is as asked, changed or not.
+change_machine_path :: proc(folder: string, add: bool) -> bool {
+	if folder == "" {
+		return true
+	}
+	key: win.HKEY
+	if win.RegOpenKeyExW(win.HKEY_LOCAL_MACHINE, win.utf8_to_wstring(MACHINE_ENVIRONMENT_KEY), 0, win.KEY_READ | win.KEY_WRITE | win.KEY_WOW64_64KEY, &key) != 0 {
+		return false
+	}
+	defer win.RegCloseKey(key)
+	name := win.utf8_to_wstring("Path")
+	size: win.DWORD
+	old := ""
+	status := win.RegGetValueW(key, nil, name, win.RRF_RT_REG_SZ | win.RRF_RT_REG_EXPAND_SZ | win.RRF_NOEXPAND, nil, nil, &size)
+	if status == 0 && size > 0 {
+		buffer := make([]u16, size / 2 + 1, context.temp_allocator)
+		if win.RegGetValueW(key, nil, name, win.RRF_RT_REG_SZ | win.RRF_RT_REG_EXPAND_SZ | win.RRF_NOEXPAND, nil, raw_data(buffer), &size) != 0 {
+			return false
+		}
+		old, _ = win.wstring_to_utf8(cast(win.wstring)raw_data(buffer), -1)
+	} else if status != i32(win.ERROR_FILE_NOT_FOUND) {
+		return false
+	}
+	new: string
+	changed: bool
+	if add {
+		new, changed = install.path_with(old, folder)
+	} else {
+		new, changed = install.path_without(old, folder)
+	}
+	if !changed {
+		return true
+	}
+	wide := win.utf8_to_utf16(new)
+	terminated := make([]u16, len(wide) + 1, context.temp_allocator)
+	copy(terminated, wide)
+	if win.RegSetValueExW(key, name, 0, win.REG_EXPAND_SZ, cast(^win.BYTE)raw_data(terminated), win.DWORD(len(terminated) * 2)) != 0 {
+		return false
+	}
+	result: win.DWORD_PTR
+	_ = win.SendMessageTimeoutW(win.HWND_BROADCAST, win.WM_SETTINGCHANGE, 0, cast(win.LPARAM)uintptr(rawptr(win.utf8_to_wstring("Environment"))), SMTO_ABORTIFHUNG, 5000, &result)
+	return true
+}
+
+SMTO_ABORTIFHUNG :: 0x0002 // winuser.h: do not wait for a program that is not answering
 
 // ---- the Start menu shortcut, through the shell's ShellLink object ----
 
@@ -424,7 +488,9 @@ run_remove :: proc(command: install.Command) -> int {
 		say(install.said_in_use(app), title, .Error, command.silent)
 		return EXIT_IN_USE
 	}
-	if path, have := shortcut_path(app); have {
+	if app.command != "" {
+		_ = change_machine_path(install.command_folder(app, folder), false)
+	} else if path, have := shortcut_path(app); have {
 		_ = os.remove(path)
 	}
 	remove_entry(app.id)

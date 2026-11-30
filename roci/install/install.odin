@@ -4,7 +4,7 @@
 // archive that carries the app's files (each deflated, or stored when that is no smaller), where it sits in the installer
 // (appended to the setup program, before the signature signtool adds), the description of the app the installer reads first
 // (`setup.ini`), the words of its command line, and the values it writes for Settings, Apps. `roci package windows` writes the
-// archive; the setup program (`roci/install/setup`) reads it.
+// archive, and the build script's `dist` the one of `roci` itself; the setup program (`roci/install/setup`) reads it.
 package install
 
 import "../../vendor/sancho/deflate"
@@ -261,10 +261,69 @@ App :: struct {
 	folder:     string, // its folder in Program Files: Wildvex
 	executable: string, // wildvex.exe
 	size_kb:    int,    // what it takes on the disk, in kilobytes, for Settings, Apps
+	// A program typed in a terminal (`roci` itself) rather than an app opened from the Start menu: the folder inside the app's that
+	// holds the executable (`bin`), which the installer puts on the PATH of everyone on the computer instead of making a shortcut,
+	// and the uninstaller takes off it again. Empty for an app.
+	command:    string,
 }
 
 write_ini :: proc(app: App, allocator := context.allocator) -> string {
-	return fmt.aprintf("name = %s\nid = %s\nversion = %s\npublisher = %s\nfolder = %s\nexecutable = %s\nsize-kb = %d\n", one_line(app.name), one_line(app.id), one_line(app.version), one_line(app.publisher), one_line(app.folder), one_line(app.executable), app.size_kb, allocator = allocator)
+	text := fmt.tprintf("name = %s\nid = %s\nversion = %s\npublisher = %s\nfolder = %s\nexecutable = %s\nsize-kb = %d\n", one_line(app.name), one_line(app.id), one_line(app.version), one_line(app.publisher), one_line(app.folder), one_line(app.executable), app.size_kb)
+	if app.command != "" {
+		text = fmt.tprintf("%scommand = %s\n", text, one_line(app.command))
+	}
+	return strings.clone(text, allocator)
+}
+
+// Where the executable of an app installed in `folder` is: in its `command` folder for a command, else in the folder itself.
+program_path :: proc(app: App, folder: string, allocator := context.temp_allocator) -> string {
+	if app.command != "" {
+		return strings.concatenate({folder, `\`, app.command, `\`, app.executable}, allocator)
+	}
+	return strings.concatenate({folder, `\`, app.executable}, allocator)
+}
+
+// The folder a command's installer puts on the PATH, or empty for an app.
+command_folder :: proc(app: App, folder: string, allocator := context.temp_allocator) -> string {
+	if app.command == "" {
+		return ""
+	}
+	return strings.concatenate({folder, `\`, app.command}, allocator)
+}
+
+// Whether one entry of a PATH names `folder`: Windows does not mind the letters' case or a backslash at the end.
+same_path_entry :: proc(entry, folder: string) -> bool {
+	return strings.equal_fold(strings.trim_right(strings.trim_space(entry), `\/`), strings.trim_right(folder, `\/`))
+}
+
+// A PATH (entries split by `;`) with `folder` added at its end, unless it is already there; `changed` says whether it was added.
+path_with :: proc(path, folder: string, allocator := context.temp_allocator) -> (result: string, changed: bool) {
+	for entry in strings.split(path, ";", context.temp_allocator) {
+		if same_path_entry(entry, folder) {
+			return strings.clone(path, allocator), false
+		}
+	}
+	trimmed := strings.trim_right(path, ";")
+	if trimmed == "" {
+		return strings.clone(folder, allocator), true
+	}
+	return strings.concatenate({trimmed, ";", folder}, allocator), true
+}
+
+// A PATH with every entry that names `folder` taken out, and the other entries as they were; `changed` says whether one was.
+path_without :: proc(path, folder: string, allocator := context.temp_allocator) -> (result: string, changed: bool) {
+	kept := make([dynamic]string, context.temp_allocator)
+	for entry in strings.split(path, ";", context.temp_allocator) {
+		if same_path_entry(entry, folder) {
+			changed = true
+		} else {
+			append(&kept, entry)
+		}
+	}
+	if !changed {
+		return strings.clone(path, allocator), false
+	}
+	return strings.join(kept[:], ";", allocator), true
 }
 
 // A value on one line: a line break in it would start another key.
@@ -291,12 +350,13 @@ read_ini :: proc(text: string, allocator := context.allocator) -> (app: App, ok:
 		case "publisher":  app.publisher = value
 		case "folder":     app.folder = value
 		case "executable": app.executable = value
+		case "command":    app.command = value
 		case "size-kb":
 			n, parsed := strconv.parse_int(value, 10)
 			app.size_kb = n if parsed && n >= 0 else 0
 		}
 	}
-	ok = app.name != "" && app.id != "" && app.folder != "" && app.executable != "" && plain_name(app.folder) && plain_name(app.executable) && plain_name(app.id)
+	ok = app.name != "" && app.id != "" && app.folder != "" && app.executable != "" && plain_name(app.folder) && plain_name(app.executable) && plain_name(app.id) && (app.command == "" || plain_name(app.command))
 	return app, ok
 }
 
@@ -372,7 +432,7 @@ uninstall_values :: proc(app: App, folder: string, allocator := context.temp_all
 	if app.publisher != "" {
 		append(&values, Registry_Value{name = "Publisher", text = app.publisher})
 	}
-	append(&values, Registry_Value{name = "DisplayIcon", text = strings.concatenate({folder, `\`, app.executable, ",0"}, allocator)})
+	append(&values, Registry_Value{name = "DisplayIcon", text = strings.concatenate({program_path(app, folder), ",0"}, allocator)})
 	append(&values, Registry_Value{name = "InstallLocation", text = folder})
 	append(&values, Registry_Value{name = "UninstallString", text = strings.concatenate({uninstaller, " /uninstall"}, allocator)})
 	append(&values, Registry_Value{name = "QuietUninstallString", text = strings.concatenate({uninstaller, " /uninstall /S"}, allocator)})
@@ -395,6 +455,9 @@ ask_install :: proc(app: App, folder, installed_version: string) -> string {
 }
 
 said_installed :: proc(app: App) -> string {
+	if app.command != "" {
+		return fmt.tprintf("%s is installed. Open a new terminal and type %s to start. Settings, Apps can remove it.", app.name, strings.trim_suffix(app.executable, ".exe"))
+	}
 	return fmt.tprintf("%s is installed. It is in the Start menu, and Settings, Apps can remove it.", app.name)
 }
 
@@ -409,3 +472,34 @@ said_removed :: proc(app: App) -> string {
 said_in_use :: proc(app: App) -> string {
 	return fmt.tprintf("%s is open. Close it, then try again.", app.name)
 }
+
+// The setup program's manifest: asking Windows for an administrator, since it writes in Program Files and in the part of the
+// registry Settings, Apps reads for everyone (and, for a command, the PATH of everyone on the computer). `roci package windows` and
+// the build script's `dist` both put it in the setup program they build.
+SETUP_MANIFEST :: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
+  <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">
+    <security>
+      <requestedPrivileges>
+        <requestedExecutionLevel level="requireAdministrator" uiAccess="false"/>
+      </requestedPrivileges>
+    </security>
+  </trustInfo>
+  <compatibility xmlns="urn:schemas-microsoft-com:compatibility.v1">
+    <application>
+      <supportedOS Id="{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}"/>
+    </application>
+  </compatibility>
+  <application xmlns="urn:schemas-microsoft-com:asm.v3">
+    <windowsSettings>
+      <dpiAware xmlns="http://schemas.microsoft.com/SMI/2005/WindowsSettings">true/pm</dpiAware>
+      <dpiAwareness xmlns="http://schemas.microsoft.com/SMI/2016/WindowsSettings">PerMonitorV2</dpiAwareness>
+    </windowsSettings>
+  </application>
+  <dependency>
+    <dependentAssembly>
+      <assemblyIdentity type="win32" name="Microsoft.Windows.Common-Controls" version="6.0.0.0" processorArchitecture="*" publicKeyToken="6595b64144ccf1df" language="*"/>
+    </dependentAssembly>
+  </dependency>
+</assembly>
+`

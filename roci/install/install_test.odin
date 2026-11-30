@@ -297,4 +297,62 @@ test_the_installer_says_what_it_does_in_plain_words :: proc(t: ^testing.T) {
 	testing.expect(t, stored_kind("A/B.PNG") && !stored_kind("a.roci"))
 	testing.expect_value(t, one_line("a\r\nb"), "a  b")
 	testing.expect(t, plain_name("Wild Vex") && !plain_name(".") && !plain_name("a/b"))
+	command := App{name = "rocinante", executable = "roci.exe", command = "bin"}
+	testing.expect_value(t, said_installed(command), "rocinante is installed. Open a new terminal and type roci to start. Settings, Apps can remove it.")
+}
+
+@(test)
+test_a_command_is_found_in_its_own_folder_and_said_in_setup_ini :: proc(t: ^testing.T) {
+	app := App{name = "rocinante", id = "org.rocinante.roci", version = "2026.1.0-alpha", folder = "rocinante", executable = "roci.exe", size_kb = 1, command = "bin"}
+	text := write_ini(app, context.temp_allocator)
+	testing.expect(t, strings.contains(text, "command = bin\n"))
+	back, ok := read_ini(text, context.temp_allocator)
+	testing.expect(t, ok)
+	testing.expect_value(t, back.command, "bin")
+	testing.expect_value(t, program_path(back, `C:\Program Files\rocinante`), `C:\Program Files\rocinante\bin\roci.exe`)
+	testing.expect_value(t, command_folder(back, `C:\Program Files\rocinante`), `C:\Program Files\rocinante\bin`)
+	named := make(map[string]string, 16, context.temp_allocator)
+	for v in uninstall_values(back, `C:\Program Files\rocinante`) {
+		named[v.name] = v.text
+	}
+	testing.expect_value(t, named["DisplayIcon"], `C:\Program Files\rocinante\bin\roci.exe,0`)
+
+	// an app has no command: no line for it, the program beside setup.ini, nothing on the PATH
+	app.command = ""
+	testing.expect(t, !strings.contains(write_ini(app, context.temp_allocator), "command"))
+	testing.expect_value(t, program_path(app, `C:\x`), `C:\x\roci.exe`)
+	testing.expect_value(t, command_folder(app, `C:\x`), "")
+
+	for bad in ([]string{"command = ..\n", "command = a\\b\n", "command = C:\\Windows\n"}) {
+		_, refused := read_ini(strings.concatenate({"name = A\nid = a\nfolder = A\nexecutable = a.exe\n", bad}, context.temp_allocator), context.temp_allocator)
+		testing.expectf(t, !refused, "%q", bad)
+	}
+}
+
+@(test)
+test_the_path_gains_and_loses_one_folder :: proc(t: ^testing.T) {
+	folder := `C:\Program Files\rocinante\bin`
+	result, changed := path_with(`C:\Windows;C:\Tools`, folder)
+	testing.expect(t, changed)
+	testing.expect_value(t, result, `C:\Windows;C:\Tools;C:\Program Files\rocinante\bin`)
+	result, changed = path_with(`C:\Windows;c:\program files\ROCINANTE\bin\;C:\Tools`, folder)
+	testing.expect(t, !changed, "already there, in other letters and with a backslash at the end")
+	testing.expect_value(t, result, `C:\Windows;c:\program files\ROCINANTE\bin\;C:\Tools`)
+	result, changed = path_with("", folder)
+	testing.expect(t, changed)
+	testing.expect_value(t, result, folder)
+	result, _ = path_with(`C:\Windows;`, folder)
+	testing.expect_value(t, result, `C:\Windows;C:\Program Files\rocinante\bin`)
+
+	result, changed = path_without(`C:\Windows;C:\Program Files\rocinante\bin;C:\Tools;c:\program files\rocinante\bin\`, folder)
+	testing.expect(t, changed)
+	testing.expect_value(t, result, `C:\Windows;C:\Tools`)
+	result, changed = path_without(`%SystemRoot%;;C:\Tools`, folder)
+	testing.expect(t, !changed)
+	// untouched, even its empty entry and what it leaves for Windows to expand
+	testing.expect_value(t, result, `%SystemRoot%;;C:\Tools`)
+	result, changed = path_without(folder, folder)
+	testing.expect(t, changed)
+	testing.expect_value(t, result, "")
+	testing.expect(t, !same_path_entry(`C:\Program Files\rocinante\bin2`, folder))
 }

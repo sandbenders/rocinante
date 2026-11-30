@@ -7,6 +7,7 @@
 // `_windows`, because Odin reads a `_windows` suffix as "only on Windows".)
 package main
 
+import "../roci/install"
 import "core:encoding/endian"
 import "core:fmt"
 import "core:strconv"
@@ -535,32 +536,5 @@ smartscreen_note :: proc(signed: bool) -> string {
 	return "The app is not signed, so Windows' SmartScreen says it is from an unknown publisher: people choose More info, then Run anyway. To sign it, put a code-signing certificate in your certificate store and package again, or name one with --sign."
 }
 
-// The installer's manifest: the program's own, but asking Windows for an administrator, since it writes in Program Files and in
-// the part of the registry Settings, Apps reads for everyone.
-WINDOWS_SETUP_MANIFEST :: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
-  <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">
-    <security>
-      <requestedPrivileges>
-        <requestedExecutionLevel level="requireAdministrator" uiAccess="false"/>
-      </requestedPrivileges>
-    </security>
-  </trustInfo>
-  <compatibility xmlns="urn:schemas-microsoft-com:compatibility.v1">
-    <application>
-      <supportedOS Id="{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}"/>
-    </application>
-  </compatibility>
-  <application xmlns="urn:schemas-microsoft-com:asm.v3">
-    <windowsSettings>
-      <dpiAware xmlns="http://schemas.microsoft.com/SMI/2005/WindowsSettings">true/pm</dpiAware>
-      <dpiAwareness xmlns="http://schemas.microsoft.com/SMI/2016/WindowsSettings">PerMonitorV2</dpiAwareness>
-    </windowsSettings>
-  </application>
-  <dependency>
-    <dependentAssembly>
-      <assemblyIdentity type="win32" name="Microsoft.Windows.Common-Controls" version="6.0.0.0" processorArchitecture="*" publicKeyToken="6595b64144ccf1df" language="*"/>
-    </dependentAssembly>
-  </dependency>
-</assembly>
-`
+// The installer's manifest, which asks Windows for an administrator.
+WINDOWS_SETUP_MANIFEST :: install.SETUP_MANIFEST
