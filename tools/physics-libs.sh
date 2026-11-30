@@ -63,4 +63,9 @@ MINGW* | MSYS* | CYGWIN*)
 esac
 cmake --build "$build/box2d" -j 4 >/dev/null
 cmake --install "$build/box2d" >/dev/null
+# cmake leaves an installed file alone when it did not change, so its time can stay older than this script, and the build script,
+# which builds again when the script is newer than the library, would then build it on every run
+for library in "$prefix/lib/libbox2d.a" "$prefix/lib/box2d.lib"; do
+	[ -f "$library" ] && touch "$library"
+done
 echo "physics-libs: built into $cache"
