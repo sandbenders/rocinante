@@ -196,9 +196,9 @@ unpack_odin :: proc(archive, destination: string, err: ^strings.Builder) -> bool
 		fmt.sbprintf(err, "I cannot make the folder %s for Odin: %v.\n", partial, make_err)
 		return false
 	}
-	state, _, stderr, run_err := os.process_exec({command = {"tar", "-xf", archive, "-C", partial}}, context.temp_allocator)
+	state, _, stderr, run_err := os.process_exec({command = {"tar", "-xzf", archive, "-C", partial}}, context.temp_allocator)
 	if run_err != nil || state.exit_code != 0 {
-		fmt.sbprintf(err, "I could not unpack Odin from %s (`tar -xf` said: %s).\n", archive, strings.trim_space(string(stderr)))
+		fmt.sbprintf(err, "I could not unpack Odin from %s (`tar -xzf` said: %s).\n", archive, strings.trim_space(string(stderr)))
 		os.remove_all(partial)
 		return false
 	}
