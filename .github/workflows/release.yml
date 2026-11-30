@@ -167,8 +167,18 @@ jobs:
           cache-after-prepare: true # the prepared machine, with the Odin built in it, is kept; the pin is in the text below so a new one makes it again
           prepare: |
             # the pinned Odin is ${{ steps.odin.outputs.pin }}
-            pkg install -y git gmake bash curl rsync cmake ninja pkgconf rust llvm19 sdl3 sdl3_ttf shaderc spirv-cross mesa-dri vulkan-loader
-            if pkg install -y odin-lang && odin version | grep -q "${{ steps.odin.outputs.pin }}"; then
+            # a download from the package mirror can stall for good inside the emulated machine, so each install is stopped after ten minutes and
+            # tried again (what was fetched is kept, so the next try goes on from there), and five tries without luck fail the job
+            install() {
+              n=0
+              until timeout 600 pkg install -y "$@"; do
+                n=$((n + 1))
+                [ "$n" -lt 5 ] || { echo "pkg install $* failed five times" >&2; return 1; }
+                echo "pkg install stalled or failed, try $((n + 1)) of 5"
+              done
+            }
+            install git gmake bash curl rsync cmake ninja pkgconf rust llvm19 sdl3 sdl3_ttf shaderc spirv-cross mesa-dri vulkan-loader
+            if install odin-lang && odin version | grep -q "${{ steps.odin.outputs.pin }}"; then
               echo "the package is the pinned Odin"
             else
               git clone --depth 1 --branch "${{ steps.odin.outputs.pin }}" https://github.com/odin-lang/Odin "$HOME/odin-src"
