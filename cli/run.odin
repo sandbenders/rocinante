@@ -475,7 +475,10 @@ is_sketch_file :: proc(file: string) -> bool {
 
 // The sketch a name stands for: a file is itself, and a folder is the sketch.roci
 // inside it (one folder is one program). Says what is missing when there is none.
-sketch_file :: proc(name: string, err: ^strings.Builder) -> (file: string, ok: bool) {
+// On Windows a name typed with backslashes (`examples\circle`) is written with slashes first, as rocinante writes every path: the
+// sketch's name, its artifacts and its program are all cut at the last slash.
+sketch_file :: proc(typed: string, err: ^strings.Builder) -> (file: string, ok: bool) {
+	name := slashed(typed) when ODIN_OS == .Windows else typed
 	if !os.is_directory(name) {
 		return name, true
 	}

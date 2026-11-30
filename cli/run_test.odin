@@ -340,3 +340,25 @@ test_an_emulator_is_an_android_phone_and_device_fills_the_right_variable :: proc
 	// a running emulator is picked by its serial
 	testing.expect_value(t, device_variable("android-emulator", "emulator-5556"), "ANDROID_SERIAL")
 }
+
+@(test)
+test_a_sketch_folder_is_its_sketch_roci_and_windows_backslashes_become_slashes :: proc(t: ^testing.T) {
+	err := strings.builder_make(context.temp_allocator)
+	file, ok := sketch_file("examples/circle", &err)
+	testing.expect(t, ok)
+	testing.expect_value(t, file, "examples/circle/sketch.roci")
+	file, ok = sketch_file("examples/circle/", &err)
+	testing.expect_value(t, file, "examples/circle/sketch.roci")
+	file, ok = sketch_file("examples/circle/sketch.roci", &err)
+	testing.expect_value(t, file, "examples/circle/sketch.roci")
+	_, ok = sketch_file("examples", &err)
+	testing.expect(t, !ok, "a folder with no sketch.roci")
+	testing.expect(t, strings.contains(strings.to_string(err), "There is no sketch.roci in `examples`"))
+	when ODIN_OS == .Windows {
+		// typed in cmd or PowerShell: the program was named after the whole path and written into folders that did not exist
+		file, ok = sketch_file(`examples\circle\`, &err)
+		testing.expect(t, ok)
+		testing.expect_value(t, file, "examples/circle/sketch.roci")
+		testing.expect_value(t, sketch_name(file), "circle")
+	}
+}
