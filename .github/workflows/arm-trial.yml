@@ -1,0 +1,114 @@
+# SPDX-License-Identifier: 0BSD
+#
+# A trial, run by hand (Actions, arm-trial, Run workflow), that answers what decides whether the release can have arm downloads for
+# FreeBSD, OpenBSD and Windows. It builds and publishes nothing and changes no release; delete it when the questions are answered.
+#
+#   1. Does a hosted arm64 Linux runner allow hardware virtualisation (KVM)? Without it an arm64 BSD machine is emulated and a
+#      build takes hours. It then boots a real FreeBSD and OpenBSD arm64 machine and says how long that took.
+#   2. What does a hosted Windows arm64 runner have: Visual Studio's arm64 tools, an Odin that can target windows_arm64, and arm64
+#      libraries in Odin's vendor:sdl3.
+name: arm-trial
+
+on:
+  workflow_dispatch:
+
+jobs:
+  kvm:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - name: Is there KVM?
+        run: |
+          uname -m
+          nproc
+          ls -l /dev/kvm || echo "NO /dev/kvm"
+          grep -c -i -E 'vmx|svm|hypervisor' /proc/cpuinfo || true
+          lscpu | head -n 20
+
+  bsd:
+    needs: kvm
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: freebsd
+    steps:
+      - name: FreeBSD arm64 virtual machine
+        uses: vmactions/freebsd-vm@811efaaac0668df8bfb8308c3ec997b5ab50037b # v1.6.0
+        with:
+          release: '14.5'
+          arch: aarch64
+          mem: 8192
+          sync: no
+          run: |
+            date
+            uname -a
+            sysctl hw.ncpu hw.physmem
+            df -h /
+
+  openbsd:
+    needs: kvm
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 40
+    steps:
+      - name: OpenBSD arm64 virtual machine
+        uses: vmactions/openbsd-vm@f1ca8bc8ecc5b6ef7218e5b914836e067e1546d3 # v1.4.9
+        with:
+          release: '8.0'
+          arch: aarch64
+          mem: 8192
+          sync: no
+          run: |
+            date
+            uname -a
+            sysctl hw.ncpu hw.physmem
+            df -h /
+
+  windows-arm:
+    runs-on: windows-11-arm
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - name: What this runner is
+        run: |
+          echo "PROCESSOR_ARCHITECTURE=$PROCESSOR_ARCHITECTURE"
+          "/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe" -latest -products '*' -property installationPath
+          echo "--- components with VC tools:"
+          "/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe" -latest -products '*' -format json | grep -i -E 'VC\.Tools|ARM64' | head -n 20 || true
+          vs=$("/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe" -latest -products '*' -property installationPath)
+          ls "$vs/VC/Auxiliary/Build/" | grep -i vcvars || true
+          which cmake ninja git curl || true
+      - name: Odin on arm64 Windows
+        run: |
+          version=$(tr -d '[:space:]' < ODIN_VERSION)
+          echo "assets of Odin $version:"
+          curl -fsSL "https://api.github.com/repos/odin-lang/Odin/releases/tags/$version" | grep -o '"name": *"odin-[^"]*"' || true
+          name="odin-windows-amd64-$version.zip"
+          curl -fsSL -o "$RUNNER_TEMP/$name" "https://github.com/odin-lang/Odin/releases/download/$version/$name"
+          powershell -NoProfile -Command "Expand-Archive -Path '$RUNNER_TEMP\\$name' -DestinationPath 'C:\\odin' -Force"
+          odin_exe=$(find /c/odin -name odin.exe | head -n 1)
+          dir=$(dirname "$odin_exe")
+          echo "--- does the x64 Odin run here (emulated)?"
+          "$odin_exe" version
+          echo "--- targets that name arm64 on Windows:"
+          "$odin_exe" build 2>&1 | grep -i -E 'windows_arm64|arm64' || echo "none listed in the usage text"
+          "$odin_exe" report 2>&1 | head -n 12 || true
+          echo "--- arm64 libraries in vendor:sdl3 and its satellites:"
+          find "$dir/vendor/sdl3" -maxdepth 3 \( -iname '*arm64*' -o -iname '*aarch64*' \) | head -n 20
+          echo "--- what SDL3.dll and SDL3_ttf.dll are:"
+          for f in "$dir"/vendor/sdl3/SDL3.dll "$dir"/vendor/sdl3/ttf/SDL3_ttf.dll; do
+            echo "$f"; powershell -NoProfile -Command "[System.BitConverter]::ToString([System.IO.File]::ReadAllBytes('$(cygpath -w "$f")')[0x84..0x85])"
+          done
+          echo "(machine field: 64-86 is x64, 64-AA is arm64)"
+      - name: Can Odin build a hello world for windows_arm64?
+        run: |
+          odin_exe=$(find /c/odin -name odin.exe | head -n 1)
+          mkdir -p "$RUNNER_TEMP/hello" && cd "$RUNNER_TEMP/hello"
+          printf 'package main\nimport "core:fmt"\nmain :: proc() { fmt.println("hello") }\n' > main.odin
+          "$odin_exe" build . -file -target:windows_arm64 -out:hello.exe 2>&1 | tail -n 15 || true
+          ls -l hello.exe 2>&1 || true
