@@ -2,8 +2,8 @@
 #
 # The release downloads (CLAUDE.md section 11). On a version tag every system that has a runner builds its download with the build
 # script's `dist` command, tries it from an unpacked copy, and one last job collects them with a SHA256SUMS file, the install script
-# for that version and the package-manager files into a GitHub release. Downloads for the systems with no runner here (FreeBSD,
-# OpenBSD, and for now Windows) are built by hand on those computers and added to the release with `gh release upload`.
+# for that version and the package-manager files into a GitHub release. Windows builds on a hosted runner, FreeBSD and OpenBSD
+# in virtual machines (below).
 # The tag is `vYYYY.MINOR.MICRO[-stage]`; a stage (alpha, beta) makes the release a pre-release.
 #
 # Run by hand (Actions, release, Run workflow) every job makes its download (and packages) for the version typed in and keeps them as
@@ -249,10 +249,85 @@ jobs:
           if-no-files-found: error
           path: out/*
 
+  windows:
+    # Windows x64 on a hosted runner, Direct3D 12 only (no Vulkan anywhere); `dist` makes the zip and the installer. MSVC's environment is
+    # loaded from vcvars64.bat into the job's own (the Windows way of what `ilammy/msvc-dev-cmd` does, with no third-party action), so
+    # Git Bash sees cl, lib and link before Git's own `link`.
+    runs-on: windows-2025
+    env:
+      VERSION: ${{ inputs.version || github.ref_name }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - name: Load the Visual Studio build tools' environment
+        run: |
+          vs=$("/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe" -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath)
+          test -n "$vs" || { echo "::error::no Visual Studio with the C++ tools on this runner"; exit 1; }
+          cmd //c "\"$vs\\VC\\Auxiliary\\Build\\vcvars64.bat\" > nul && set" > "$RUNNER_TEMP/vcvars.txt"
+          while IFS= read -r line; do
+            line=${line%$'\r'}
+            case "$line" in
+              [A-Za-z_]*=*) echo "$line" >> "$GITHUB_ENV" ;;
+            esac
+          done < "$RUNNER_TEMP/vcvars.txt"
+      - name: Install the pinned Odin
+        # from Odin's own release, its SHA-256 checked against ODIN_SHA256, which is also what the downloaded roci checks
+        run: |
+          version=$(tr -d '[:space:]' < ODIN_VERSION)
+          name="odin-windows-amd64-$version.zip"
+          curl -fsSL -o "$RUNNER_TEMP/$name" "https://github.com/odin-lang/Odin/releases/download/$version/$name"
+          (cd "$RUNNER_TEMP" && grep " $name\$" "$GITHUB_WORKSPACE/ODIN_SHA256" | sha256sum -c -)
+          powershell -NoProfile -Command "Expand-Archive -Path '$RUNNER_TEMP\\$name' -DestinationPath 'C:\\odin' -Force"
+          odin_exe=$(find /c/odin -name odin.exe | head -n 1)
+          test -n "$odin_exe" || { echo "::error::odin.exe is not in the archive"; exit 1; }
+          echo "$(cygpath -w "$(dirname "$odin_exe")")" >> "$GITHUB_PATH"
+      - name: Make the download
+        run: |
+          odin version
+          odin run build -- dist "${VERSION#v}"
+      - name: Try the download from an unpacked copy
+        # a short folder (an unpack very deep fails to compile a sketch, docs/release-checklist.md) and a PATH of Windows alone: the
+        # program must find its own libraries and source, say what it needs, read a sketch, and fetch the pinned Odin itself
+        run: |
+          version="${VERSION#v}"
+          zip="output/dist/rocinante-$version-windows-amd64.zip"
+          test -f "$zip"
+          test -f "output/dist/rocinante-$version-windows-amd64-setup.exe"
+          trial="/c/t"
+          rm -rf "$trial" && mkdir -p "$trial/data" "$trial/home"
+          tar_win="/c/Windows/System32/tar.exe"
+          "$tar_win" -xf "$(cygpath -w "$PWD/$zip")" -C "$(cygpath -w "$trial")"
+          roci="$trial/rocinante-$version-windows-amd64/bin/roci.exe"
+          test -f "$roci"
+          run() {
+            env -i SystemRoot="C:\\Windows" PATH="C:\\Windows\\System32;C:\\Windows" USERPROFILE="C:\\t\\home" HOME="C:\\t\\home" TEMP="C:\\t" TMP="C:\\t" \
+              ROCI_DATA="C:\\t\\data" ROCI_ASSUME_YES=1 ROCI_COMPILE_CHECK="${ROCI_COMPILE_CHECK:-}" "$roci" "$@"
+          }
+          run examples
+          test -f "$trial/home/rocinante/examples/circle/sketch.roci"
+          run doctor
+          run check 'C:\t\home\rocinante\examples\circle'
+          # the sketch is turned into Odin and checked by the Odin this fetches
+          ROCI_COMPILE_CHECK=1 run run --compile 'C:\t\home\rocinante\examples\circle'
+          # drawing needs a graphics card, which a hosted runner may not have: that is said, not failed on
+          if ! run run 'C:\t\home\rocinante\examples\circle' --frames 3 --screenshot 'C:\t\circle.png' || [ ! -s "$trial/circle.png" ]; then
+            echo "::warning::this runner could not draw a picture (no graphics?); the picture of a download is checked by hand in the release checklist"
+          fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: download-windows-amd64
+          if-no-files-found: error
+          path: |
+            output/dist/*.zip
+            output/dist/*-setup.exe
+            output/dist/*.sha256
+
   publish:
     # a BSD job that is off is skipped and does not stop the release; one that is on and fails does
-    needs: [macos, linux, freebsd, openbsd]
-    if: ${{ github.event_name == 'push' && !cancelled() && needs.macos.result == 'success' && needs.linux.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.freebsd.result) && contains(fromJSON('["success", "skipped"]'), needs.openbsd.result) }}
+    needs: [macos, linux, windows, freebsd, openbsd]
+    if: ${{ github.event_name == 'push' && !cancelled() && needs.macos.result == 'success' && needs.linux.result == 'success' && needs.windows.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.freebsd.result) && contains(fromJSON('["success", "skipped"]'), needs.openbsd.result) }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
