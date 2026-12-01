@@ -38,7 +38,7 @@ run() { env -i HOME="$HOME" PATH="$path" ROCI_DATA="$trial/data" ROCI_ASSUME_YES
 # nothing the program asks for may come from outside the base system and the packages
 real="$HOME/.local/share/rocinante/$name/bin/roci"
 if ldd "$real" | grep "not found"; then echo "try-bsd: a library is missing for roci" >&2; exit 1; fi
-if ldd "$real" | grep -e '=>' -e ' rlib ' | grep -v -e ' /lib/' -e ' /usr/lib/' -e ' /usr/local/lib/' -e ' /usr/X11R6/lib/' -e " $HOME/.local/share/rocinante/$name/lib/"; then
+if ldd "$real" | grep -e '=>' -e ' rlib ' | grep -v -e ' /lib/' -e ' /usr/lib/' -e ' /usr/local/lib/' -e ' /usr/X11R6/lib/' -e " $HOME/.local/share/rocinante/$name/lib/" -e " $HOME/.local/share/rocinante/$name/bin/../lib/"; then
   echo "try-bsd: roci asks for a library from somewhere else" >&2; exit 1
 fi
 test -f "$HOME/rocinante/examples/circle/sketch.roci"
