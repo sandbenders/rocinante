@@ -13,12 +13,23 @@ version="${1:?usage: build-bsd.sh <version>}"
 workspace=$(pwd)
 # not $HOME/work: the workflow's action links that to the folder holding the checkout, and --delete below would empty it
 work="$HOME/roci-build"
-# OpenBSD's machine has a root disk of about 1 GB with a third of it free, too small for cargo and the build, so the build folder and
-# cargo's files live in memory there (the machine has 8 GB): a filesystem of 4 GB made with mount_mfs, which only takes what is used
+# OpenBSD's machine has a root disk of about 1 GB with a third of it free, too small for cargo and the build, so the build folder lives
+# in memory there: a filesystem made with mount_mfs, which only takes what is used. A size the machine cannot give (mmap fails) is
+# tried again smaller, and what the machine has is printed so a failure says why
 if [ "$(uname -s)" = OpenBSD ] && ! mount | grep -q " $work "; then
-	mkdir -p "$work" "$HOME/.cargo"
-	mount_mfs -s 4g swap "$work"
-	CARGO_HOME="$work/.cargo-home"; export CARGO_HOME
+	df -h || true
+	swapctl -l || true
+	sysctl hw.physmem hw.usermem || true
+	ulimit -a || true
+	ulimit -d "$(ulimit -H -d)" 2> /dev/null || true
+	mkdir -p "$work"
+	for size in 3g 2g 1g; do
+		if mount_mfs -s "$size" swap "$work"; then
+			echo "building in memory, $size"
+			CARGO_HOME="$work/.cargo-home"; export CARGO_HOME
+			break
+		fi
+	done
 fi
 mkdir -p "$work" out
 # the copy belongs to whoever runs this, not to the user that owns the checkout: git refuses a folder of another owner ("dubious ownership")
