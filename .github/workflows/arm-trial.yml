@@ -41,7 +41,6 @@ jobs:
           release: '14.5'
           arch: aarch64
           mem: 8192
-          sync: no
           run: |
             date
             uname -a
@@ -59,7 +58,6 @@ jobs:
           release: '8.0'
           arch: aarch64
           mem: 8192
-          sync: no
           run: |
             date
             uname -a
