@@ -21,6 +21,12 @@ git config --global --add safe.directory "$work"
 # the Odin the prepare step built, when the system's own is not the pinned release
 [ -d "$HOME/odin-src" ] && PATH="$HOME/odin-src:$PATH" && export PATH
 cd "$work"
+# the virtual machine's disk is small: cargo builds AccessKit without debug information or incremental data (the default release
+# profile of its crates asked for debuginfo=2, which filled the disk on OpenBSD), and the disk use is printed to show where it goes
+CARGO_PROFILE_RELEASE_DEBUG=0; export CARGO_PROFILE_RELEASE_DEBUG
+CARGO_PROFILE_DEV_DEBUG=0; export CARGO_PROFILE_DEV_DEBUG
+CARGO_INCREMENTAL=0; export CARGO_INCREMENTAL
+df -h "$HOME" || true
 odin version
-odin run build -- dist "$version"
+odin run build -- dist "$version" || { df -h "$HOME" || true; du -sk "$HOME/.cargo" "$HOME/odin-src" "$work/.cache" 2> /dev/null || true; exit 1; }
 cp output/dist/rocinante-*.tar.gz output/dist/rocinante-*.tar.gz.sha256 "$workspace/out/"
