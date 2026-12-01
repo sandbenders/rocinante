@@ -183,7 +183,7 @@ jobs:
             # the pinned release is always built from its tag, never taken from the odin-lang package: its `odin version` also says only
             # dev-2026-11 for a snapshot that lacks what rocinante imports (core:compress/deflate), and it brings LLVM 21 with it
             git clone --depth 1 --branch "${{ steps.odin.outputs.pin }}" https://github.com/odin-lang/Odin "$HOME/odin-src"
-            (cd "$HOME/odin-src" && LLVM_CONFIG=llvm-config19 gmake release-native)
+            (cd "$HOME/odin-src" && LLVM_CONFIG=llvm-config19 gmake release)
             "$HOME/odin-src/odin" version
           run: |
             sh tools/release/build-bsd.sh "${VERSION#v}"
@@ -232,7 +232,7 @@ jobs:
             git clone --depth 1 --branch "${{ steps.odin.outputs.pin }}" https://github.com/odin-lang/Odin "$HOME/odin-src"
             # OpenBSD 7.8 and later need the fix of Odin's master that the pinned release lacks (tools/odin-openbsd-8.patch; left out once the source has it)
             git -C "$HOME/odin-src" apply --reverse --check "$PWD/tools/odin-openbsd-8.patch" 2> /dev/null || git -C "$HOME/odin-src" apply "$PWD/tools/odin-openbsd-8.patch"
-            (cd "$HOME/odin-src" && LLVM_CONFIG="$(ls /usr/local/bin/llvm-config* | head -n 1)" gmake release-native)
+            (cd "$HOME/odin-src" && LLVM_CONFIG="$(ls /usr/local/bin/llvm-config* | head -n 1)" gmake release)
           run: |
             sh tools/release/build-bsd.sh "${VERSION#v}"
             # the download as a person would install it; the machine has no graphics card or software Vulkan (OpenBSD has none), so nothing is drawn
