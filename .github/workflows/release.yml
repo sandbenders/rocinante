@@ -25,8 +25,6 @@ permissions:
 
 jobs:
   macos:
-    # TEMPORARY: off while the windows job is tuned (the others work); delete this line and restore the condition
-    if: ${{ false }}
     runs-on: macos-15 # Apple silicon, pinned (GitHub's table of runners lists macos-15 and macos-26 for arm64)
     env:
       VERSION: ${{ inputs.version || github.ref_name }} # the tag, or the version typed in a hand run
@@ -87,8 +85,6 @@ jobs:
             output/dist/*.sha256
 
   linux:
-    # TEMPORARY: off while the windows job is tuned (the others work); delete this line and restore the condition
-    if: ${{ false }}
     # Linux for both processors, each built on its own runner in Debian 12 (glibc 2.36, so the download runs on Debian 12 and newer,
     # Ubuntu 24.04 and newer and Fedora 37 and newer) and tried in a clean Debian 12 container with nothing of rocinante in it
     strategy:
@@ -152,8 +148,7 @@ jobs:
   # Variables. `publish` goes on without them while they are off, and stops when one that is on fails.
   freebsd:
     # on a tag when RELEASE_FREEBSD is true; run by hand, always, for the version typed in
-    # TEMPORARY: off while the windows job is tuned (the others work); delete this line and restore the condition
-    if: ${{ false }} # was: github.event_name == 'workflow_dispatch' || vars.RELEASE_FREEBSD == 'true'
+    if: ${{ github.event_name == 'workflow_dispatch' || vars.RELEASE_FREEBSD == 'true' }}
     runs-on: ubuntu-24.04
     # the machine is emulated, and with no hardware acceleration a build would take hours: stop it rather than wait for the 6 hours GitHub allows
     timeout-minutes: 180
@@ -208,8 +203,7 @@ jobs:
 
   openbsd:
     # on a tag when RELEASE_OPENBSD is true; run by hand, always, for the version typed in
-    # TEMPORARY: off while the windows job is tuned (the others work); delete this line and restore the condition
-    if: ${{ false }} # was: github.event_name == 'workflow_dispatch' || vars.RELEASE_OPENBSD == 'true'
+    if: ${{ github.event_name == 'workflow_dispatch' || vars.RELEASE_OPENBSD == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     env:
