@@ -265,7 +265,9 @@ jobs:
         run: |
           vs=$("/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe" -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath)
           test -n "$vs" || { echo "::error::no Visual Studio with the C++ tools on this runner"; exit 1; }
-          cmd //c "\"$vs\\VC\\Auxiliary\\Build\\vcvars64.bat\" > nul && set" > "$RUNNER_TEMP/vcvars.txt"
+          # a batch file, because Git Bash mangles the quotes of a command line given to cmd
+          printf '@call "%s\\VC\\Auxiliary\\Build\\vcvars64.bat" > nul\r\n@set\r\n' "$vs" > "$RUNNER_TEMP/vcvars.bat"
+          cmd //c "$(cygpath -w "$RUNNER_TEMP/vcvars.bat")" > "$RUNNER_TEMP/vcvars.txt"
           while IFS= read -r line; do
             line=${line%$'\r'}
             case "$line" in
