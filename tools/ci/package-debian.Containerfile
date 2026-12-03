@@ -2,7 +2,7 @@
 #
 # Debian or Ubuntu with what `roci package linux` needs, for `tools/ci/package-linux-distros.sh`: the compilers, SDL's build
 # dependencies (SDL loads the video and sound libraries at run time, but a backend is built only when its headers are here),
-# the pinned Odin, SDL 3.4.18 and SDL_ttf 3.2.2, SPIRV-Cross at its pin, and shaderc: the distribution's (`SHADERC=system`,
+# the pinned Odin, SDL 3.4.22 and SDL_ttf 3.2.2, SPIRV-Cross at its pin, and shaderc: the distribution's (`SHADERC=system`,
 # linked through a `libshaderc_shared.so` link to its `libshaderc.so.1`) or one built from source (`SHADERC=source`, for
 # Debian 12, whose own cannot be linked alone). Built from the repository root:
 #
@@ -23,7 +23,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY ODIN_VERSION /tmp/r/ODIN_VERSION
 COPY tools/ci/install-odin.sh tools/ci/install-sdl3.sh tools/ci/install-spirv-cross.sh tools/ci/install-shaderc.sh /tmp/r/tools/ci/
 RUN sh /tmp/r/tools/ci/install-odin.sh /opt/odin \
- && sh /tmp/r/tools/ci/install-sdl3.sh /opt/sdl3 release-3.4.18+release-3.2.2 \
+ && sh /tmp/r/tools/ci/install-sdl3.sh /opt/sdl3 release-3.4.22+release-3.2.2 \
  && sh /tmp/r/tools/ci/install-spirv-cross.sh /opt/spirv-cross \
  && if [ "$SHADERC" = source ]; then sh /tmp/r/tools/ci/install-shaderc.sh /opt/shaderc; \
     else mkdir -p /opt/shaderc/lib && ln -s "$(ls /usr/lib/*-linux-gnu/libshaderc.so.1)" /opt/shaderc/lib/libshaderc_shared.so; fi \

@@ -17,7 +17,7 @@ case "$target" in
   *) echo "usage: tools/mobile-sdl.sh ios|android" >&2; exit 2 ;;
 esac
 
-VERSION="${SDL_VERSION:-3.4.18}"
+VERSION="${SDL_VERSION:-3.4.22}"
 root=$(cd "$(dirname "$0")/.." && pwd)
 cache="$root/.cache/mobile"
 src="$cache/SDL3-$VERSION"

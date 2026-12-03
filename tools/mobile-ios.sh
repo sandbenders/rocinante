@@ -44,7 +44,7 @@ fail() { printf "problem %s\n" "$*" >&2; exit 1; }
 step libraries "Getting the phone's libraries ready"
 mkdir -p "$sketch_folder/artifacts"
 libs_log="$sketch_folder/artifacts/phone-libs.log"
-if ! MIN_IOS="$MIN_IOS" SDL_IOS_LIB="$SDL_IOS_LIB" SDL_IOS_SRC="${SDL_IOS_SRC:-$root/.cache/mobile/SDL3-3.4.18}" \
+if ! MIN_IOS="$MIN_IOS" SDL_IOS_LIB="$SDL_IOS_LIB" SDL_IOS_SRC="${SDL_IOS_SRC:-$root/.cache/mobile/SDL3-3.4.22}" \
   sh "$root/spikes/mobile/ios/libs.sh" > "$libs_log" 2>&1; then
   tail -n 20 "$libs_log" >&2
   fail "The iPhone's libraries could not be built; the whole of it is in $libs_log."

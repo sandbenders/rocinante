@@ -43,7 +43,7 @@ for tool in $tools; do
   command -v "$tool" > /dev/null 2>&1 || { echo "package-libs: $tool is not installed" >&2; exit 1; }
 done
 
-SDL_VERSION="${SDL_VERSION:-3.4.18}"
+SDL_VERSION="${SDL_VERSION:-3.4.22}"
 SDL_TTF_TAG=release-3.2.2
 MIN_MACOS="${MIN_MACOS:-12.0}"
 root=$(cd "$(dirname "$0")/.." && pwd)

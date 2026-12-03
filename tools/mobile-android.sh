@@ -29,7 +29,7 @@ here="$root/tools/mobile/android"
 out="$sketch_folder/artifacts/android"
 [ -z "${EMULATOR:-}" ] || out="$sketch_folder/artifacts/android-emulator"
 SDL_ANDROID_LIB="${SDL_ANDROID_LIB:-$root/.cache/mobile/android}"
-SDL_ANDROID_JAVA="${SDL_ANDROID_JAVA:-$root/.cache/mobile/SDL3-3.4.18/android-project/app/src/main/java}"
+SDL_ANDROID_JAVA="${SDL_ANDROID_JAVA:-$root/.cache/mobile/SDL3-3.4.22/android-project/app/src/main/java}"
 PACKAGE="${APP_PACKAGE:-org.rocinante.sketch}"
 [ -z "${APP_OUT:-}" ] || out="$APP_OUT"
 
@@ -60,7 +60,7 @@ step libraries "Getting the phone's libraries ready"
 mkdir -p "$sketch_folder/artifacts"
 libs_log="$sketch_folder/artifacts/phone-libs.log"
 if ! ANDROID_HOME="$ANDROID_HOME" NDK_VERSION="$NDK_VERSION" API_LEVEL="$API_LEVEL" SDL_ANDROID_LIB="$SDL_ANDROID_LIB" \
-  SDL_ANDROID_SRC="${SDL_ANDROID_SRC:-$root/.cache/mobile/SDL3-3.4.18}" sh "$root/spikes/mobile/android/libs.sh" > "$libs_log" 2>&1; then
+  SDL_ANDROID_SRC="${SDL_ANDROID_SRC:-$root/.cache/mobile/SDL3-3.4.22}" sh "$root/spikes/mobile/android/libs.sh" > "$libs_log" 2>&1; then
   tail -n 20 "$libs_log" >&2
   fail "Android's libraries could not be built; the whole of it is in $libs_log."
 fi
