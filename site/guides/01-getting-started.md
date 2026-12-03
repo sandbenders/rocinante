@@ -13,7 +13,8 @@ Each release has a download for your system with everything `roci run` needs ins
 ### macOS (Apple silicon)
 
 ```
-brew install sandbenders/rocinante/roci
+brew tap sandbenders/rocinante
+brew install rocinante
 ```
 
 or the install script, which also works on Linux, FreeBSD and OpenBSD (replace `<version>` with the release, for example `2026.1.0-alpha`):
