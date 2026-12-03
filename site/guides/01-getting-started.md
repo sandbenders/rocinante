@@ -8,79 +8,50 @@ A rocinante program is called a **sketch**. You write it in a plain text file, `
 
 ## Installing
 
-For the alpha, rocinante is built from its source, on Windows, Linux, FreeBSD, OpenBSD or macOS. You need three things: **git**, **Odin** (the language rocinante is written in) at the version named in the repository's `ODIN_VERSION` file, and **SDL3** (windows, input and graphics). `odin version` says which Odin you have.
+Each release has a download for your system with everything `roci run` needs inside, so nothing has to be built first. Releases are on the [releases page](https://github.com/sandbenders/rocinante/releases).
+
+### macOS (Apple silicon)
+
+```
+brew install sandbenders/rocinante/roci
+```
+
+or the install script, which also works on Linux, FreeBSD and OpenBSD (replace `<version>` with the release, for example `2026.1.0-alpha`):
+
+```
+curl -fsSL https://github.com/sandbenders/rocinante/releases/download/v<version>/install.sh | sh
+```
+
+The script checks the download against the release's `SHA256SUMS`, keeps everything in `~/.local/share/rocinante` and puts a link to `roci` in `~/.local/bin`, which has to be on your `PATH`. The Mac download needs macOS 15 or newer. It is not signed with a developer certificate yet; Homebrew and the script do not mark it as downloaded from the internet, so macOS opens it without asking.
+
+### Linux (x86-64 and arm64)
+
+Use the install script above. The download is built on Debian 12, so it needs glibc 2.36 or newer (Debian 12, Ubuntu 24.04, Fedora 37 and newer). The releases page also has a `.deb`, an `.rpm` and an Arch package, which pull in what they need.
+
+### FreeBSD and OpenBSD
+
+Use the install script above, or the package of `roci` on the releases page. These systems keep SDL3 and a few libraries in packages of their own, and the download's `README.txt` names them; `pkg_add` or `pkg install` fetches them for you when you install the package.
 
 ### Windows
 
-1. Install **Build Tools for Visual Studio** from Microsoft's [Visual Studio downloads](https://visualstudio.microsoft.com/downloads/), with the **Desktop development with C++** workload. Odin needs its compiler and the Windows SDK.
-2. Download Odin from its [releases](https://github.com/odin-lang/Odin/releases) (the `windows-amd64` archive of the version in `ODIN_VERSION`), unpack it, and add its folder to your `PATH`.
-3. Install git from [git-scm.com](https://git-scm.com/downloads/win) if you do not have it. SDL3 comes with Odin, so there is nothing more to install.
+Download the installer, `rocinante-<version>-windows-amd64-setup.exe`, from the releases page and run it. It installs into Program Files and puts `roci` on your `PATH`, so open a **new** terminal afterwards. The zip next to it is the same program for a folder of your own. Windows may say the publisher is unknown, because the download is not signed with a certificate yet.
 
-Build it in a terminal (Command Prompt or PowerShell); Odin finds Visual Studio's compiler by itself:
+### What else you need
 
-```
-git clone https://github.com/sandbenders/rocinante
-cd rocinante
-odin build cli -out:roci.exe -o:speed
-```
+Running a sketch needs nothing more. Compiling one into a program of its own (`roci run --compile`, `roci package`) needs your system's C tools: Xcode's command-line tools (`xcode-select --install`) on a Mac, `clang` on Linux, FreeBSD and OpenBSD, and Build Tools for Visual Studio on Windows. `roci doctor` says what is missing and how to get it. The Odin compiler that does the work is fetched once by `roci` itself into its own folder and never touches an Odin you have.
 
-A program that opens a window needs SDL3's library beside it on Windows: copy `SDL3.dll` from the `vendor\sdl3` folder inside Odin's folder (`odin root` prints where that is) into the folder that holds `roci.exe`.
-
-### Linux
-
-Install git, clang (which Odin uses to link) and SDL3, and Odin itself where the distribution packages it:
-
-| Distribution | Command |
-|---|---|
-| Arch, CachyOS, Manjaro | `sudo pacman -S git clang odin sdl3` |
-| Debian 13 or later, Ubuntu 25.04 or later | `sudo apt install git clang libsdl3-dev` |
-| Fedora 43 or later | `sudo dnf install git clang SDL3-devel` |
-
-Arch keeps its `odin` package current; check that `odin version` matches `ODIN_VERSION`. Debian, Ubuntu and Fedora do not package Odin (the `odin` package on Debian and Ubuntu is a different program, for medical imaging), so on those download Odin from its [releases](https://github.com/odin-lang/Odin/releases): the `linux-amd64` or `linux-arm64` archive of the version in `ODIN_VERSION`. Unpack it and add its folder to your `PATH`.
-
-Text needs SDL3_ttf as well (`sudo pacman -S sdl3_ttf` on Arch). The Debian, Ubuntu, Fedora and BSD package names are being confirmed; the script below builds it too, and needs the FreeType and HarfBuzz development packages (`libfreetype-dev libharfbuzz-dev` on Debian and Ubuntu).
-
-Older releases (Ubuntu 24.04, Debian 12) have no SDL3 package. Build it with the repository's own script, which the pipelines use: `tools/ci/install-sdl3.sh ~/sdl3`, then point the compiler at it with `export LIBRARY_PATH=~/sdl3/lib` and `export LD_LIBRARY_PATH=~/sdl3/lib`. It needs `cmake`, `ninja` and the development packages of X11 or Wayland.
-
-### FreeBSD
-
-FreeBSD packages Odin as `odin-lang`:
+### Some sketches to play with
 
 ```
-sudo pkg install git odin-lang sdl3
+roci examples
+roci run ~/rocinante/examples/circle
 ```
 
-Check that `odin version` matches `ODIN_VERSION`.
+`roci examples` copies the examples into `~/rocinante/examples` (`%USERPROFILE%\rocinante\examples` on Windows), where you can change them; it never writes over a file you changed. The install script does this for you.
 
-### OpenBSD
+### Building from source
 
-OpenBSD packages SDL3; Odin is built from its source, which takes a few minutes. Use the version named in `ODIN_VERSION` as the branch:
-
-```
-doas pkg_add git gmake sdl3 llvm%19
-git clone --branch dev-2026-12 --depth 1 https://github.com/odin-lang/Odin
-cd Odin
-LLVM_CONFIG=/usr/local/llvm19/bin/llvm-config gmake release-native
-```
-
-Then put that `Odin` folder on your path (the `odin` program has to stay beside its `base`, `core` and `vendor` folders), and check that `odin version` matches `ODIN_VERSION`.
-
-### macOS
-
-1. Install Apple's command-line tools, which include git: `xcode-select --install`.
-2. Install Odin, SDL3 and SDL3_ttf (for text) with [Homebrew](https://brew.sh): `brew install odin sdl3 sdl3_ttf`. Check that `odin version` matches `ODIN_VERSION`; if Homebrew's Odin is newer or older, download the `macos-arm64` archive of the right version from Odin's [releases](https://github.com/odin-lang/Odin/releases) instead.
-
-### Building `roci`
-
-On Linux, FreeBSD, OpenBSD and macOS:
-
-```
-git clone https://github.com/sandbenders/rocinante
-cd rocinante
-odin build cli -out:roci -o:speed
-```
-
-That makes the program `roci` in the folder (`roci.exe` on Windows). Put it somewhere on your path, or run it from there as `./roci` (`roci` on Windows).
+To work on rocinante itself, clone the [repository](https://github.com/sandbenders/rocinante) and follow its [building notes](https://github.com/sandbenders/rocinante/blob/main/docs/building.md), which list what to install on each system.
 
 ## Your first sketch
 
