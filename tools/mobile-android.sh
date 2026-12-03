@@ -53,7 +53,8 @@ TARGET_API_LEVEL="${TARGET_API_LEVEL:-36}"
 ndk="$ANDROID_HOME/ndk/$NDK_VERSION"
 adb="$ANDROID_HOME/platform-tools/adb"
 [ -d "$ndk" ] || fail "I need the Android NDK $NDK_VERSION in $ANDROID_HOME (Android Studio, SDK Manager, SDK Tools, NDK), or set ANDROID_HOME."
-[ -f "$SDL_ANDROID_LIB/libSDL3.so" ] || fail "SDL for Android is not built yet. Run: tools/mobile-sdl.sh android"
+# the build must be of the SDL release whose source the libraries are compiled against (an older build is left by a version bump)
+[ -f "$SDL_ANDROID_LIB/libSDL3.so" ] && [ -d "${SDL_ANDROID_SRC:-$root/.cache/mobile/SDL3-3.4.22}" ] || fail "SDL for Android is not built yet. Run: tools/mobile-sdl.sh android"
 # The phone's libraries, built when one is missing or what it is made from changed (the first time takes a while); its
 # output goes to a log, shown only when it fails.
 step libraries "Getting the phone's libraries ready"

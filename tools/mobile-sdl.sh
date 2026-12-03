@@ -36,15 +36,19 @@ for tool in cmake ninja; do
 done
 
 if [ "$target" = ios ]; then
-  [ -f "$build/libSDL3.a" ] && { echo "$build"; exit 0; }
+  # a build made from another SDL release is not this one: the stamp says which it was
+  [ -f "$build/libSDL3.a" ] && [ "$(cat "$build/.sdl-version" 2> /dev/null)" = "$VERSION" ] && { echo "$build"; exit 0; }
+  rm -rf "$build"
   MIN_IOS="${MIN_IOS:-15.0}"
   echo "== building SDL for an iPhone"
   cmake -S "$src" -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_SYSTEM_NAME=iOS \
     -DCMAKE_OSX_SYSROOT=iphoneos -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET="$MIN_IOS" \
     -DSDL_SHARED=OFF -DSDL_STATIC=ON -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF > /dev/null
   cmake --build "$build" > /dev/null
+  echo "$VERSION" > "$build/.sdl-version"
 else
-  [ -f "$build/libSDL3.so" ] && { echo "$build"; exit 0; }
+  [ -f "$build/libSDL3.so" ] && [ "$(cat "$build/.sdl-version" 2> /dev/null)" = "$VERSION" ] && { echo "$build"; exit 0; }
+  rm -rf "$build"
   case "$(uname -s)" in
     Darwin) default_home="$HOME/Library/Android/sdk" ;;
     *) default_home="$HOME/Android/Sdk" ;;
@@ -59,5 +63,6 @@ else
     -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM="android-$API_LEVEL" -DCMAKE_BUILD_TYPE=Release \
     -DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF > /dev/null
   cmake --build "$build" > /dev/null
+  echo "$VERSION" > "$build/.sdl-version"
 fi
 echo "$build"
