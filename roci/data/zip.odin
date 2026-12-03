@@ -160,7 +160,7 @@ zip_read :: proc(z: ^Zip, name: string, allocator := context.allocator) -> (cont
 		copy(content, packed)
 	case 8:
 		out := make([dynamic]byte, allocator)
-		err := deflate.inflate_raw_from_bytes(&out, packed, entry.unpacked_size, MAX_UNPACKED, allocator)
+		err := deflate.decompress_raw_from_bytes(&out, packed, entry.unpacked_size, {max_output_size = MAX_UNPACKED}, allocator)
 		if err != nil {
 			delete(out)
 			return nil, DAMAGED

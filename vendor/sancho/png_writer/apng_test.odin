@@ -40,7 +40,7 @@ chunks_of :: proc(t: ^testing.T, data: []u8) -> []Chunk {
 unpacked :: proc(t: ^testing.T, z: []u8, w, h, bpp: int) -> []u8 {
 	buf: [dynamic]u8
 	defer delete(buf)
-	testing.expect(t, odin_deflate.inflate_zlib(&buf, z, (w * bpp + 1) * h) == nil)
+	testing.expect(t, odin_deflate.decompress_zlib(&buf, z, (w * bpp + 1) * h) == nil)
 	raw := buf[:]
 	row := w * bpp
 	out := make([]u8, row * h, context.temp_allocator)

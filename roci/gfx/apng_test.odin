@@ -42,7 +42,7 @@ chunks_of :: proc(t: ^testing.T, data: []u8) -> []Chunk {
 unpacked :: proc(t: ^testing.T, z: []u8, w, h: int) -> []u8 {
 	buf: [dynamic]u8
 	defer delete(buf)
-	err := odin_deflate.inflate_zlib(&buf, z, (w * 4 + 1) * h)
+	err := odin_deflate.decompress_zlib(&buf, z, (w * 4 + 1) * h)
 	testing.expect(t, err == nil)
 	raw := buf[:]
 	row := w * 4

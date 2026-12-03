@@ -109,7 +109,7 @@ odin test deflate
 odin test png_writer
 ```
 
-Every test checks its output with Odin's own readers: deflate data is inflated by `core:compress/deflate`, PNG files are read by `core:image/png`. Besides cases chosen by hand (empty input, runs past the longest match, repeats at every distance, data that does not compress, the deepest Huffman tree) there are 300 generated inputs and 60 generated pictures from fixed seeds, so a failure names the seed that finds it again. Tested with Odin `dev-2026-11`, which it needs: `core:image`'s `Image.pixels` and the savers' buffer became `[dynamic]byte` in that release, so `save_to_buffer` takes a `^[dynamic]byte`.
+Every test checks its output with Odin's own readers: deflate data is inflated by `core:compress/deflate`, PNG files are read by `core:image/png`. Besides cases chosen by hand (empty input, runs past the longest match, repeats at every distance, data that does not compress, the deepest Huffman tree) there are 300 generated inputs and 60 generated pictures from fixed seeds, so a failure names the seed that finds it again. Tested with Odin `dev-2026-12` (its deflate calls in the tests are `decompress_raw` and `decompress_zlib` since that release, patched here and to be made in sancho itself), and `dev-2026-11` is the first that it needs: `core:image`'s `Image.pixels` and the savers' buffer became `[dynamic]byte` in that release, so `save_to_buffer` takes a `^[dynamic]byte`.
 
 ## Contributing
 

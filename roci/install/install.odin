@@ -174,7 +174,7 @@ entry_bytes :: proc(e: Entry, allocator := context.allocator) -> (data: []u8, ok
 		return e.packed, true
 	case .Deflate:
 		out := make([dynamic]u8, 0, e.size, allocator)
-		if inflate.inflate_raw(&out, e.packed, e.size, e.size + 1, allocator) != nil || len(out) != e.size || hash.crc32(out[:]) != e.crc {
+		if inflate.decompress_raw(&out, e.packed, e.size, {max_output_size = e.size + 1}, allocator) != nil || len(out) != e.size || hash.crc32(out[:]) != e.crc {
 			delete(out)
 			return nil, false
 		}

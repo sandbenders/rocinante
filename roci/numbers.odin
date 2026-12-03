@@ -19,9 +19,26 @@ parse_numbers :: proc(text: string, allocator := context.allocator) -> []f64 {
 		if len(piece) == 0 {
 			continue
 		}
+		if !is_plain_number(piece) {
+			continue
+		}
 		if value, ok := strconv.parse_f64(piece); ok && value == value && value - value == 0 { // no "nan" or "inf"
 			append(&out, value)
 		}
 	}
 	return out[:]
+}
+
+// Whether a piece is written with only a sign, digits, a point and an exponent. Odin's own reader also takes `0x10` and `1_000`, which
+// are text from a device, not numbers, and the same rule has to hold wherever the number is read.
+@(private = "file")
+is_plain_number :: proc(piece: string) -> bool {
+	for c in transmute([]u8)piece {
+		switch c {
+		case '0' ..= '9', '+', '-', '.', 'e', 'E':
+		case:
+			return false
+		}
+	}
+	return true
 }

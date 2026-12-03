@@ -36,7 +36,7 @@ pdf_stream :: proc(pdf: []u8, id: int) -> string {
 	data = data[:strings.last_index(data, "\nendstream")]
 	context.allocator = context.temp_allocator
 	buf: [dynamic]u8
-	if odin_deflate.inflate_zlib(&buf, transmute([]u8)data) != nil {
+	if odin_deflate.decompress_zlib(&buf, transmute([]u8)data) != nil {
 		return ""
 	}
 	return string(buf[:])

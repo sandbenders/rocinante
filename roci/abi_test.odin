@@ -28,17 +28,17 @@ type_for_kind :: proc(kind: registry.Kind, wide := false) -> (id: typeid, ok: bo
 
 procedure_parts :: proc(id: typeid) -> (params: []^runtime.Type_Info, results: []^runtime.Type_Info, ok: bool) {
 	info := runtime.type_info_base(type_info_of(id))
-	proc_info, is_proc := info.variant.(runtime.Type_Info_Procedure)
+	proc_info, is_proc := info.variant.(^runtime.Type_Info_Procedure)
 	if !is_proc {
 		return nil, nil, false
 	}
 	if proc_info.params != nil {
-		if tuple, is_tuple := proc_info.params.variant.(runtime.Type_Info_Parameters); is_tuple {
+		if tuple, is_tuple := proc_info.params.variant.(^runtime.Type_Info_Parameters); is_tuple {
 			params = tuple.types
 		}
 	}
 	if proc_info.results != nil {
-		if tuple, is_tuple := proc_info.results.variant.(runtime.Type_Info_Parameters); is_tuple {
+		if tuple, is_tuple := proc_info.results.variant.(^runtime.Type_Info_Parameters); is_tuple {
 			results = tuple.types
 		}
 	}

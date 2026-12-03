@@ -225,23 +225,9 @@ test_the_words_about_missing_build_tools_name_them_and_the_packages :: proc(t: ^
 	testing.expect(t, strings.has_suffix(odin_build_tools_help("dev-2026-11", {"gmake"}, "openbsd"), "pkg_add git gmake llvm%19"))
 }
 
-@(test)
-test_openbsd_before_7_8_needs_no_patch_and_later_releases_do :: proc(t: ^testing.T) {
-	for release in ([]string{"7.8", "8.0", "8.1\n", "7.10", "9.0", "10.2"}) {
-		testing.expectf(t, openbsd_needs_libc_patch(release), "%q needs the patch", release)
-	}
-	for release in ([]string{"7.7", "7.0", "6.9", "", "8", "x", ".8", "8.", "hello 8.0"}) {
-		testing.expectf(t, !openbsd_needs_libc_patch(release), "%q needs none", release)
-	}
-}
 
 @(test)
-test_the_openbsd_patch_is_the_two_files_of_odins_fix :: proc(t: ^testing.T) {
-	patch := string(ODIN_OPENBSD_PATCH)
-	testing.expect(t, strings.contains(patch, "diff --git a/core/c/libc/stdio.odin b/core/c/libc/stdio.odin"))
-	testing.expect(t, strings.contains(patch, "diff --git a/core/sys/posix/sys_wait.odin b/core/sys/posix/sys_wait.odin"))
-	testing.expect(t, strings.contains(patch, "+\t\t\t__stdin:  FILE") && strings.contains(patch, "+\tWEXITED  :: 0x00000004"), "the fix itself")
-	testing.expect_value(t, strings.count(patch, "diff --git"), 2)
+test_the_install_line_for_the_build_tools_is_the_systems_own :: proc(t: ^testing.T) {
 	testing.expect_value(t, odin_build_install_line("freebsd"), "pkg install git gmake llvm19")
 	testing.expect_value(t, odin_build_install_line("openbsd"), "pkg_add git gmake llvm%19")
 	testing.expect_value(t, odin_build_install_line("linux"), "pkg install git gmake llvm19")

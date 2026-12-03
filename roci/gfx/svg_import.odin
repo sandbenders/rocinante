@@ -1491,7 +1491,7 @@ with_clip :: proc(clips: []i32, clip: i32) -> []i32 {
 
 // Reads an SVG file. The drawing's memory is its own; let it go with `svg_destroy`.
 svg_read :: proc(bytes: []byte) -> (drawing: Svg_Drawing, error: Svg_Error) {
-	doc, err := xml.parse_bytes(bytes, xml.Options{flags = {.Ignore_Unsupported, .Unbox_CDATA, .Decode_SGML_Entities}}, "", silent_xml_errors)
+	doc, err := xml.parse_bytes(bytes, xml.Options{flags = {.Ignore_Unsupported, .Decode_SGML_Entities}}, "", silent_xml_errors)
 	if err != .None || doc == nil || doc.element_count == 0 {
 		if doc != nil {xml.destroy(doc)}
 		return {}, .Not_Svg

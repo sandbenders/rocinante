@@ -143,8 +143,7 @@ jobs:
   # A real BSD virtual machine inside the job (vmactions, QEMU; MIT; pinned to the commit of the release read on 2026-11-29, since
   # the action runs with this repository's token and its images come from a third party's builder). They are off by default: `dist`
   # makes the FreeBSD download since 2026-11-29 (tried on a FreeBSD computer, not yet in this virtual machine, so try it on a scratch
-  # fork first), and makes an OpenBSD one too since 2026-11-29, never yet run on OpenBSD itself or in this machine, where 8.0 also needs a fix the pinned Odin lacks (the job applies it;
-  # tools/odin-openbsd-8.patch, docs/building.md). To turn one on, set RELEASE_FREEBSD or RELEASE_OPENBSD to `true` in Settings, Secrets and variables, Actions,
+  # fork first), and makes an OpenBSD one too since 2026-11-29, tried in this machine since 2026-12-01 (both jobs work). To turn one on, set RELEASE_FREEBSD or RELEASE_OPENBSD to `true` in Settings, Secrets and variables, Actions,
   # Variables. `publish` goes on without them while they are off, and stops when one that is on fails.
   freebsd:
     # on a tag when RELEASE_FREEBSD is true; run by hand, always, for the version typed in
@@ -230,8 +229,6 @@ jobs:
               echo "pkg_add failed, try $((n + 1)) of 3"
             done
             git clone --depth 1 --branch "${{ steps.odin.outputs.pin }}" https://github.com/odin-lang/Odin "$HOME/odin-src"
-            # OpenBSD 7.8 and later need the fix of Odin's master that the pinned release lacks (tools/odin-openbsd-8.patch; left out once the source has it)
-            git -C "$HOME/odin-src" apply --reverse --check "$PWD/tools/odin-openbsd-8.patch" 2> /dev/null || git -C "$HOME/odin-src" apply "$PWD/tools/odin-openbsd-8.patch"
             (cd "$HOME/odin-src" && LLVM_CONFIG="$(ls /usr/local/bin/llvm-config* | head -n 1)" gmake release)
           run: |
             sh tools/release/build-bsd.sh "${VERSION#v}"

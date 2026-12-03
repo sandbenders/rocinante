@@ -15,7 +15,7 @@ inflates_back :: proc(t: ^testing.T, data: []u8, loc := #caller_location) -> int
 	defer delete(packed)
 	buf: [dynamic]u8
 	defer delete(buf)
-	err := odin_deflate.inflate_raw(&buf, packed, len(data))
+	err := odin_deflate.decompress_raw(&buf, packed, len(data))
 	testing.expectf(t, err == nil, "inflate failed: %v", err, loc = loc)
 	testing.expectf(t, bytes.equal(buf[:], data), "%d bytes came back different", len(data), loc = loc)
 	return len(packed)
@@ -137,7 +137,7 @@ test_the_zlib_stream_has_its_header_and_checksum :: proc(t: ^testing.T) {
 	testing.expect_value(t, u32(tail[0]) << 24 | u32(tail[1]) << 16 | u32(tail[2]) << 8 | u32(tail[3]), sum)
 	buf: [dynamic]u8
 	defer delete(buf)
-	err := odin_deflate.inflate_zlib(&buf, z, len(data))
+	err := odin_deflate.decompress_zlib(&buf, z, len(data))
 	testing.expect(t, err == nil)
 	testing.expect(t, bytes.equal(buf[:], data))
 }
@@ -203,7 +203,7 @@ test_generated_data_round_trips :: proc(t: ^testing.T) {
 		defer delete(packed)
 		buf: [dynamic]u8
 		defer delete(buf)
-		err := odin_deflate.inflate_raw(&buf, packed, len(data))
+		err := odin_deflate.decompress_raw(&buf, packed, len(data))
 		if !testing.expectf(t, err == nil && bytes.equal(buf[:], data), "seed %d (%d bytes): %v", seed, len(data), err) {
 			return
 		}

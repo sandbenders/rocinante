@@ -168,19 +168,26 @@ place_text :: proc(src: Source, offset: int, allocator := context.temp_allocator
 	return fmt.aprintf("%s line %d", name, pos.line, allocator = allocator)
 }
 
+// Where a file goes in the order a program is joined and run in: library files first, then the
+// sketch's other files, and `sketch.roci` last. A package-level procedure and not one inside
+// `order_files`, because Odin dev-2026-12 stops with a compiler assertion ("missing procedure
+// 'rank'") building roci/interp with `-o:speed -use-separate-modules` when `slice.sort_by`'s
+// procedure calls a procedure declared inside the procedure that calls it.
+@(private = "file")
+file_rank :: proc(f: File_Text) -> int {
+	switch {
+	case f.library != "":              return 0
+	case f.name == "sketch.roci":      return 2
+	case strings.has_suffix(f.name, "/sketch.roci"): return 2
+	}
+	return 1
+}
+
 // Puts the files of a program in the order they are joined and run in: library files
 // first, then the sketch's other files, each group by name, and `sketch.roci` last.
 order_files :: proc(files: []File_Text) {
-	rank :: proc(f: File_Text) -> int {
-		switch {
-		case f.library != "":              return 0
-		case f.name == "sketch.roci":      return 2
-		case strings.has_suffix(f.name, "/sketch.roci"): return 2
-		}
-		return 1
-	}
 	slice.sort_by(files, proc(a, b: File_Text) -> bool {
-		ra, rb := rank(a), rank(b)
+		ra, rb := file_rank(a), file_rank(b)
 		if ra != rb {
 			return ra < rb
 		}

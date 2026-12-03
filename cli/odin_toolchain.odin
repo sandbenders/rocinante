@@ -407,33 +407,6 @@ odin_build_install_line :: proc(system: string) -> string {
 	return "pkg install git gmake llvm19"
 }
 
-// Whether OpenBSD's C library of this release is the one the pinned Odin's bindings do not know: from 7.8 `__sF`, which they use for
-// `stdin`, `stdout` and `stderr`, is gone, and the flags of `waitid` differ. Odin's `master` has the fix (commit 5598075b1, 2026-11-17)
-// and no release does yet, so the source of the pinned release is patched before it is built (`tools/odin-openbsd-8.patch`, those two
-// files of that commit) until a pin carries it.
-openbsd_needs_libc_patch :: proc(release: string) -> bool {
-	major, minor := 0, 0
-	rest := strings.trim_space(release)
-	at := 0
-	for at < len(rest) && rest[at] >= '0' && rest[at] <= '9' {
-		major = major * 10 + int(rest[at] - '0')
-		at += 1
-	}
-	if at == 0 || at >= len(rest) || rest[at] != '.' {
-		return false
-	}
-	at += 1
-	start := at
-	for at < len(rest) && rest[at] >= '0' && rest[at] <= '9' {
-		minor = minor * 10 + int(rest[at] - '0')
-		at += 1
-	}
-	return at > start && (major > 7 || (major == 7 && minor >= 8))
-}
-
-// The patch for that, read into the program so a download needs no file beside it.
-ODIN_OPENBSD_PATCH :: #load("../tools/odin-openbsd-8.patch", string)
-
 // The commit in `ODIN_COMMIT` without its line ending.
 odin_commit :: proc(text: string = ODIN_COMMIT) -> string {
 	return strings.trim_space(text)
@@ -547,9 +520,6 @@ build_odin :: proc(err: ^strings.Builder) -> (folder: string, ok: bool) {
 		return "", false
 	}
 	if ODIN_OS == .OpenBSD {
-		if !patch_odin_for_openbsd(work, err) {
-			return "", false
-		}
 		// the base system's LLVM has only the host as a target, so Odin is pointed at the package's
 		if config := openbsd_llvm_config(); config != "" {
 			os.set_env("LLVM_CONFIG", config)
@@ -598,23 +568,3 @@ openbsd_llvm_config :: proc() -> string {
 	return ""
 }
 
-// Makes the source of the pinned Odin work on OpenBSD 7.8 and later: applies `tools/odin-openbsd-8.patch` to the clone in `work`. A
-// system before 7.8 needs nothing, and a source that has the fix already (a later pin) is left as it is.
-patch_odin_for_openbsd :: proc(work: string, err: ^strings.Builder) -> bool {
-	release, have_release := probe("uname", "-r")
-	if !have_release || !openbsd_needs_libc_patch(release) {
-		return true
-	}
-	file := strings.concatenate({work, "/openbsd-8.patch"}, context.temp_allocator)
-	if os.write_entire_file(file, transmute([]byte)string(ODIN_OPENBSD_PATCH)) != nil {
-		fmt.sbprintf(err, "I cannot write the patch for Odin into %s.\n", work)
-		return false
-	}
-	if _, already := run_in(&strings.Builder{}, "Checking whether Odin has the OpenBSD fix", work, "git", "apply", "--reverse", "--check", "openbsd-8.patch"); already {
-		return true
-	}
-	if _, applied := run_in(err, "Making Odin's source work on this OpenBSD", work, "git", "apply", "openbsd-8.patch"); !applied {
-		return false
-	}
-	return true
-}
