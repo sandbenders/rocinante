@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: 0BSD
 //
-// Dear ImGui v1.93.0 (MIT) and its SDL3 and SDL_GPU backends, as Odin. Made by tools/imgui from the
-// JSON that dear_bindings v0.26 writes; do not edit it by hand.
+// Dear ImGui v1.93.1 (MIT) and its SDL3 and SDL_GPU backends, as Odin. Made by tools/imgui from the
+// JSON that dear_bindings v0.29 writes; do not edit it by hand.
 package imgui
 
 import sdl "vendor:sdl3"
@@ -196,7 +196,6 @@ SelectableFlags_Disabled :: 8
 SelectableFlags_AllowOverlap :: 16
 SelectableFlags_Highlight :: 32
 SelectableFlags_SelectOnNav :: 64
-SelectableFlags_DontClosePopups :: 1
 ComboFlags_None :: 0
 ComboFlags_PopupAlignLeft :: 1
 ComboFlags_HeightSmall :: 2
@@ -459,7 +458,6 @@ Mod_Alt :: 16384
 Mod_Super :: 32768
 Mod_Mask_ :: 61440
 Key_COUNT :: 667
-Mod_Shortcut :: 4096
 InputFlags_None :: 0
 InputFlags_Repeat :: 1
 InputFlags_RouteActive :: 1024
@@ -549,9 +547,6 @@ Col_NavWindowingHighlight :: 58
 Col_NavWindowingDimBg :: 59
 Col_ModalWindowDimBg :: 60
 Col_COUNT :: 61
-Col_TabActive :: 37
-Col_TabUnfocused :: 39
-Col_TabUnfocusedActive :: 40
 Col_NavHighlight :: 57
 StyleVar_Alpha :: 0
 StyleVar_DisabledAlpha :: 1
@@ -815,6 +810,7 @@ DrawFlags_RoundCornersTop :: 48
 DrawFlags_RoundCornersBottom :: 192
 DrawFlags_RoundCornersLeft :: 80
 DrawFlags_RoundCornersRight :: 160
+DrawFlags_RoundCornersMask_ :: 496
 TextureFormat_RGBA32 :: 0
 TextureFormat_Alpha8 :: 1
 TextureStatus_OK :: 0
@@ -1100,6 +1096,8 @@ Style :: struct {
 	display_window_padding: [2]f32,
 	display_safe_area_padding: [2]f32,
 	mouse_cursor_scale: f32,
+	symbol_arrow_size_factor: [2]f32,
+	symbol_arrow_thickness_factor: f32,
 	anti_aliased_lines: bool,
 	anti_aliased_line_ends: bool,
 	anti_aliased_fill: bool,
@@ -1229,9 +1227,6 @@ IO :: struct {
 	input_queue_surrogate: Wchar16,
 	input_queue_characters: Vector_ImWchar,
 	font_global_scale: f32,
-	get_clipboard_text_fn: proc "c" (user_data: rawptr) -> cstring,
-	set_clipboard_text_fn: proc "c" (user_data: rawptr, text: cstring),
-	clipboard_user_data: rawptr,
 }
 
 InputTextCallbackData :: struct {

@@ -4,12 +4,12 @@
 
 // Dear Bindings version as a string
 #ifndef DEAR_BINDINGS_VERSION
-#define DEAR_BINDINGS_VERSION "0.26"
+#define DEAR_BINDINGS_VERSION "0.29"
 #endif
 
 // Dear Bindings version as an integer
 #ifndef DEAR_BINDINGS_VERSION_NUMBER
-#define DEAR_BINDINGS_VERSION_NUMBER 26
+#define DEAR_BINDINGS_VERSION_NUMBER 29
 #endif
 
 // dear imgui: Platform Backend for SDL3
@@ -52,6 +52,7 @@ typedef struct SDL_Gamepad SDL_Gamepad;
 typedef union SDL_Event SDL_Event;
 
 typedef struct ImDrawData_t ImDrawData;
+typedef struct ImTextureData_t ImTextureData;
 // Follow "Getting Started" link and check examples/ folder to learn about using backends!
 CIMGUI_IMPL_API bool cImGui_ImplSDL3_InitForOpenGL(SDL_Window* window, void* sdl_gl_context);
 CIMGUI_IMPL_API bool cImGui_ImplSDL3_InitForVulkan(SDL_Window* window);

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: 0BSD
 //
 // The few Dear ImGui calls Spike 4 needs, declared by hand against the C API
-// that dear_bindings generated (dcimgui.h, v0.26 for Dear ImGui v1.93.0). The
+// that dear_bindings generated (dcimgui.h, v0.29 for Dear ImGui v1.93.1). The
 // real bindings will be generated from dear_bindings' JSON description;
 // this is just enough to prove the pipeline.
 package spike_ui

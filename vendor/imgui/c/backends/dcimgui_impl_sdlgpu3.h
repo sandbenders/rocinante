@@ -4,12 +4,12 @@
 
 // Dear Bindings version as a string
 #ifndef DEAR_BINDINGS_VERSION
-#define DEAR_BINDINGS_VERSION "0.26"
+#define DEAR_BINDINGS_VERSION "0.29"
 #endif
 
 // Dear Bindings version as an integer
 #ifndef DEAR_BINDINGS_VERSION_NUMBER
-#define DEAR_BINDINGS_VERSION_NUMBER 26
+#define DEAR_BINDINGS_VERSION_NUMBER 29
 #endif
 
 // dear imgui: Renderer Backend for SDL_GPU
@@ -65,6 +65,7 @@ struct ImGui_ImplSDLGPU3_InitInfo_t
 };
 
 typedef struct ImDrawData_t ImDrawData;
+typedef struct ImTextureData_t ImTextureData;
 // Follow "Getting Started" link and check examples/ folder to learn about using backends!
 CIMGUI_IMPL_API bool cImGui_ImplSDLGPU3_Init(ImGui_ImplSDLGPU3_InitInfo* info);
 CIMGUI_IMPL_API void cImGui_ImplSDLGPU3_Shutdown(void);

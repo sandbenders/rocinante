@@ -23,8 +23,8 @@
 # cl and lib from the Visual Studio Build Tools, and Odin.
 set -eu
 
-IMGUI_TAG=v1.93.0
-DEAR_BINDINGS_TAG=v0.26
+IMGUI_TAG=v1.93.1
+DEAR_BINDINGS_TAG=v0.29
 
 # Git Bash would rewrite arguments that look like Unix paths; none are meant to be.
 export MSYS2_ARG_CONV_EXCL='*'

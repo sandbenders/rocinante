@@ -573,8 +573,8 @@ generate :: proc(g: ^Generator) {
 
 	w := &g.out
 	strings.write_string(w, "// SPDX-License-Identifier: 0BSD\n//\n")
-	strings.write_string(w, "// Dear ImGui v1.93.0 (MIT) and its SDL3 and SDL_GPU backends, as Odin. Made by tools/imgui from the\n")
-	strings.write_string(w, "// JSON that dear_bindings v0.26 writes; do not edit it by hand.\n")
+	strings.write_string(w, "// Dear ImGui v1.93.1 (MIT) and its SDL3 and SDL_GPU backends, as Odin. Made by tools/imgui from the\n")
+	strings.write_string(w, "// JSON that dear_bindings v0.29 writes; do not edit it by hand.\n")
 	strings.write_string(w, "package imgui\n\nimport sdl \"vendor:sdl3\"\n\n")
 	// Android is Linux to Odin, so it is asked first; its library is built by spikes/mobile/android/libs.sh.
 	strings.write_string(w, "when ODIN_PLATFORM_SUBTARGET == .Android {\n")

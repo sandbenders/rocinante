@@ -33,7 +33,7 @@ sdk="$(xcrun --sdk iphoneos --show-sdk-path)"
 SDL_TTF_TAG=release-3.2.2
 SHADERC_TAG=v2026.4
 SPIRV_CROSS_TAG=vulkan-sdk-1.4.363.0
-IMGUI_TAG=v1.93.0
+IMGUI_TAG=v1.93.1
 
 mkdir -p "$src" "$lib"
 

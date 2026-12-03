@@ -19,8 +19,8 @@
 # SDL_INCLUDE: the folder that holds SDL3/SDL.h (default: pkg-config, then Homebrew).
 set -eu
 
-IMGUI_TAG=v1.93.0
-DEAR_BINDINGS_TAG=v0.26
+IMGUI_TAG=v1.93.1
+DEAR_BINDINGS_TAG=v0.29
 ACCESSKIT_TAG=0.23.2
 # the release archive of that tag (accesskit-c's own: the header, the licences and a static
 # and shared library for macOS, Windows, Linux x86 and x86_64, iOS and Android)
