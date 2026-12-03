@@ -153,8 +153,18 @@ ignore_artifacts :: proc(result: ^Scaffold, root: string) -> bool {
 
 // Makes a folder and the ones above it; one that is there already is fine.
 ensure_directory :: proc(path: string) -> bool {
-	err := os.make_directory_all(path)
-	return err == nil || err == .Exist
+	// On Linux, Odin's make_directory_all gives up with `Exist` when another thread makes a folder of the path at the same moment,
+	// without making the rest, so `Exist` is believed only when the folder is there, and it is asked again when it is not.
+	for _ in 0 ..< 10 {
+		err := os.make_directory_all(path)
+		if os.is_directory(path) {
+			return true
+		}
+		if err != nil && err != .Exist {
+			return false
+		}
+	}
+	return false
 }
 
 @(private)

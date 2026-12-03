@@ -9,7 +9,17 @@ import "core:testing"
 // A fresh folder name under output/tests for one test, in a folder of this run's own (named by the process), so
 // two runs at once never make, remove or run git in each other's fixtures.
 fresh :: proc(name: string) -> string {
-	root := fmt.tprintf("output/tests/%d/folder_%s", os.get_pid(), name)
+	parent := fmt.tprintf("output/tests/%d", os.get_pid())
+	root := fmt.tprintf("%s/folder_%s", parent, name)
+	// The tests run on several threads and each makes its folder in this one parent. Odin's make_directory_all on Linux gives up with
+	// `Exist` when another thread makes a folder of the path between its check and its mkdir, and leaves the rest of the path unmade,
+	// so the parent is made here until it is there, before any test makes its own folder in it.
+	for _ in 0 ..< 20 {
+		if os.is_directory(parent) {
+			break
+		}
+		_ = os.make_directory_all(parent)
+	}
 	_ = os.remove_all(root)
 	return root
 }
@@ -184,7 +194,8 @@ test_add_says_what_is_wrong_with_the_file_or_the_folder :: proc(t: ^testing.T) {
 @(test)
 test_a_file_is_found_by_name_through_all_of_assets_and_two_of_a_name_need_the_folder :: proc(t: ^testing.T) {
 	root := fresh("find")
-	_, _ = new_sketch(root, Options{}, context.temp_allocator)
+	_, made := new_sketch(root, Options{}, context.temp_allocator)
+	testing.expect_value(t, made, Scaffold_Error.None)
 	testing.expect(t, os.make_directory_all(path_in(root, "assets/images/old")) == nil)
 	testing.expect(t, os.write_entire_file(path_in(root, "assets/images/cat.png"), transmute([]byte)string("a")) == nil)
 	testing.expect(t, os.write_entire_file(path_in(root, "assets/images/old/cat.png"), transmute([]byte)string("b")) == nil)
