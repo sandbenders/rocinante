@@ -68,7 +68,7 @@ zip="rocinante-$version-windows-amd64.zip"
 zip_sum=$(sum_of "$zip")
 if [ -n "$zip_sum" ]; then
   mkdir -p "$out/scoop"
-  cat > "$out/scoop/roci.json" <<EOF
+  cat > "$out/scoop/rocinante.json" <<EOF
 {
     "version": "$version",
     "description": "$summary",
@@ -95,7 +95,7 @@ if [ -n "$zip_sum" ]; then
     }
 }
 EOF
-  echo "wrote $out/scoop/roci.json"
+  echo "wrote $out/scoop/rocinante.json"
 fi
 
 setup="rocinante-$version-windows-amd64-setup.exe"
