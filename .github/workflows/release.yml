@@ -356,11 +356,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          flags=""
-          case "$GITHUB_REF_NAME" in *-alpha* | *-beta*) flags="--prerelease" ;; esac
+          # not marked a pre-release even with a stage in the tag: GitHub leaves a pre-release out of the repository page's Releases box (it showed "1 tag"), and the stage is already in the tag and the title
           tar -czf package-manager-files.tar.gz -C release packages
           set -- release/SHA256SUMS release/install.sh package-manager-files.tar.gz
           for file in release/*.tar.gz release/*.zip release/*.exe release/*.deb release/*.rpm release/*.pkg.tar.zst release/*.pkg release/*.tgz; do
             [ -f "$file" ] && set -- "$@" "$file"
           done
-          gh release create "$GITHUB_REF_NAME" --title "rocinante ${GITHUB_REF_NAME#v}" --generate-notes $flags "$@"
+          gh release create "$GITHUB_REF_NAME" --title "rocinante ${GITHUB_REF_NAME#v}" --generate-notes --latest "$@"
