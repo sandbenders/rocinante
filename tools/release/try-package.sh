@@ -17,8 +17,10 @@ case "$kind" in
   deb)
     file=$(ls /out/rocinante_*_"$arch".deb)
     apt-get update -qq > /dev/null
-    # the package manager, not this script, finds clang, curl and the rest the package asks for
+    # the package manager, not this script, finds curl and the rest the package asks for; clang is only recommended (`roci run` needs
+    # nothing), so it is installed as a person who compiles would
     apt-get install -y -qq --no-install-recommends "$file" > /dev/null
+    apt-get install -y -qq --no-install-recommends clang > /dev/null
     apt-get install -y -qq --no-install-recommends libvulkan1 mesa-vulkan-drivers > /dev/null
     ;;
   rpm)
@@ -34,6 +36,7 @@ case "$kind" in
     sed -i '/^\[options\]/a DisableSandbox' /etc/pacman.conf
     pacman -Syu --noconfirm --needed > /dev/null
     pacman -U --noconfirm "$file" > /dev/null
+    pacman -S --noconfirm --needed clang > /dev/null
     pacman -S --noconfirm --needed vulkan-swrast vulkan-icd-loader > /dev/null 2>&1
     ;;
 esac

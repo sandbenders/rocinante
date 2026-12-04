@@ -3,8 +3,8 @@
 #
 # Runs INSIDE the Linux release image after the download is made: turns the download in /out into a `.deb`, an `.rpm` and an Arch
 # package, also in /out. Each puts the whole download in /opt/rocinante (its own libraries inside, so nothing clashes with the
-# system's SDL3, shaderc or SPIRV-Cross, and the package asks the system only for the C library, a C++ runtime, clang, curl and
-# certificates) and links /usr/bin/roci to it. The pinned Odin is not in the package: `roci` fetches it into its user's own folder.
+# system's SDL3, shaderc or SPIRV-Cross, and the package asks the system only for the C library, a C++ runtime, curl and
+# certificates, and recommends clang, which only compiling a sketch needs) and links /usr/bin/roci to it. The pinned Odin is not in the package: `roci` fetches it into its user's own folder.
 #
 #     ROCI_MAINTAINER="Name <address>" tools/release/linux-packages.sh <version>
 #
@@ -52,8 +52,8 @@ Version: $deb_version
 Architecture: $arch
 Maintainer: $maintainer
 Installed-Size: $size_kb
-Depends: libc6 (>= 2.36), libstdc++6, clang, curl, ca-certificates
-Recommends: binutils, zstd, squashfs-tools
+Depends: libc6 (>= 2.36), libstdc++6, curl, ca-certificates
+Recommends: clang, binutils, zstd, squashfs-tools
 Section: devel
 Priority: optional
 Homepage: $homepage
@@ -79,8 +79,8 @@ URL: $homepage
 Packager: $maintainer
 # the download carries its own libraries: they are neither provided to the system nor looked for in it
 AutoReqProv: no
-Requires: glibc >= 2.36, libstdc++, clang, curl, ca-certificates
-Recommends: binutils, zstd, squashfs-tools
+Requires: glibc >= 2.36, libstdc++, curl, ca-certificates
+Recommends: clang, binutils, zstd, squashfs-tools
 %global debug_package %{nil}
 %global _build_id_links none
 %define __os_install_post %{nil}
@@ -115,9 +115,9 @@ arch = $arch_arch
 license = 0BSD
 depend = glibc
 depend = gcc-libs
-depend = clang
 depend = curl
 depend = ca-certificates
+optdepend = clang: compiling and packaging a sketch (roci run needs nothing)
 optdepend = binutils: packaging a Linux app
 optdepend = zstd: packaging a Linux app
 optdepend = squashfs-tools: packaging a Linux app as an AppImage
