@@ -103,6 +103,12 @@ if [ "${1:-}" = accesskit ]; then
 fi
 
 clone() { # url tag dir
+	# a checkout of another tag is cloned again: after a bump the old one stayed, and the bindings made for the new
+	# release did not compile against its headers
+	if [ -d "$3" ] && [ "$(git -C "$3" describe --tags --exact-match 2> /dev/null)" != "$2" ]; then
+		echo "ui-libs: $3 is not $2, cloning it again"
+		rm -rf "$3"
+	fi
 	if [ ! -d "$3" ]; then
 		git clone -q --depth 1 --branch "$2" "$1" "$3"
 	fi
