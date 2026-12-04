@@ -51,6 +51,9 @@ interpreted_lines :: proc(t: ^testing.T, name, text: string) -> (lines: []string
 	return out, warnings
 }
 
+@(private = "file")
+libraries_lock: sync.Mutex
+
 // Windows finds a program's libraries only beside it or on the PATH, so the SDL libraries that Odin ships are
 // copied beside the compiled programs, as `roci run --compile` does; elsewhere the system's libraries are found.
 put_libraries_beside :: proc(t: ^testing.T, binary: string) -> bool {
@@ -63,6 +66,9 @@ put_libraries_beside :: proc(t: ^testing.T, binary: string) -> bool {
 		}
 		root := strings.trim_space(string(root_out))
 		dir, _ := os.split_path(binary)
+		// one test at a time, since a stale copy is moved aside below and two tests must not both move it
+		sync.mutex_lock(&libraries_lock)
+		defer sync.mutex_unlock(&libraries_lock)
 		for lib in ([]string{"vendor/sdl3/SDL3.dll", "vendor/sdl3/ttf/SDL3_ttf.dll"}) {
 			_, name := os.split_path(lib)
 			data, read_err := os.read_entire_file(fmt.tprintf("%s/%s", root, lib), context.temp_allocator)
@@ -74,6 +80,16 @@ put_libraries_beside :: proc(t: ^testing.T, binary: string) -> bool {
 			beside := fmt.tprintf("%s/%s", dir, name)
 			if there, there_err := os.read_entire_file(beside, context.temp_allocator); there_err == nil && string(there) == string(data) {
 				continue
+			}
+			// a copy from another Odin (after an update) is loaded by this test program itself, which runs from the
+			// same folder, and Windows refuses to write over a library in use but lets it be renamed: so it is moved
+			// aside, and the one moved aside the time before, no longer in use, is removed
+			if os.exists(beside) {
+				old := fmt.tprintf("%s.old", beside)
+				os.remove(old)
+				if !testing.expectf(t, os.rename(beside, old) == nil, "%s is out of date and could not be moved aside", beside) {
+					return false
+				}
 			}
 			if !testing.expect(t, os.write_entire_file(beside, data) == nil) {
 				return false
