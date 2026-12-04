@@ -23,11 +23,18 @@ import "../tools/term"
 DIST_OUT :: "output/dist"
 
 // What `share/rocinante` holds besides the folders: single files, from the repository root.
-DIST_FILES :: []string{"ODIN_VERSION", "LICENSE", "docs/packaged-notices.txt", "docs/logo/rocinante-logo.svg", "tools/package-libs.sh"}
+DIST_FILES :: []string{
+	"ODIN_VERSION", "LICENSE", "docs/packaged-notices.txt", "docs/logo/rocinante-logo.svg", "tools/package-libs.sh",
+	// what `roci package ios|android` and `roci run --compile --target` run: the phones' scripts and the scripts they call to fetch and build
+	// the libraries (SDL, Dear ImGui, libcurl, Box2D, the sound decoders, bundletool) for the phone
+	"tools/mobile-ios.sh", "tools/mobile-android.sh", "tools/mobile-sdl.sh", "tools/stamps.sh",
+	"tools/fetch-bundle-tools.sh", "tools/fetch-net.sh", "tools/fetch-opus.sh", "tools/fetch-physics.sh",
+	"tools/net-libs.sh", "tools/physics-libs.sh", "tools/sound-libs.sh",
+}
 
 // The folders copied whole (without tests and what a system leaves about). `site/reference` is the hand-written example of each word,
 // which the program loads into itself when it is built.
-DIST_FOLDERS :: []string{"roci", "vendor", "shaders", "site/reference"}
+DIST_FOLDERS :: []string{"roci", "vendor", "shaders", "site/reference", "tools/mobile", "spikes/mobile"}
 
 // The libraries a compiled sketch links, by where the source looks for them under the repository root (the foreign imports of
 // vendor/imgui, accesskit, sound, curl and box2d).
