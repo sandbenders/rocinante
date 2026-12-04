@@ -35,7 +35,6 @@ class Rocinante < Formula
   desc "$summary"
   homepage "$home"
   url "$base/$mac"
-  version "$version"
   sha256 "$mac_sum"
   license "0BSD"
 
