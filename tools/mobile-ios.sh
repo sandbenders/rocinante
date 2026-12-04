@@ -39,6 +39,12 @@ fail() { printf "problem %s\n" "$*" >&2; exit 1; }
 
 [ "$(uname -s)" = Darwin ] || fail "An iPhone app can only be built on a Mac, because Apple's tools only run there."
 # the build must be of the SDL release whose source the libraries are compiled against (an older build is left by a version bump)
+# SDL for the phone is built here the first time (a download does not carry it): fetched and built by `mobile-sdl.sh`, which does
+# nothing when the build is there and made from this release
+if ! { [ -f "$SDL_IOS_LIB/libSDL3.a" ] && [ -d "${SDL_IOS_SRC:-$root/.cache/mobile/SDL3-3.4.22}" ]; }; then
+  echo "Building SDL for the iPhone, once" >&2
+  sh "$root/tools/mobile-sdl.sh" ios > /dev/null || fail "SDL for the iPhone could not be built. Run: tools/mobile-sdl.sh ios"
+fi
 [ -f "$SDL_IOS_LIB/libSDL3.a" ] && [ -d "${SDL_IOS_SRC:-$root/.cache/mobile/SDL3-3.4.22}" ] || fail "SDL for the iPhone is not built yet. Run: tools/mobile-sdl.sh ios"
 # The phone's libraries, built when one is missing or what it is made from changed (the first time takes a while); its
 # output goes to a log, shown only when it fails.
