@@ -27,11 +27,26 @@ The script checks the download against the release's `SHA256SUMS`, keeps everyth
 
 ### Linux (x86-64 and arm64)
 
-Use the install script above. The download is built on Debian 12, so it needs glibc 2.36 or newer (Debian 12, Ubuntu 24.04, Fedora 37 and newer). The releases page also has a `.deb`, an `.rpm` and an Arch package, which pull in what they need.
+Use the install script above. The download is built on Debian 12, so it needs glibc 2.36 or newer (Debian 12, Ubuntu 24.04, Fedora 37 and newer). The releases page also has a `.deb`, an `.rpm` and an Arch package, all named `rocinante-lang`, which pull in what they need. Each puts the program in `/opt/rocinante` and a `roci` command in `/usr/bin`, and none touches your system's SDL3. Download the one for your computer, then:
+
+```
+sudo apt install ./rocinante-lang_<version>_amd64.deb
+sudo dnf install ./rocinante-lang-<version>.x86_64.rpm
+sudo pacman -U rocinante-lang-<version>-x86_64.pkg.tar.zst
+```
+
+(`apt` for Debian, Ubuntu and what comes from them, `dnf` for Fedora, `pacman` for Arch; an arm64 computer takes the `arm64` or `aarch64` file.) `clang` is recommended and not required: only compiling a sketch needs it, and `roci doctor` says so when it is missing.
 
 ### FreeBSD and OpenBSD
 
-Use the install script above, or the package of rocinante on the releases page. These systems keep SDL3 and a few libraries in packages of their own, and the download's `README.txt` names them; `pkg_add` or `pkg install` fetches them for you when you install the package.
+Use the install script above, or the package `rocinante-lang` on the releases page. These systems keep SDL3 and a few libraries in packages of their own, and the download's `README.txt` names them; `pkg add` and `pkg_add` fetch them for you when you install the package. The file names say the system and the processor:
+
+```
+pkg add ./rocinante-lang-<version>-freebsd-amd64.pkg
+pkg_add -D unsigned ./rocinante-lang-<version>-openbsd-amd64.tgz
+```
+
+The version in a package's name is written the way the system wants it: `2026.1.1.alpha` on FreeBSD and `2026.1.1alpha` on OpenBSD, for the release `2026.1.1-alpha`. The OpenBSD package is not signed, hence `-D unsigned`. Both packages also install `git`, `gmake` and LLVM, because `roci` builds its Odin on the spot, once, the first time a sketch is compiled.
 
 ### Windows
 
@@ -47,6 +62,10 @@ Scoop installs for you alone, needs no administrator, and `scoop update rocinant
 Or download the installer, `rocinante-<version>-windows-amd64-setup.exe`, from the releases page and run it. It installs into Program Files for everyone on the computer and puts `roci` on your `PATH`, so open a **new** terminal afterwards; it is removed from Settings, Apps. The zip next to it is the same program for a folder of your own. Windows may say the publisher is unknown, because the download is not signed with a certificate yet. A package for `winget` is on its way and will be `winget install Sandbenders.RocinanteLang` once Microsoft's catalogue accepts it.
 
 Use one of them, not both: each puts its own `roci` on your `PATH`.
+
+### Moving from the first alpha
+
+The first alpha's packages were called `rocinante` (Linux, Homebrew, Scoop) and `roci` (FreeBSD and OpenBSD); from the second on every package is `rocinante-lang`. Homebrew renames it for you (`brew update && brew upgrade`), and the Linux packages replace the old one when you install them over it. Scoop, FreeBSD and OpenBSD need the old one removed first: `scoop uninstall rocinante`, `pkg delete roci`, `pkg_delete roci`. Your sketches and `~/rocinante` are not touched.
 
 ### What else you need
 
