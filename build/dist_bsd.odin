@@ -74,7 +74,7 @@ dist_bsd_readme :: proc(name: string, packages: []string, odin_release, install,
 // looking for it, so it stops the download.
 dist_program_freebsd :: proc(root: string) -> bool {
 	program := fmt.tprintf("%s/bin/roci", root)
-	if !step("build roci", {"odin", "build", "cli", "-o:speed", fmt.tprintf("-out:%s", program)}) {
+	if !step("build roci", {"odin", "build", "cli", "-o:speed", fmt.tprintf("-out:%s", program), version_define()}) {
 		return false
 	}
 	state, dynamic_section, _, err := os.process_exec({command = {"readelf", "-d", program}}, context.temp_allocator)
@@ -206,7 +206,7 @@ dist_program_openbsd :: proc(root: string) -> bool {
 	cwd, _ := os.get_working_directory(context.temp_allocator)
 	libs := fmt.tprintf("%s/.cache/package/openbsd/lib", cwd)
 	flags := fmt.tprintf("-extra-linker-flags:-Wl,-rpath,$ORIGIN/../lib -L%s", libs)
-	if !step("build roci", {"odin", "build", "cli", "-o:speed", fmt.tprintf("-out:%s", program), flags}) {
+	if !step("build roci", {"odin", "build", "cli", "-o:speed", fmt.tprintf("-out:%s", program), flags, version_define()}) {
 		return false
 	}
 	state, dynamic_section, _, err := os.process_exec({command = {"readelf", "-d", program}}, context.temp_allocator)

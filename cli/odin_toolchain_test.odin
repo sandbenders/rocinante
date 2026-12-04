@@ -232,3 +232,29 @@ test_the_install_line_for_the_build_tools_is_the_systems_own :: proc(t: ^testing
 	testing.expect_value(t, odin_build_install_line("openbsd"), "pkg_add git gmake llvm%19")
 	testing.expect_value(t, odin_build_install_line("linux"), "pkg install git gmake llvm19")
 }
+
+@(test)
+test_a_version_gets_a_v_unless_it_is_a_word :: proc(t: ^testing.T) {
+	testing.expect_value(t, v_prefixed("2026.1.0-alpha"), "v2026.1.0-alpha")
+	testing.expect_value(t, v_prefixed("dev"), "dev")
+	testing.expect_value(t, v_prefixed(""), "")
+}
+
+@(test)
+test_the_version_is_the_one_in_the_version_file_marked_dev_unless_the_build_was_told :: proc(t: ^testing.T) {
+	if CONFIGURED_VERSION == "" {
+		testing.expect(t, strings.has_suffix(version_text(), " dev"), version_text())
+		testing.expect(t, strings.has_prefix(version_text(), "v2026."), version_text())
+	} else {
+		testing.expect_value(t, version_text(), v_prefixed(CONFIGURED_VERSION))
+	}
+}
+
+@(test)
+test_the_version_line_does_not_go_before_json :: proc(t: ^testing.T) {
+	testing.expect(t, shows_version_line({"check", "sketch.roci"}))
+	testing.expect(t, shows_version_line({"run", "--errors", "text"}))
+	testing.expect(t, !shows_version_line({"check", "--errors", "json", "sketch.roci"}))
+	testing.expect(t, shows_version_line({"check", "--errors"}))
+	testing.expect_value(t, version_line(false), strings.concatenate({"rocinante version ", version_text()}, context.temp_allocator))
+}

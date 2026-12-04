@@ -74,6 +74,11 @@ err :: proc(text: string, style: Style) -> string {
 	return paint(text, style, err_colour)
 }
 
+// `report` for what goes to standard error.
+err_report :: proc(text: string, failed: bool) -> string {
+	return report(text, failed, err_colour)
+}
+
 // Pads to a width before painting, because escape codes would count as
 // characters. Text longer than the width is not cut. The width counts characters,
 // not bytes, so a name with accents lines up.
@@ -178,11 +183,88 @@ message :: proc(text: string, on: bool) -> string {
 }
 
 
+// Paints what a command wrote to standard error, the way `doctor` paints its list: one line says what went wrong or what is asked (bold
+// red after a failure, yellow for a note, with the mark in front), a line that is a command to type is cyan, and the rest stays in the
+// terminal's own colour, so a usage text or a long explanation is never a block of red. Text that holds escape codes was painted by
+// whoever wrote it (a sketch's error message, a line with its own mark) and is left as it is; with `on` false the text is untouched.
+report :: proc(text: string, failed: bool, on: bool) -> string {
+	if !on || text == "" || strings.contains(text, "\x1b") {
+		return text
+	}
+	b := strings.builder_make(context.temp_allocator)
+	headline_done := false
+	lines := strings.split_lines(text, context.temp_allocator)
+	for line, i in lines {
+		if i > 0 {
+			strings.write_string(&b, "\n")
+		}
+		switch {
+		case strings.trim_space(line) == "":
+		case !headline_done:
+			headline_done = true
+			if failed {
+				strings.write_string(&b, icon(.Cannot, true))
+				strings.write_string(&b, paint(line, .Bold_Red, true))
+			} else {
+				strings.write_string(&b, paint(line, .Yellow, true))
+				continue
+			}
+			continue
+		case strings.has_prefix(strings.trim_left_space(line), "roci "):
+			strings.write_string(&b, usage_line(line))
+			continue
+		}
+		strings.write_string(&b, line)
+	}
+	return strings.to_string(b)
+}
+
+// A line of a usage text that starts with a command to type (`  roci check [file]     read a sketch`): the command in cyan, up to the
+// run of spaces before its explanation, which stays in the terminal's colour; a line with no such gap is a command all through.
+// Always painted: callers choose `usage` or `report` for the stream, which say when colour is on.
+@(private)
+usage_line :: proc(line: string) -> string {
+	start := len(line) - len(strings.trim_left_space(line))
+	gap := strings.index(line[start:], "  ")
+	if gap < 0 {
+		return paint(line, .Cyan, true)
+	}
+	return strings.concatenate({line[:start], paint(line[start:start + gap], .Cyan, true), line[start + gap:]}, context.temp_allocator)
+}
+
+// A usage text for standard output: the commands to type in cyan, the rest as written.
+usage :: proc(text: string, on: bool) -> string {
+	if !on || text == "" {
+		return text
+	}
+	b := strings.builder_make(context.temp_allocator)
+	for line, i in strings.split_lines(text, context.temp_allocator) {
+		if i > 0 {
+			strings.write_string(&b, "\n")
+		}
+		if strings.has_prefix(strings.trim_left_space(line), "roci ") {
+			strings.write_string(&b, usage_line(line))
+		} else {
+			strings.write_string(&b, line)
+		}
+	}
+	return strings.to_string(b)
+}
+
+out_usage :: proc(text: string) -> string {
+	return usage(text, out_colour)
+}
+
 // The line under the source line that points at it: `  │   ^^^^`.
 @(private)
 is_caret_line :: proc(line: string) -> bool {
 	bar := strings.index(line, "│")
 	return bar >= 0 && strings.has_prefix(strings.trim_left_space(line[bar + len("│"):]), "^")
+}
+
+// Whether standard output is a terminal, even when colour is off: a line meant for people at a screen is written only then.
+out_is_terminal :: proc() -> bool {
+	return terminal.is_terminal(os.stdout)
 }
 
 // Whether standard input is a terminal, so a question has someone to ask.

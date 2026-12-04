@@ -100,7 +100,16 @@ dist_foreign_dependencies :: proc(otool_output: string, allocator := context.tem
 	return found[:]
 }
 
+// The release being made, which the program is built to report (`dist` sets it once, before anything is built).
+dist_version := "dev"
+
+// The flag that makes `roci` say which release it is.
+version_define :: proc() -> string {
+	return fmt.tprintf("-define:ROCI_VERSION=%s", dist_version)
+}
+
 dist :: proc(version: string) -> bool {
+	dist_version = version
 	when ODIN_OS != .Darwin && ODIN_OS != .Linux && ODIN_OS != .FreeBSD && ODIN_OS != .OpenBSD && ODIN_OS != .Windows {
 		fmt.eprintfln("%s", term.err("dist: downloads are made on macOS, Linux, FreeBSD, OpenBSD and Windows; this system has none", .Bold_Red))
 		return false
@@ -213,7 +222,7 @@ dist_program_linux :: proc(root: string) -> bool {
 	cwd, _ := os.get_working_directory(context.temp_allocator)
 	libs := fmt.tprintf("%s/.cache/package/linux/lib", cwd)
 	flags := fmt.tprintf("-extra-linker-flags:-Wl,-rpath,$ORIGIN/../lib -L%s", libs)
-	if !step("build roci", {"odin", "build", "cli", "-o:speed", fmt.tprintf("-out:%s", program), flags}) {
+	if !step("build roci", {"odin", "build", "cli", "-o:speed", fmt.tprintf("-out:%s", program), flags, version_define()}) {
 		return false
 	}
 	// ldd finds a library the way the program would, and the program is not yet beside its `lib`, so the folder with our own SDL3_ttf
@@ -267,7 +276,7 @@ dist_check_linux_libraries :: proc(root: string) -> bool {
 
 dist_program_mac :: proc(root: string) -> bool {
 	program := fmt.tprintf("%s/bin/roci", root)
-	if !step("build roci", {"odin", "build", "cli", "-o:speed", fmt.tprintf("-out:%s", program)}) {
+	if !step("build roci", {"odin", "build", "cli", "-o:speed", fmt.tprintf("-out:%s", program), version_define()}) {
 		return false
 	}
 	state, stdout, _, err := os.process_exec({command = {"otool", "-L", program}}, context.temp_allocator)

@@ -88,7 +88,7 @@ dist_collect_files :: proc(base, path: string, files: ^[dynamic]install.File) ->
 // `roci.exe`, built optimised, with the libraries it loads beside it.
 dist_program_windows :: proc(root: string) -> bool {
 	program := fmt.tprintf("%s/bin/roci.exe", root)
-	if !step("build roci", {"odin", "build", "cli", "-o:speed", fmt.tprintf("-out:%s", program)}) {
+	if !step("build roci", {"odin", "build", "cli", "-o:speed", fmt.tprintf("-out:%s", program), version_define()}) {
 		return false
 	}
 	odin_root, found := dist_odin_root()

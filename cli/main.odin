@@ -39,15 +39,23 @@ main :: proc() {
 		interp.set_passes({})
 	}
 	if len(os.args) < 2 {
-		fmt.println(COMMANDS)
+		say_version()
+		fmt.println(term.out_usage(COMMANDS))
 		os.exit(0)
+	}
+	if os.args[1] == "version" || os.args[1] == "--version" || os.args[1] == "-v" {
+		fmt.println(version_line(false))
+		os.exit(0)
+	}
+	if shows_version_line(os.args[1:]) {
+		say_version()
 	}
 	out, err: strings.Builder
 	strings.builder_init(&out, context.temp_allocator)
 	strings.builder_init(&err, context.temp_allocator)
 	code := 2
 	if usage, asked := help_asked(os.args[1], os.args[2:]); asked {
-		fmt.println(usage)
+		fmt.println(term.out_usage(usage))
 		os.exit(0)
 	}
 	switch os.args[1] {
@@ -80,16 +88,41 @@ main :: proc() {
 	case "package":
 		code = run_package(os.args[2:], &out, &err)
 	case "help", "--help", "-h":
-		fmt.println(COMMANDS)
+		fmt.println(term.out_usage(COMMANDS))
 		code = 0
 	case:
 		fmt.sbprintf(&err, "I don't know the command `%s`.\n\n%s\n", os.args[1], COMMANDS)
 	}
 	fmt.print(strings.to_string(out))
 	if text := strings.to_string(err); text != "" {
-		fmt.eprint(term.err(text, .Red))
+		fmt.eprint(term.err_report(text, code != 0))
 	}
 	os.exit(code)
+}
+
+// The first line of what `roci` says to a person at a terminal: which release this is. Piped output stays what the command wrote,
+// so scripts, the tests and `--errors json` never see it; `roci version` says it always.
+say_version :: proc() {
+	if term.out_is_terminal() {
+		fmt.println(version_line(true))
+	}
+}
+
+version_line :: proc(coloured: bool) -> string {
+	if !coloured {
+		return fmt.tprintf("rocinante version %s", version_text())
+	}
+	return fmt.tprintf("%s %s", term.out("rocinante", .Bold), term.out(fmt.tprintf("version %s", version_text()), .Dim))
+}
+
+// Whether the line goes first: not before output that another program reads (`--errors json`).
+shows_version_line :: proc(args: []string) -> bool {
+	for arg, i in args {
+		if arg == "--errors" && i + 1 < len(args) && args[i + 1] == "json" {
+			return false
+		}
+	}
+	return true
 }
 
 // `--help` or `-h` after a command asks how the command is written, as people expect of any command: gives its usage,

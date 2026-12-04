@@ -119,3 +119,45 @@ test_each_line_of_a_message_is_the_part_it_looks_like :: proc(t: ^testing.T) {
 		testing.expectf(t, part == c.part && label_end == c.label_end, "%q gave %v %d, not %v %d", c.line, part, label_end, c.part, c.label_end)
 	}
 }
+
+@(test)
+test_a_report_paints_one_headline_and_the_commands_and_leaves_the_rest :: proc(t: ^testing.T) {
+	text := "Which system is the app for?\n\nroci package <target> [folder]\n\n  target      the system the app is for\n"
+	got := report(text, true, true)
+	lines := strings.split_lines(got, context.temp_allocator)
+	testing.expect(t, strings.contains(lines[0], "\x1b[1;31mWhich system is the app for?\x1b[0m"), "the headline is bold red")
+	testing.expect(t, strings.has_prefix(lines[0], "🚫 "), "with its mark")
+	testing.expect_value(t, lines[2], "\x1b[36mroci package <target> [folder]\x1b[0m")
+	testing.expect_value(t, lines[4], "  target      the system the app is for")
+	testing.expect_value(t, strings.count(got, "\x1b[31m") + strings.count(got, "\x1b[1;31m"), 1)
+}
+
+@(test)
+test_a_report_of_a_note_is_yellow_and_without_a_mark :: proc(t: ^testing.T) {
+	testing.expect_value(t, report("check the icon\nmore", false, true), "\x1b[33mcheck the icon\x1b[0m\nmore")
+}
+
+@(test)
+test_a_report_is_untouched_when_colour_is_off_empty_or_painted_already :: proc(t: ^testing.T) {
+	testing.expect_value(t, report("one\ntwo", true, false), "one\ntwo")
+	testing.expect_value(t, report("", true, true), "")
+	painted := "\x1b[1;31mhello\x1b[0m\nplain"
+	testing.expect_value(t, report(painted, true, true), painted)
+}
+
+@(test)
+test_a_report_skips_blank_lines_before_its_headline :: proc(t: ^testing.T) {
+	got := report("\n\nfailed\n", true, true)
+	testing.expect(t, strings.has_prefix(got, "\n\n🚫 "), got)
+}
+
+@(test)
+test_a_usage_text_has_its_commands_in_cyan_up_to_the_gap :: proc(t: ^testing.T) {
+	got := usage("intro\n  roci check [file]     read a sketch\nroci run [file]\nmore", true)
+	lines := strings.split_lines(got, context.temp_allocator)
+	testing.expect_value(t, lines[0], "intro")
+	testing.expect_value(t, lines[1], "  \x1b[36mroci check [file]\x1b[0m     read a sketch")
+	testing.expect_value(t, lines[2], "\x1b[36mroci run [file]\x1b[0m")
+	testing.expect_value(t, lines[3], "more")
+	testing.expect_value(t, usage("roci a  b", false), "roci a  b")
+}
