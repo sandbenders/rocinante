@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: 0BSD
 #
-# Turns the FreeBSD download into a package of rocinante itself, `rocinante-lang-<version>.pkg`, for `pkg add`: the program in /usr/local/bin and
+# Turns the FreeBSD download into a package of rocinante itself, `rocinante-lang-<version>-freebsd-amd64.pkg`, for `pkg add`: the program in /usr/local/bin and
 # what a compiled sketch is built with in /usr/local/share/rocinante, where `roci` looks for it beside its `bin` folder, so nothing is
 # relocated. It carries no libraries: it depends on the packages that own the ones it asks for (the download lists them in
 # `share/rocinante/freebsd-packages.txt`) and on what building Odin needs (git, gmake and LLVM): `roci` builds the pinned release of
@@ -70,4 +70,8 @@ pkg create -r "$work/root" -m "$work/meta" -p "$work/plist" -o "$dist"
 file="$dist/rocinante-lang-$pkg_version.pkg"
 [ -f "$file" ] || { echo "freebsd-package: pkg create made no $file" >&2; exit 1; }
 pkg info -F "$file" | sed -n '1,12p'
-echo "freebsd-package: $file ($(du -h "$file" | cut -f1))"
+# `pkg create` names the file after the package; the file the release publishes says the system and processor as well, like the
+# downloads do (`pkg add` takes any file name: the package's own name is in its manifest)
+published="$dist/rocinante-lang-$pkg_version-freebsd-$arch.pkg"
+mv "$file" "$published"
+echo "freebsd-package: $published ($(du -h "$published" | cut -f1))"
