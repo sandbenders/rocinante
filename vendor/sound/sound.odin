@@ -10,8 +10,9 @@ import "core:os"
 import "core:strings"
 
 when ODIN_PLATFORM_SUBTARGET == .Android {
-	// AAC is read by MediaCodec, which is part of the system
-	foreign import lib {"../../.cache/android/lib/libroci_sound.a", "system:m", "system:mediandk"}
+	// AAC is read by MediaCodec, which is part of the system; the library is found by name in the folder the phone script gives the
+	// linker (-L), so it need not be beside the source
+	foreign import lib {"system:roci_sound", "system:m", "system:mediandk"}
 } else when ODIN_OS == .Windows {
 	// AAC is read by Media Foundation, which is part of Windows
 	foreign import lib {"../../.cache/sound/roci_sound.lib", "system:mfplat.lib", "system:mfreadwrite.lib", "system:mfuuid.lib", "system:shlwapi.lib", "system:ole32.lib", "system:propsys.lib"}

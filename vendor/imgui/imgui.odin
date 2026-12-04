@@ -7,7 +7,8 @@ package imgui
 import sdl "vendor:sdl3"
 
 when ODIN_PLATFORM_SUBTARGET == .Android {
-	foreign import lib {"../../.cache/android/lib/libroci_ui.a", "system:c++_static", "system:c++abi", "system:SDL3"}
+	// found by name in the folder the phone script gives the linker (-L), so it need not be beside the source
+	foreign import lib {"system:roci_ui", "system:c++_static", "system:c++abi", "system:SDL3"}
 } else when ODIN_OS == .Darwin || ODIN_OS == .FreeBSD {
 	foreign import lib {"../../.cache/ui/libroci_ui.a", "system:c++", "system:SDL3"}
 } else when ODIN_OS == .Linux || ODIN_OS == .OpenBSD {

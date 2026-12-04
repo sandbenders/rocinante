@@ -6,12 +6,13 @@ import c "core:c/libc"
 // statically, so a sketch needs no library installed. Windows uses the system's Schannel for the secure part.
 when ODIN_PLATFORM_SUBTARGET == .Android {
 	@(export)
+	// found by name in the folder the phone script gives the linker (-L), so they need not be beside the source
 	foreign import lib {
-		"../../.cache/android/lib/libcurl.a",
-		"../../.cache/android/lib/libmbedtls.a",
-		"../../.cache/android/lib/libmbedx509.a",
-		"../../.cache/android/lib/libmbedcrypto.a",
-		"../../.cache/android/lib/libtfpsacrypto.a",
+		"system:curl",
+		"system:mbedtls",
+		"system:mbedx509",
+		"system:mbedcrypto",
+		"system:tfpsacrypto",
 	}
 } else when ODIN_OS == .Windows {
 	@(export, extra_linker_flags="/NODEFAULTLIB:msvcrt")

@@ -11,8 +11,9 @@ import "core:c"
 
 when ODIN_PLATFORM_SUBTARGET == .Android {
 	@(export)
+	// found by name in the folder the phone script gives the linker (-L), so it need not be beside the source
 	foreign import lib {
-		"../../.cache/android/lib/libbox2d.a",
+		"system:box2d",
 	}
 } else when ODIN_OS == .Windows {
 	@(export)
