@@ -42,7 +42,7 @@ A release has a download for each system, with everything `roci run` needs insid
 | macOS (Apple silicon) | `brew tap sandbenders/rocinante && brew install rocinante-lang` (or the install script below) |
 | Linux (x86-64 and arm64), FreeBSD, OpenBSD | `curl -fsSL https://github.com/sandbenders/rocinante/releases/download/v<version>/install.sh \| sh` |
 | Linux packages | the `.deb`, `.rpm` or Arch package `rocinante-lang` of the releases page, installed with `apt`, `dnf` or `pacman` |
-| FreeBSD (x86-64) | `pkg add ./rocinante-lang-<version>-freebsd-amd64.pkg` from the releases page (the version has a dot where the release has a hyphen: `2026.1.1.alpha`) |
+| FreeBSD (x86-64) | `pkg add ./rocinante-lang-<version>-freebsd<14 or 15>-amd64.pkg` from the releases page (the version has a dot where the release has a hyphen: `2026.1.1.alpha`) |
 | OpenBSD (x86-64) | `pkg_add -D unsigned ./rocinante-lang-<version>.tgz` from the releases page (the package is unsigned; the version has no hyphen: `2026.1.1alpha`) |
 | Windows | `scoop bucket add rocinante https://github.com/sandbenders/scoop-rocinante` then `scoop install rocinante/rocinante-lang`, or the installer (`-setup.exe`) or the zip from the releases page; `winget install Sandbenders.RocinanteLang` once Microsoft's catalogue accepts it |
 

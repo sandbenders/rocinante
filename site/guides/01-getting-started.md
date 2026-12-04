@@ -42,7 +42,7 @@ sudo pacman -U rocinante-lang-<version>-x86_64.pkg.tar.zst
 Use the install script above, or the package `rocinante-lang` on the releases page. These systems keep SDL3 and a few libraries in packages of their own, and the download's `README.txt` names them; `pkg add` and `pkg_add` fetch them for you when you install the package. The FreeBSD file name says the system and the processor, and the OpenBSD one is the package's own name, which `pkg_add` insists on:
 
 ```
-pkg add ./rocinante-lang-<version>-freebsd-amd64.pkg
+pkg add ./rocinante-lang-<version>-freebsd<14 or 15>-amd64.pkg
 pkg_add -D unsigned ./rocinante-lang-<version>.tgz
 ```
 

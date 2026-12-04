@@ -149,6 +149,11 @@ jobs:
     # on a tag when RELEASE_FREEBSD is true; run by hand, always, for the version typed in
     if: ${{ github.event_name == 'workflow_dispatch' || vars.RELEASE_FREEBSD == 'true' }}
     runs-on: ubuntu-24.04
+    # a package is made for one major release of FreeBSD (pkg refuses another: "wrong architecture: FreeBSD:14:amd64 instead of FreeBSD:15:amd64"), so the job runs once on the oldest supported 14 and once on the oldest 15; the 14 leg also makes the download itself
+    strategy:
+      fail-fast: false
+      matrix:
+        release: ['14.5', '15.0']
     # the machine is emulated, and with no hardware acceleration a build would take hours: stop it rather than wait for the 6 hours GitHub allows
     timeout-minutes: 180
     env:
@@ -158,10 +163,10 @@ jobs:
       - name: Read the pinned Odin
         id: odin
         run: echo "pin=$(tr -d '[:space:]' < ODIN_VERSION)" >> "$GITHUB_OUTPUT"
-      # The oldest FreeBSD that is still supported, since a program made on a newer one does not run on an older.
+      # The oldest release of each supported major, since a program made on a newer one does not run on an older.
       - uses: vmactions/freebsd-vm@811efaaac0668df8bfb8308c3ec997b5ab50037b # v1.6.0
         with:
-          release: '14.5'
+          release: ${{ matrix.release }}
           mem: 8192
           sync: rsync
           envs: 'VERSION ROCI_MAINTAINER'
@@ -196,9 +201,13 @@ jobs:
           ROCI_MAINTAINER: ${{ vars.ROCI_MAINTAINER || (github.event_name == 'workflow_dispatch' && 'Trial <trial@example.invalid>') || '' }}
       - uses: actions/upload-artifact@v7
         with:
-          name: download-freebsd-amd64
+          name: download-freebsd-${{ matrix.release }}-amd64
           if-no-files-found: error
-          path: out/*
+          # the download, its checksum and the 14 package come from the first leg; the other legs add only their package
+          path: |
+            out/*.pkg
+            ${{ startsWith(matrix.release, '14.') && 'out/*.tar.gz' || '' }}
+            ${{ startsWith(matrix.release, '14.') && 'out/*.sha256' || '' }}
 
   openbsd:
     # on a tag when RELEASE_OPENBSD is true; run by hand, always, for the version typed in
