@@ -188,6 +188,27 @@ package_macos :: proc(a: Package_Args, out, err: ^strings.Builder) -> int {
 			return 5
 		}
 	}
+	// a library asks to be found by its own name, and what it asks of the others: Homebrew rewrites both to paths inside its own folder
+	// when it installs rocinante, so each carried library is given back the name that makes it found beside the program
+	for name in ([]string{"libSDL3.0.dylib", "libSDL3_ttf.0.dylib"}) {
+		carried := strings.concatenate({frameworks, "/", name}, context.temp_allocator)
+		_, _ = run_tool(err, "Making a library writable", "chmod", "u+w", carried)
+		if _, renamed := run_tool(err, "Naming a library", "install_name_tool", "-id", strings.concatenate({"@rpath/", name}, context.temp_allocator), carried); !renamed {
+			return 5
+		}
+		listing_of_library, read := run_tool(err, "Reading a library", "otool", "-L", carried)
+		if !read {
+			return 5
+		}
+		for dependency in foreign_dependencies(listing_of_library) {
+			if !os.exists(strings.concatenate({libs, "/", base_name(dependency)}, context.temp_allocator)) {
+				continue
+			}
+			if _, changed := run_tool(err, "Pointing a library at its neighbour", "install_name_tool", "-change", dependency, strings.concatenate({"@rpath/", base_name(dependency)}, context.temp_allocator), carried); !changed {
+				return 5
+			}
+		}
+	}
 	for check in ([]string{installed, strings.concatenate({frameworks, "/libSDL3.0.dylib"}, context.temp_allocator), strings.concatenate({frameworks, "/libSDL3_ttf.0.dylib"}, context.temp_allocator)}) {
 		text, _ := run_tool(err, "Reading a library", "otool", "-L", check)
 		if left := foreign_dependencies(text); len(left) > 0 {
