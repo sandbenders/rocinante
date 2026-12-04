@@ -14,7 +14,9 @@ BOX2D_SHA256=ffec747b27a2267016f8d0240d658c82d187fb2271fa0f69fcbe53fbc067180d
 BOX2D_URL="https://github.com/erincatto/box2d/archive/refs/tags/v$BOX2D_VERSION.tar.gz"
 
 root=$(cd "$(dirname "$0")/.." && pwd)
-src="$root/.cache/physics/src"
+# where the builds are kept: beside the source in a clone of the repository, in the person's own folder (ROCI_CACHE) for a copy that was installed
+cache_home="${ROCI_CACHE:-$root/.cache}"
+src="$cache_home/physics/src"
 mkdir -p "$src"
 
 checksum() {

@@ -11,7 +11,9 @@
 set -eu
 
 root=$(cd "$(dirname "$0")/.." && pwd)
-cache="$root/.cache/sound"
+# where the builds are kept: beside the source in a clone of the repository, in the person's own folder (ROCI_CACHE) for a copy that was installed
+cache_home="${ROCI_CACHE:-$root/.cache}"
+cache="$cache_home/sound"
 mkdir -p "$cache"
 cd "$cache"
 

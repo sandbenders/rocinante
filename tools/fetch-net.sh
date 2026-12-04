@@ -18,7 +18,9 @@ MBEDTLS_SHA256=1c87cba094cb40f097ebe0eba440a74939b71dab4e1d0d566bc90749ff381d18
 MBEDTLS_URL="https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-$MBEDTLS_VERSION/mbedtls-$MBEDTLS_VERSION.tar.bz2"
 
 root=$(cd "$(dirname "$0")/.." && pwd)
-src="$root/.cache/net/src"
+# where the builds are kept: beside the source in a clone of the repository, in the person's own folder (ROCI_CACHE) for a copy that was installed
+cache_home="${ROCI_CACHE:-$root/.cache}"
+src="$cache_home/net/src"
 mkdir -p "$src"
 
 checksum() {

@@ -19,7 +19,9 @@ set -eu
 
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/../../.." && pwd)"
-cache="$root/.cache/ios"
+# where the builds are kept: beside the source in a clone of the repository, in the person's own folder (ROCI_CACHE) for a copy that was installed
+cache_home="${ROCI_CACHE:-$root/.cache}"
+cache="$cache_home/ios"
 src="$cache/src"
 lib="$cache/lib"
 stamps="$cache/stamps"
@@ -159,14 +161,14 @@ fi
 key="$setting net=$(sum_files "$root/tools/fetch-net.sh" "$root/tools/net-libs.sh")"
 if ! fresh "$lib/libcurl.a" curl "$key"; then
   MIN_IOS="$MIN_IOS" "$root/tools/net-libs.sh" ios
-  cp "$root/.cache/net-ios/lib/"lib*.a "$lib/"
+  cp "$cache_home/net-ios/lib/"lib*.a "$lib/"
   stamp curl "$key"
 fi
 # Box2D for 2D physics, built by tools/physics-libs.sh (static). The scripts name the version, so a change to them builds it again.
 key="$setting physics=$(sum_files "$root/tools/fetch-physics.sh" "$root/tools/physics-libs.sh")"
 if ! fresh "$lib/libbox2d.a" box2d "$key"; then
   MIN_IOS="$MIN_IOS" "$root/tools/physics-libs.sh" ios
-  cp "$root/.cache/physics-ios/lib/libbox2d.a" "$lib/"
+  cp "$cache_home/physics-ios/lib/libbox2d.a" "$lib/"
   stamp box2d "$key"
 fi
 echo "built into $lib"

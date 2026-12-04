@@ -14,7 +14,9 @@ OPUS_SHA256=6ffcb593207be92584df15b32466ed64bbec99109f007c82205f0194572411a1
 OPUS_URL="https://downloads.xiph.org/releases/opus/opus-$OPUS_VERSION.tar.gz"
 
 root=$(cd "$(dirname "$0")/.." && pwd)
-src="$root/.cache/sound/src"
+# where the builds are kept: beside the source in a clone of the repository, in the person's own folder (ROCI_CACHE) for a copy that was installed
+cache_home="${ROCI_CACHE:-$root/.cache}"
+src="$cache_home/sound/src"
 folder="$src/opus-$OPUS_VERSION"
 if [ -f "$folder/include/opus.h" ]; then
 	echo "$folder"

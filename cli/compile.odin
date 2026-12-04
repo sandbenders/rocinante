@@ -498,6 +498,9 @@ put_on_phone :: proc(p: ^term.Progress, parsed: Run_Args, root, sketch, source_f
 	command := make([dynamic]string, context.temp_allocator)
 	append(&command, "env")
 	append(&command, strings.concatenate({"ROCI_ROOT=", root}, context.temp_allocator))
+	if cache, wanted := phone_cache_assignment(root); wanted {
+		append(&command, cache)
+	}
 	if parsed.target == "android-emulator" {
 		append(&command, "EMULATOR=1")
 	}

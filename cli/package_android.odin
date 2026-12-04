@@ -126,6 +126,9 @@ package_android :: proc(a: Package_Args, out, err: ^strings.Builder) -> int {
 	script := strings.concatenate({root, "/tools/mobile-android.sh"}, context.temp_allocator)
 	command := make([dynamic]string, context.temp_allocator)
 	append(&command, "env", fmt.tprintf("ROCI_ROOT=%s", root), "NO_INSTALL=1", fmt.tprintf("APP_PACKAGE=%s", application_id))
+	if cache, wanted := phone_cache_assignment(root); wanted {
+		append(&command, cache)
+	}
 	append(&command, fmt.tprintf("APP_MANIFEST=%s", whole_path(manifest_file)), fmt.tprintf("APP_RES=%s", whole_path(res)))
 	append(&command, fmt.tprintf("APP_OUT=%s", whole_path(strings.concatenate({work, "/build"}, context.temp_allocator))), fmt.tprintf("APP_APK=%s", apk))
 	append(&command, fmt.tprintf("APP_KEYSTORE=%s", keystore), fmt.tprintf("APP_KEYPASS=%s", password))

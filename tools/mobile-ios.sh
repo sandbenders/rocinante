@@ -22,10 +22,12 @@ source_folder="${1:?the folder with the program roci made}"
 sketch_folder="${2:?the sketch folder, for its assets}"
 name="${3:-sketch}"
 root="${ROCI_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
+# where the builds are kept: beside the source in a clone of the repository, in the person's own folder (ROCI_CACHE) for a copy that was installed
+cache_home="${ROCI_CACHE:-$root/.cache}"
 out="$sketch_folder/artifacts/ios"
 [ -z "${APP_OUT:-}" ] || out="$APP_OUT"
 product="${APP_PRODUCT:-RocinanteSketch}"
-SDL_IOS_LIB="${SDL_IOS_LIB:-$root/.cache/mobile/ios}"
+SDL_IOS_LIB="${SDL_IOS_LIB:-$cache_home/mobile/ios}"
 BUNDLE_ID="${BUNDLE_ID:-org.rocinante.sketch}"
 MIN_IOS="${MIN_IOS:-15.0}"
 
@@ -41,17 +43,17 @@ fail() { printf "problem %s\n" "$*" >&2; exit 1; }
 # the build must be of the SDL release whose source the libraries are compiled against (an older build is left by a version bump)
 # SDL for the phone is built here the first time (a download does not carry it): fetched and built by `mobile-sdl.sh`, which does
 # nothing when the build is there and made from this release
-if ! { [ -f "$SDL_IOS_LIB/libSDL3.a" ] && [ -d "${SDL_IOS_SRC:-$root/.cache/mobile/SDL3-3.4.22}" ]; }; then
+if ! { [ -f "$SDL_IOS_LIB/libSDL3.a" ] && [ -d "${SDL_IOS_SRC:-$cache_home/mobile/SDL3-3.4.22}" ]; }; then
   echo "Building SDL for the iPhone, once" >&2
   sh "$root/tools/mobile-sdl.sh" ios > /dev/null || fail "SDL for the iPhone could not be built. Run: tools/mobile-sdl.sh ios"
 fi
-[ -f "$SDL_IOS_LIB/libSDL3.a" ] && [ -d "${SDL_IOS_SRC:-$root/.cache/mobile/SDL3-3.4.22}" ] || fail "SDL for the iPhone is not built yet. Run: tools/mobile-sdl.sh ios"
+[ -f "$SDL_IOS_LIB/libSDL3.a" ] && [ -d "${SDL_IOS_SRC:-$cache_home/mobile/SDL3-3.4.22}" ] || fail "SDL for the iPhone is not built yet. Run: tools/mobile-sdl.sh ios"
 # The phone's libraries, built when one is missing or what it is made from changed (the first time takes a while); its
 # output goes to a log, shown only when it fails.
 step libraries "Getting the phone's libraries ready"
 mkdir -p "$sketch_folder/artifacts"
 libs_log="$sketch_folder/artifacts/phone-libs.log"
-if ! MIN_IOS="$MIN_IOS" SDL_IOS_LIB="$SDL_IOS_LIB" SDL_IOS_SRC="${SDL_IOS_SRC:-$root/.cache/mobile/SDL3-3.4.22}" \
+if ! MIN_IOS="$MIN_IOS" SDL_IOS_LIB="$SDL_IOS_LIB" SDL_IOS_SRC="${SDL_IOS_SRC:-$cache_home/mobile/SDL3-3.4.22}" \
   sh "$root/spikes/mobile/ios/libs.sh" > "$libs_log" 2>&1; then
   tail -n 20 "$libs_log" >&2
   fail "The iPhone's libraries could not be built; the whole of it is in $libs_log."
@@ -77,7 +79,7 @@ odin build "$source_folder" -collection:rocinante="$root" -target:darwin_arm64 -
   -out:"$out/libsketch.a" -minimum-os-version:"$MIN_IOS" -o:speed
 
 step bundle "Making the app"
-lib="$root/.cache/ios/lib"
+lib="$cache_home/ios/lib"
 libs="$lib/libroci_ui.a $lib/libroci_sound.a $lib/libbox2d.a $lib/libcurl.a $lib/libmbedtls.a $lib/libmbedx509.a $lib/libmbedcrypto.a $lib/libtfpsacrypto.a $lib/libSDL3_ttf.a $(ls "$lib"/libfreetype*.a "$lib"/libharfbuzz*.a) $lib/libshaderc_combined.a $(ls "$lib"/libspirv-cross-*.a)"
 xcrun --sdk iphoneos clang -target "arm64-apple-ios$MIN_IOS" -isysroot "$sdk" \
   "$out/libsketch.a" "$SDL_IOS_LIB/libSDL3.a" $libs \

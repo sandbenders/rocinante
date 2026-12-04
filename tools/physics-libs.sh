@@ -15,9 +15,11 @@ set -eu
 target="${1:-}"
 
 root=$(cd "$(dirname "$0")/.." && pwd)
+# where the builds are kept: beside the source in a clone of the repository, in the person's own folder (ROCI_CACHE) for a copy that was installed
+cache_home="${ROCI_CACHE:-$root/.cache}"
 source=$("$root/tools/fetch-physics.sh") || exit 1
-cache="$root/.cache/physics"
-[ -n "$target" ] && cache="$root/.cache/physics-$target"
+cache="$cache_home/physics"
+[ -n "$target" ] && cache="$cache_home/physics-$target"
 prefix="$cache"
 build="$cache/build"
 mkdir -p "$build"

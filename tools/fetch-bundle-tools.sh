@@ -19,7 +19,9 @@ AAPT2_SHA256_LINUX=fa1014cb1431622d292ef55ba870e75882ea19987bec541698b912f446a2d
 AAPT2_SHA256_WINDOWS=0cca28660dd8f8ac75c28023c14e929392e6d094ddac1564945d6ceca8fc6df8
 
 root=$(cd "$(dirname "$0")/.." && pwd)
-folder="$root/.cache/android/tools"
+# where the builds are kept: beside the source in a clone of the repository, in the person's own folder (ROCI_CACHE) for a copy that was installed
+cache_home="${ROCI_CACHE:-$root/.cache}"
+folder="$cache_home/android/tools"
 mkdir -p "$folder"
 
 case "$(uname -s)" in

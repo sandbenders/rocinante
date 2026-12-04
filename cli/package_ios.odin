@@ -120,6 +120,9 @@ package_ios :: proc(a: Package_Args, out, err: ^strings.Builder) -> int {
 	script := strings.concatenate({root, "/tools/mobile-ios.sh"}, context.temp_allocator)
 	command := make([dynamic]string, context.temp_allocator)
 	append(&command, "env", fmt.tprintf("ROCI_ROOT=%s", root), "NO_INSTALL=1", fmt.tprintf("BUNDLE_ID=%s", bundle_id))
+	if cache, wanted := phone_cache_assignment(root); wanted {
+		append(&command, cache)
+	}
 	append(&command, fmt.tprintf("APP_PLIST=%s", whole_path(plist_file)), fmt.tprintf("APP_CATALOG=%s", whole_path(strings.concatenate({work, "/catalog"}, context.temp_allocator))))
 	append(&command, fmt.tprintf("APP_PRODUCT=%s", names.product), fmt.tprintf("APP_OUT=%s", whole_path(strings.concatenate({work, "/build"}, context.temp_allocator))), fmt.tprintf("APP_IPA=%s", ipa))
 	store_ipa := whole_path(strings.concatenate({work, "/", names.store_ipa}, context.temp_allocator))

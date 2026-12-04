@@ -19,7 +19,9 @@ esac
 
 VERSION="${SDL_VERSION:-3.4.22}"
 root=$(cd "$(dirname "$0")/.." && pwd)
-cache="$root/.cache/mobile"
+# where the builds are kept: beside the source in a clone of the repository, in the person's own folder (ROCI_CACHE) for a copy that was installed
+cache_home="${ROCI_CACHE:-$root/.cache}"
+cache="$cache_home/mobile"
 src="$cache/SDL3-$VERSION"
 build="$cache/$target"
 mkdir -p "$cache"

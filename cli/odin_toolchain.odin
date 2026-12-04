@@ -569,3 +569,14 @@ openbsd_llvm_config :: proc() -> string {
 	return ""
 }
 
+
+// Where the phones' builds (SDL, Dear ImGui and the other libraries for the phone) are kept, as `ROCI_CACHE=<folder>` for the scripts
+// that make them, or nothing. A clone of the repository (it has a `.git`) keeps them beside the source, as it always has; a copy of
+// rocinante that was installed is not the person's to write (a package puts it in /opt, Homebrew replaces it with each update), so
+// its builds go to the cache of rocinante's own folder in their home.
+phone_cache_assignment :: proc(root: string) -> (assignment: string, wanted: bool) {
+	if os.exists(strings.concatenate({root, "/.git"}, context.temp_allocator)) {
+		return "", false
+	}
+	return strings.concatenate({"ROCI_CACHE=", data_folder(), "/cache"}, context.temp_allocator), true
+}

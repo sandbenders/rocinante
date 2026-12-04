@@ -25,11 +25,13 @@ source_folder="${1:?the folder with the program roci made}"
 sketch_folder="${2:?the sketch folder, for its assets}"
 name="${3:-sketch}"
 root="${ROCI_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
+# where the builds are kept: beside the source in a clone of the repository, in the person's own folder (ROCI_CACHE) for a copy that was installed
+cache_home="${ROCI_CACHE:-$root/.cache}"
 here="$root/tools/mobile/android"
 out="$sketch_folder/artifacts/android"
 [ -z "${EMULATOR:-}" ] || out="$sketch_folder/artifacts/android-emulator"
-SDL_ANDROID_LIB="${SDL_ANDROID_LIB:-$root/.cache/mobile/android}"
-SDL_ANDROID_JAVA="${SDL_ANDROID_JAVA:-$root/.cache/mobile/SDL3-3.4.22/android-project/app/src/main/java}"
+SDL_ANDROID_LIB="${SDL_ANDROID_LIB:-$cache_home/mobile/android}"
+SDL_ANDROID_JAVA="${SDL_ANDROID_JAVA:-$cache_home/mobile/SDL3-3.4.22/android-project/app/src/main/java}"
 PACKAGE="${APP_PACKAGE:-org.rocinante.sketch}"
 [ -z "${APP_OUT:-}" ] || out="$APP_OUT"
 
@@ -56,18 +58,18 @@ adb="$ANDROID_HOME/platform-tools/adb"
 # the build must be of the SDL release whose source the libraries are compiled against (an older build is left by a version bump)
 # SDL for the phone is built here the first time (a download does not carry it): fetched and built by `mobile-sdl.sh`, which does
 # nothing when the build is there and made from this release
-if ! { [ -f "$SDL_ANDROID_LIB/libSDL3.so" ] && [ -d "${SDL_ANDROID_SRC:-$root/.cache/mobile/SDL3-3.4.22}" ]; }; then
+if ! { [ -f "$SDL_ANDROID_LIB/libSDL3.so" ] && [ -d "${SDL_ANDROID_SRC:-$cache_home/mobile/SDL3-3.4.22}" ]; }; then
   echo "Building SDL for Android, once" >&2
   sh "$root/tools/mobile-sdl.sh" android > /dev/null || fail "SDL for Android could not be built. Run: tools/mobile-sdl.sh android"
 fi
-[ -f "$SDL_ANDROID_LIB/libSDL3.so" ] && [ -d "${SDL_ANDROID_SRC:-$root/.cache/mobile/SDL3-3.4.22}" ] || fail "SDL for Android is not built yet. Run: tools/mobile-sdl.sh android"
+[ -f "$SDL_ANDROID_LIB/libSDL3.so" ] && [ -d "${SDL_ANDROID_SRC:-$cache_home/mobile/SDL3-3.4.22}" ] || fail "SDL for Android is not built yet. Run: tools/mobile-sdl.sh android"
 # The phone's libraries, built when one is missing or what it is made from changed (the first time takes a while); its
 # output goes to a log, shown only when it fails.
 step libraries "Getting the phone's libraries ready"
 mkdir -p "$sketch_folder/artifacts"
 libs_log="$sketch_folder/artifacts/phone-libs.log"
 if ! ANDROID_HOME="$ANDROID_HOME" NDK_VERSION="$NDK_VERSION" API_LEVEL="$API_LEVEL" SDL_ANDROID_LIB="$SDL_ANDROID_LIB" \
-  SDL_ANDROID_SRC="${SDL_ANDROID_SRC:-$root/.cache/mobile/SDL3-3.4.22}" sh "$root/spikes/mobile/android/libs.sh" > "$libs_log" 2>&1; then
+  SDL_ANDROID_SRC="${SDL_ANDROID_SRC:-$cache_home/mobile/SDL3-3.4.22}" sh "$root/spikes/mobile/android/libs.sh" > "$libs_log" 2>&1; then
   tail -n 20 "$libs_log" >&2
   fail "Android's libraries could not be built; the whole of it is in $libs_log."
 fi
@@ -119,17 +121,19 @@ fi
 
 rm -rf "$out"
 mkdir -p "$out/lib/arm64-v8a" "$out/classes" "$out/dex"
-keystore="$root/output/spike-debug.keystore"
-mkdir -p "$root/output"
+output_home="${ROCI_CACHE:+$ROCI_CACHE/output}"
+output_home="${output_home:-$root/output}"
+keystore="$output_home/spike-debug.keystore"
+mkdir -p "$output_home"
 
 step compile "Compiling the sketch for Android"
 ODIN_ANDROID_SDK="$ANDROID_HOME/" ODIN_ANDROID_NDK="$ndk/" \
 ODIN_ANDROID_NDK_TOOLCHAIN="$ndk/toolchains/llvm/prebuilt/$host/" \
   odin build "$source_folder" -collection:rocinante="$root" -target:linux_arm64 -subtarget:android -build-mode:shared \
-    -out:"$out/lib/arm64-v8a/libmain.so" -extra-linker-flags:"-L$SDL_ANDROID_LIB -L$root/.cache/android/lib" -o:speed
+    -out:"$out/lib/arm64-v8a/libmain.so" -extra-linker-flags:"-L$SDL_ANDROID_LIB -L$cache_home/android/lib" -o:speed
 cp "$SDL_ANDROID_LIB/libSDL3.so" "$out/lib/arm64-v8a/"
 for so in libSDL3_ttf.so libshaderc_shared.so libspirv-cross-c-shared.so; do
-  cp "$root/.cache/android/lib/$so" "$out/lib/arm64-v8a/"
+  cp "$cache_home/android/lib/$so" "$out/lib/arm64-v8a/"
 done
 
 step bundle "Making the app"

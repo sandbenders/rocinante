@@ -17,11 +17,13 @@ set -eu
 target="${1:-}"
 
 root=$(cd "$(dirname "$0")/.." && pwd)
+# where the builds are kept: beside the source in a clone of the repository, in the person's own folder (ROCI_CACHE) for a copy that was installed
+cache_home="${ROCI_CACHE:-$root/.cache}"
 folders=$("$root/tools/fetch-net.sh") || exit 1
 curl_src=$(echo "$folders" | sed -n 1p)
 mbed_src=$(echo "$folders" | sed -n 2p)
-cache="$root/.cache/net"
-[ -n "$target" ] && cache="$root/.cache/net-$target"
+cache="$cache_home/net"
+[ -n "$target" ] && cache="$cache_home/net-$target"
 prefix="$cache"
 build="$cache/build"
 mkdir -p "$build"

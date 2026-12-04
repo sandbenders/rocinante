@@ -263,3 +263,15 @@ test_the_version_line_does_not_go_before_json :: proc(t: ^testing.T) {
 test_the_appimage_runtime_is_kept_in_the_data_folder_and_not_where_rocinante_is_installed :: proc(t: ^testing.T) {
 	testing.expect_value(t, appimage_cache_folder(), strings.concatenate({data_folder(), "/appimage"}, context.temp_allocator))
 }
+
+@(test)
+test_a_clone_keeps_the_phones_builds_beside_the_source_and_an_install_in_the_home_folder :: proc(t: ^testing.T) {
+	root := scratch_folder("phone-cache")
+	defer os.remove_all(root)
+	cache, wanted := phone_cache_assignment(root)
+	testing.expect(t, wanted, "a folder with no .git is an install")
+	testing.expect_value(t, cache, strings.concatenate({"ROCI_CACHE=", data_folder(), "/cache"}, context.temp_allocator))
+	testing.expect(t, os.make_directory_all(strings.concatenate({root, "/.git"}, context.temp_allocator)) == nil)
+	_, wanted = phone_cache_assignment(root)
+	testing.expect(t, !wanted, "a clone keeps them where they were")
+}
