@@ -36,18 +36,20 @@ root=/tmp/pkgroot
 rm -rf "$root" && mkdir -p "$root/opt"
 tar -xzf "$tarball" -C "$root/opt"
 mv "$root/opt/rocinante-$version-linux-$arch" "$root/opt/rocinante"
-mkdir -p "$root/usr/bin" "$root/usr/share/doc/rocinante"
+mkdir -p "$root/usr/bin" "$root/usr/share/doc/rocinante-lang"
 ln -s /opt/rocinante/bin/roci "$root/usr/bin/roci"
-cp "$root/opt/rocinante/share/rocinante/LICENSE" "$root/usr/share/doc/rocinante/copyright"
-cp "$root/opt/rocinante/share/rocinante/docs/packaged-notices.txt" "$root/usr/share/doc/rocinante/notices.txt"
+cp "$root/opt/rocinante/share/rocinante/LICENSE" "$root/usr/share/doc/rocinante-lang/copyright"
+cp "$root/opt/rocinante/share/rocinante/docs/packaged-notices.txt" "$root/usr/share/doc/rocinante-lang/notices.txt"
 chmod -R go-w "$root"
 size_kb=$(du -sk "$root" | cut -f1)
 
 # ---- Debian: dpkg-deb ----
-deb="/out/rocinante_${deb_version}_$arch.deb"
+deb="/out/rocinante-lang_${deb_version}_$arch.deb"
 rm -rf /tmp/debroot && cp -a "$root" /tmp/debroot && mkdir -p /tmp/debroot/DEBIAN
 cat > /tmp/debroot/DEBIAN/control <<EOF
-Package: rocinante
+Package: rocinante-lang
+Conflicts: rocinante
+Replaces: rocinante
 Version: $deb_version
 Architecture: $arch
 Maintainer: $maintainer
@@ -69,8 +71,9 @@ echo "linux-packages: $deb"
 # ---- RPM: rpmbuild ----
 command -v rpmbuild > /dev/null 2>&1 || { apt-get update -qq > /dev/null && apt-get install -y -qq --no-install-recommends rpm > /dev/null; }
 rm -rf /tmp/rpmbuild && mkdir -p /tmp/rpmbuild/SPECS /tmp/rpmbuild/RPMS
-cat > /tmp/rpmbuild/SPECS/rocinante.spec <<EOF
-Name: rocinante
+cat > /tmp/rpmbuild/SPECS/rocinante-lang.spec <<EOF
+Name: rocinante-lang
+Obsoletes: rocinante < 2026.1.1
 Version: $base
 Release: $rpm_release
 Summary: A small language and framework for creative coding sketches
@@ -93,18 +96,20 @@ cp -a $root/. %{buildroot}/
 %files
 /opt/rocinante
 /usr/bin/roci
-/usr/share/doc/rocinante
+/usr/share/doc/rocinante-lang
 EOF
-rpmbuild -bb --quiet --target "$rpm_arch" --define "_topdir /tmp/rpmbuild" --define "_rpmfilename %%{NAME}-%%{VERSION}-%%{RELEASE}.%%{ARCH}.rpm" /tmp/rpmbuild/SPECS/rocinante.spec
-cp "/tmp/rpmbuild/RPMS/rocinante-$base-$rpm_release.$rpm_arch.rpm" /out/
-echo "linux-packages: /out/rocinante-$base-$rpm_release.$rpm_arch.rpm"
+rpmbuild -bb --quiet --target "$rpm_arch" --define "_topdir /tmp/rpmbuild" --define "_rpmfilename %%{NAME}-%%{VERSION}-%%{RELEASE}.%%{ARCH}.rpm" /tmp/rpmbuild/SPECS/rocinante-lang.spec
+cp "/tmp/rpmbuild/RPMS/rocinante-lang-$base-$rpm_release.$rpm_arch.rpm" /out/
+echo "linux-packages: /out/rocinante-lang-$base-$rpm_release.$rpm_arch.rpm"
 
 # ---- Arch: a tar of the files with .PKGINFO, zstd-compressed (what makepkg makes, without needing makepkg) ----
-pkg="/out/rocinante-$arch_version-$arch_arch.pkg.tar.zst"
+pkg="/out/rocinante-lang-$arch_version-$arch_arch.pkg.tar.zst"
 rm -rf /tmp/archroot && cp -a "$root" /tmp/archroot
 cat > /tmp/archroot/.PKGINFO <<EOF
-pkgname = rocinante
-pkgbase = rocinante
+pkgname = rocinante-lang
+pkgbase = rocinante-lang
+replaces = rocinante
+conflict = rocinante
 pkgver = $arch_version
 pkgdesc = $description
 url = $homepage

@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: 0BSD
 #
-# Turns the FreeBSD download into a package of `roci` itself, `roci-<version>.pkg`, for `pkg add`: the program in /usr/local/bin and
+# Turns the FreeBSD download into a package of rocinante itself, `rocinante-lang-<version>.pkg`, for `pkg add`: the program in /usr/local/bin and
 # what a compiled sketch is built with in /usr/local/share/rocinante, where `roci` looks for it beside its `bin` folder, so nothing is
 # relocated. It carries no libraries: it depends on the packages that own the ones it asks for (the download lists them in
 # `share/rocinante/freebsd-packages.txt`) and on what building Odin needs (git, gmake and LLVM): `roci` builds the pinned release of
@@ -31,7 +31,7 @@ esac
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/roci-package.XXXXXX")
 trap 'rm -rf "$work"' EXIT INT TERM
-mkdir -p "$work/unpacked" "$work/root/usr/local/bin" "$work/root/usr/local/share/doc/roci" "$work/meta"
+mkdir -p "$work/unpacked" "$work/root/usr/local/bin" "$work/root/usr/local/share/doc/rocinante-lang" "$work/meta"
 tar -xzf "$tarball" -C "$work/unpacked"
 src="$work/unpacked/$name"
 cp "$src/bin/roci" "$work/root/usr/local/bin/roci"
@@ -44,8 +44,8 @@ for p in git gmake llvm19; do
 done
 packages="$packages git gmake llvm19"
 rm "$work/root/usr/local/share/rocinante/freebsd-packages.txt"
-cp "$src/share/rocinante/LICENSE" "$work/root/usr/local/share/doc/roci/LICENSE"
-cp "$src/share/rocinante/docs/packaged-notices.txt" "$work/root/usr/local/share/doc/roci/notices.txt"
+cp "$src/share/rocinante/LICENSE" "$work/root/usr/local/share/doc/rocinante-lang/LICENSE"
+cp "$src/share/rocinante/docs/packaged-notices.txt" "$work/root/usr/local/share/doc/rocinante-lang/notices.txt"
 chmod -R u=rwX,go=rX "$work/root"
 chmod 755 "$work/root/usr/local/bin/roci"
 
@@ -60,14 +60,14 @@ flatsize=$(find "$work/root" -type f -exec stat -f %z {} + | awk '{s += $1} END 
 description="A small language and framework for creative coding sketches, with the roci command to run, check and package them."
 message="roci is ready: roci examples copies the examples to ~/rocinante/examples, and roci run runs one. The first time a sketch is compiled roci builds Odin $odin_pin from its source, once, in its own folder (a few minutes; it needs the network), and never touches an Odin you may have."
 cat > "$work/meta/+MANIFEST" <<JSON
-{"name":"roci","origin":"devel/roci","version":"$pkg_version","comment":"Run, check and package sketches written in rocinante","maintainer":"$maintainer","www":"https://rocinante-lang.org","abi":"$abi","arch":"$pkg_arch","prefix":"/usr/local","flatsize":$flatsize,"categories":["devel","graphics"],"desc":"$description","deps":{$deps},"messages":[{"message":"$message","type":"install"}]}
+{"name":"rocinante-lang","origin":"devel/rocinante-lang","version":"$pkg_version","comment":"Run, check and package sketches written in rocinante","maintainer":"$maintainer","www":"https://rocinante-lang.org","abi":"$abi","arch":"$pkg_arch","prefix":"/usr/local","flatsize":$flatsize,"categories":["devel","graphics"],"desc":"$description","deps":{$deps},"messages":[{"message":"$message","type":"install"}]}
 JSON
 
 # the packing list: every file, and the folders the package owns
-(cd "$work/root/usr/local" && { find bin share/rocinante share/doc/roci \( -type f -o -type l \); find share/rocinante share/doc/roci -type d | sed 's/^/@dir /'; }) | sort > "$work/plist"
+(cd "$work/root/usr/local" && { find bin share/rocinante share/doc/rocinante-lang \( -type f -o -type l \); find share/rocinante share/doc/rocinante-lang -type d | sed 's/^/@dir /'; }) | sort > "$work/plist"
 mkdir -p "$dist"
 pkg create -r "$work/root" -m "$work/meta" -p "$work/plist" -o "$dist"
-file="$dist/roci-$pkg_version.pkg"
+file="$dist/rocinante-lang-$pkg_version.pkg"
 [ -f "$file" ] || { echo "freebsd-package: pkg create made no $file" >&2; exit 1; }
 pkg info -F "$file" | sed -n '1,12p'
 echo "freebsd-package: $file ($(du -h "$file" | cut -f1))"

@@ -14,7 +14,7 @@ Each release has a download for your system with everything `roci run` needs ins
 
 ```
 brew tap sandbenders/rocinante
-brew install rocinante
+brew install rocinante-lang
 ```
 
 or the install script, which also works on Linux, FreeBSD and OpenBSD (replace `<version>` with the release, for example `2026.1.0-alpha`):
@@ -31,7 +31,7 @@ Use the install script above. The download is built on Debian 12, so it needs gl
 
 ### FreeBSD and OpenBSD
 
-Use the install script above, or the package of `roci` on the releases page. These systems keep SDL3 and a few libraries in packages of their own, and the download's `README.txt` names them; `pkg_add` or `pkg install` fetches them for you when you install the package.
+Use the install script above, or the package of rocinante on the releases page. These systems keep SDL3 and a few libraries in packages of their own, and the download's `README.txt` names them; `pkg_add` or `pkg install` fetches them for you when you install the package.
 
 ### Windows
 

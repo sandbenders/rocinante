@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: 0BSD
 #
-# Turns the OpenBSD download into a package of `roci` itself, `roci-<version>.tgz`, for `pkg_add`: everything the download holds in
+# Turns the OpenBSD download into a package of rocinante itself, `rocinante-lang-<version>.tgz`, for `pkg_add`: everything the download holds in
 # /usr/local/libexec/rocinante (the program in `bin`, the SDL3_ttf it carries in `lib`, what a compiled sketch is built with in
 # `share/rocinante`), with `/usr/local/bin/roci` a link to the program, which finds its libraries and its source beside its own `bin`
 # folder whichever way it is started (a link or a search of the PATH both tried). It depends on the packages that own the libraries
@@ -34,13 +34,13 @@ trap 'rm -rf "$work"' EXIT INT TERM
 prefix=/usr/local
 home=libexec/rocinante
 tree="$work/root$prefix" # pkg_create reads the files from here: the prefix inside the folder it is given
-mkdir -p "$work/unpacked" "$tree/$home" "$tree/bin" "$tree/share/doc/roci" "$work/pkg"
+mkdir -p "$work/unpacked" "$tree/$home" "$tree/bin" "$tree/share/doc/rocinante-lang" "$work/pkg"
 tar -xzf "$tarball" -C "$work/unpacked"
 src="$work/unpacked/$name"
 cp -R "$src/bin" "$src/lib" "$src/share" "$tree/$home/"
 ln -s "../$home/bin/roci" "$tree/bin/roci"
-cp "$src/share/rocinante/LICENSE" "$tree/share/doc/roci/LICENSE"
-cp "$src/share/rocinante/docs/packaged-notices.txt" "$tree/share/doc/roci/notices.txt"
+cp "$src/share/rocinante/LICENSE" "$tree/share/doc/rocinante-lang/LICENSE"
+cp "$src/share/rocinante/docs/packaged-notices.txt" "$tree/share/doc/rocinante-lang/notices.txt"
 rm "$tree/$home/share/rocinante/openbsd-packages.txt"
 chmod -R u=rwX,go=rX "$tree"
 chmod 755 "$tree/$home/bin/roci"
@@ -104,7 +104,7 @@ odin_pin=$(tr -d '[:space:]' < "$src/share/rocinante/ODIN_VERSION")
       *) echo "$f" ;;
     esac
   done)
-  (cd "$tree" && find share/doc/roci "$home" -type d | sort | sed 's|$|/|')
+  (cd "$tree" && find share/doc/rocinante-lang "$home" -type d | sort | sed 's|$|/|')
 } > "$work/pkg/plist"
 
 printf '%s\n' "roci runs, checks and packages sketches written in rocinante, a small language and framework for creative coding." > "$work/pkg/desc"
@@ -114,9 +114,9 @@ set --
 while read -r dep; do set -- "$@" -P "$dep"; done < "$work/pkg/deps"
 while read -r spec; do set -- "$@" -W "$spec"; done < "$work/pkg/specs"
 mkdir -p "$dist"
-out="$dist/roci-$pkg_version.tgz"
+out="$dist/rocinante-lang-$pkg_version.tgz"
 pkg_create -x -A "$machine" \
-  -D "COMMENT=Run, check and package sketches written in rocinante" -D "FULLPKGPATH=devel/roci" \
+  -D "COMMENT=Run, check and package sketches written in rocinante" -D "FULLPKGPATH=devel/rocinante-lang" \
   -D "HOMEPAGE=https://rocinante-lang.org" -D "MAINTAINER=$maintainer" \
   -d "$work/pkg/desc" -f "$work/pkg/plist" -B "$work/root" -p "$prefix" "$@" "$out"
 [ -f "$out" ] || { echo "openbsd-package: pkg_create made no $out" >&2; exit 1; }

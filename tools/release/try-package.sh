@@ -15,7 +15,7 @@ word="${version#"$base"}"; word="${word#-}"
 export DEBIAN_FRONTEND=noninteractive
 case "$kind" in
   deb)
-    file=$(ls /out/rocinante_*_"$arch".deb)
+    file=$(ls /out/rocinante-lang_*_"$arch".deb)
     apt-get update -qq > /dev/null
     # the package manager, not this script, finds curl and the rest the package asks for; clang is only recommended (`roci run` needs
     # nothing), so it is installed as a person who compiles would
@@ -24,13 +24,13 @@ case "$kind" in
     apt-get install -y -qq --no-install-recommends libvulkan1 mesa-vulkan-drivers > /dev/null
     ;;
   rpm)
-    file=$(ls /out/rocinante-*."$(uname -m)".rpm)
+    file=$(ls /out/rocinante-lang-*."$(uname -m)".rpm)
     dnf install -y -q "$file" > /dev/null
     # not part of the package: a minimal image lacks `su`, and a picture needs a Vulkan driver
     dnf install -y -q util-linux mesa-vulkan-drivers vulkan-loader > /dev/null 2>&1
     ;;
   pacman)
-    file=$(ls /out/rocinante-*-"$(uname -m)".pkg.tar.zst)
+    file=$(ls /out/rocinante-lang-*-"$(uname -m)".pkg.tar.zst)
     # pacman's download sandbox needs a system call that an emulated processor (an x86-64 image on an Apple silicon Mac) lacks, and
     # this container is thrown away
     sed -i '/^\[options\]/a DisableSandbox' /etc/pacman.conf
@@ -57,9 +57,9 @@ as_user "ROCI_COMPILE_CHECK=1 roci run --compile /home/$user/rocinante/examples/
 if ldconfig -p | grep -e libSDL3 -e libshaderc -e libspirv-cross | grep -q /opt/rocinante; then echo "try-package: the package put a library where the system looks" >&2; exit 1; fi
 # removing it leaves nothing in /opt or /usr/bin
 case "$kind" in
-  deb) apt-get remove -y -qq rocinante > /dev/null ;;
-  rpm) dnf remove -y -q rocinante > /dev/null ;;
-  pacman) pacman -R --noconfirm rocinante > /dev/null ;;
+  deb) apt-get remove -y -qq rocinante-lang > /dev/null ;;
+  rpm) dnf remove -y -q rocinante-lang > /dev/null ;;
+  pacman) pacman -R --noconfirm rocinante-lang > /dev/null ;;
 esac
 test ! -e /opt/rocinante && test ! -e /usr/bin/roci || { echo "try-package: removing the package left files behind" >&2; ls -la /opt /usr/bin/roci >&2; exit 1; }
 echo "try-package: $kind works"
