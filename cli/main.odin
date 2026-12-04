@@ -12,7 +12,7 @@ import "core:fmt"
 import "core:os"
 import "core:strings"
 
-COMMANDS :: `roci, a powerful and expressive language for sketches.
+COMMANDS :: `rocinante, a powerful and expressive language for sketches.
 
   roci check [file]     read a sketch and say what is wrong with it
   roci new <name>       make a sketch folder
@@ -26,7 +26,7 @@ COMMANDS :: `roci, a powerful and expressive language for sketches.
   roci man [word]       how a verb or statement is written
   roci examples         copy the examples into your home folder
   roci doctor           say which targets this computer can build and which tools it lacks
-  roci package <target> make the sketch an app to distribute 
+  roci package <target> make the sketch an app to distribute
   roci vault show       look into what a sketch keeps in its vault, or change it
 
 More commands arrive as the language does.`
