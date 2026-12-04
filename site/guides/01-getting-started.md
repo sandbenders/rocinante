@@ -35,7 +35,18 @@ Use the install script above, or the package of rocinante on the releases page. 
 
 ### Windows
 
-Download the installer, `rocinante-<version>-windows-amd64-setup.exe`, from the releases page and run it. It installs into Program Files and puts `roci` on your `PATH`, so open a **new** terminal afterwards. The zip next to it is the same program for a folder of your own. Windows may say the publisher is unknown, because the download is not signed with a certificate yet.
+With [Scoop](https://scoop.sh), in PowerShell:
+
+```
+scoop bucket add rocinante https://github.com/sandbenders/scoop-rocinante
+scoop install rocinante/rocinante-lang
+```
+
+Scoop installs for you alone, needs no administrator, and `scoop update rocinante-lang` brings each new release. If you do not have Scoop yet, its [home page](https://scoop.sh) has the two lines that install it; run them in a terminal that is **not** an administrator's.
+
+Or download the installer, `rocinante-<version>-windows-amd64-setup.exe`, from the releases page and run it. It installs into Program Files for everyone on the computer and puts `roci` on your `PATH`, so open a **new** terminal afterwards; it is removed from Settings, Apps. The zip next to it is the same program for a folder of your own. Windows may say the publisher is unknown, because the download is not signed with a certificate yet. A package for `winget` is on its way and will be `winget install Sandbenders.RocinanteLang` once Microsoft's catalogue accepts it.
+
+Use one of them, not both: each puts its own `roci` on your `PATH`.
 
 ### What else you need
 
