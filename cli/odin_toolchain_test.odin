@@ -258,3 +258,8 @@ test_the_version_line_does_not_go_before_json :: proc(t: ^testing.T) {
 	testing.expect(t, shows_version_line({"check", "--errors"}))
 	testing.expect_value(t, version_line(false), strings.concatenate({"rocinante version ", version_text()}, context.temp_allocator))
 }
+
+@(test)
+test_the_appimage_runtime_is_kept_in_the_data_folder_and_not_where_rocinante_is_installed :: proc(t: ^testing.T) {
+	testing.expect_value(t, appimage_cache_folder(), strings.concatenate({data_folder(), "/appimage"}, context.temp_allocator))
+}

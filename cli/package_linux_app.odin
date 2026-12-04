@@ -19,8 +19,9 @@ import "core:slice"
 import "core:strings"
 import "core:time"
 
-// The AppImage runtime every AppImage starts with, from AppImage's own releases, kept in `.cache/package/linux` after the first
-// download and checked against these sums. It is MIT, and has musl, libfuse (LGPL-2.1), squashfuse, zstd and zlib linked in.
+// The AppImage runtime every AppImage starts with, from AppImage's own releases, kept in `appimage` of rocinante's own folder (the
+// person's, which they can write; a copy of rocinante that was installed is root's, and a download could not be saved there) after the
+// first download and checked against these sums. It is MIT, and has musl, libfuse (LGPL-2.1), squashfuse, zstd and zlib linked in.
 APPIMAGE_RUNTIME_RELEASE :: "20251108"
 APPIMAGE_RUNTIME_SUMS :: [?][2]string{
 	{"x86_64", "2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d"},
@@ -661,7 +662,7 @@ make_arch :: proc(work, stage: string, names: Linux_Names, settings: folder.Sett
 
 // The AppImage: the app's folder and a script that starts it in a folder of its own, squashed, with the AppImage runtime in front.
 make_appimage :: proc(work, stage, root: string, names: Linux_Names, settings: folder.Settings, description: string, desktop: Desktop_Info, icon, version: string, arch: Linux_Arch, err: ^strings.Builder) -> string {
-	runtime, have_runtime := appimage_runtime(root, arch, err)
+	runtime, have_runtime := appimage_runtime(arch, err)
 	if !have_runtime {
 		return ""
 	}
@@ -723,9 +724,14 @@ make_appimage :: proc(work, stage, root: string, names: Linux_Names, settings: f
 	return path
 }
 
+// Where the AppImage runtime is kept: rocinante's own folder in the person's home, not the folder rocinante is installed in.
+appimage_cache_folder :: proc() -> string {
+	return strings.concatenate({data_folder(), "/appimage"}, context.temp_allocator)
+}
+
 // The AppImage runtime for this processor, fetched once into the cache and checked against its sum.
-appimage_runtime :: proc(root: string, arch: Linux_Arch, err: ^strings.Builder) -> (path: string, ok: bool) {
-	cache := strings.concatenate({root, "/.cache/package/linux"}, context.temp_allocator)
+appimage_runtime :: proc(arch: Linux_Arch, err: ^strings.Builder) -> (path: string, ok: bool) {
+	cache := appimage_cache_folder()
 	if !folder.ensure_directory(cache) {
 		fmt.sbprintf(err, "I cannot make the folder `%s`.\n", cache)
 		return "", false
