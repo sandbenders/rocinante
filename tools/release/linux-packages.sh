@@ -44,7 +44,9 @@ chmod -R go-w "$root"
 size_kb=$(du -sk "$root" | cut -f1)
 
 # ---- Debian: dpkg-deb ----
-deb="/out/rocinante-lang_${deb_version}_$arch.deb"
+# The version inside keeps its ~ (so 2026.1.0~alpha-1 sorts before 2026.1.0-1), but the file name has a dot there: GitHub
+# turns a ~ in an uploaded name into a dot, and SHA256SUMS, made from the names here, then named a file the release did not have.
+deb="/out/rocinante-lang_$(printf '%s' "$deb_version" | tr '~' '.')_$arch.deb"
 rm -rf /tmp/debroot && cp -a "$root" /tmp/debroot && mkdir -p /tmp/debroot/DEBIAN
 cat > /tmp/debroot/DEBIAN/control <<EOF
 Package: rocinante-lang
