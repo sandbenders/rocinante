@@ -43,7 +43,7 @@ A release has a download for each system, with everything `roci run` needs insid
 | Linux (x86-64 and arm64), FreeBSD, OpenBSD | `curl -fsSL https://github.com/sandbenders/rocinante/releases/download/v<version>/install.sh \| sh` |
 | Linux packages | the `.deb`, `.rpm` or Arch package `rocinante-lang` of the releases page, installed with `apt`, `dnf` or `pacman` |
 | FreeBSD (x86-64) | `pkg add ./rocinante-lang-<version>-freebsd-amd64.pkg` from the releases page (the version has a dot where the release has a hyphen: `2026.1.1.alpha`) |
-| OpenBSD (x86-64) | `pkg_add -D unsigned ./rocinante-lang-<version>-openbsd-amd64.tgz` from the releases page (the package is unsigned; the version has no hyphen: `2026.1.1alpha`) |
+| OpenBSD (x86-64) | `pkg_add -D unsigned ./rocinante-lang-<version>.tgz` from the releases page (the package is unsigned; the version has no hyphen: `2026.1.1alpha`) |
 | Windows | `scoop bucket add rocinante https://github.com/sandbenders/scoop-rocinante` then `scoop install rocinante/rocinante-lang`, or the installer (`-setup.exe`) or the zip from the releases page; `winget install Sandbenders.RocinanteLang` once Microsoft's catalogue accepts it |
 
 `roci examples` copies the examples into `~/rocinante/examples`, where you can run and change them (`roci run ~/rocinante/examples/circle`); the install script does it for you. The install script checks the download against the release's `SHA256SUMS` and keeps everything in `~/.local/share/rocinante`, with a link to `roci` in `~/.local/bin`. The releases page has the plain archives too.

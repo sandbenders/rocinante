@@ -39,11 +39,11 @@ sudo pacman -U rocinante-lang-<version>-x86_64.pkg.tar.zst
 
 ### FreeBSD and OpenBSD
 
-Use the install script above, or the package `rocinante-lang` on the releases page. These systems keep SDL3 and a few libraries in packages of their own, and the download's `README.txt` names them; `pkg add` and `pkg_add` fetch them for you when you install the package. The file names say the system and the processor:
+Use the install script above, or the package `rocinante-lang` on the releases page. These systems keep SDL3 and a few libraries in packages of their own, and the download's `README.txt` names them; `pkg add` and `pkg_add` fetch them for you when you install the package. The FreeBSD file name says the system and the processor, and the OpenBSD one is the package's own name, which `pkg_add` insists on:
 
 ```
 pkg add ./rocinante-lang-<version>-freebsd-amd64.pkg
-pkg_add -D unsigned ./rocinante-lang-<version>-openbsd-amd64.tgz
+pkg_add -D unsigned ./rocinante-lang-<version>.tgz
 ```
 
 The version in a package's name is written the way the system wants it: `2026.1.1.alpha` on FreeBSD and `2026.1.1alpha` on OpenBSD, for the release `2026.1.1-alpha`. The OpenBSD package is not signed, hence `-D unsigned`. Both packages also install `git`, `gmake` and LLVM, because `roci` builds its Odin on the spot, once, the first time a sketch is compiled.

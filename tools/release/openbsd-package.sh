@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: 0BSD
 #
-# Turns the OpenBSD download into a package of rocinante itself, `rocinante-lang-<version>-openbsd-amd64.tgz`, for `pkg_add`: everything the download holds in
+# Turns the OpenBSD download into a package of rocinante itself, `rocinante-lang-<version>.tgz`, for `pkg_add`: everything the download holds in
 # /usr/local/libexec/rocinante (the program in `bin`, the SDL3_ttf it carries in `lib`, what a compiled sketch is built with in
 # `share/rocinante`), with `/usr/local/bin/roci` a link to the program, which finds its libraries and its source beside its own `bin`
 # folder whichever way it is started (a link or a search of the PATH both tried). It depends on the packages that own the libraries
@@ -122,8 +122,7 @@ pkg_create -x -A "$machine" \
 [ -f "$out" ] || { echo "openbsd-package: pkg_create made no $out" >&2; exit 1; }
 # the package is not signed, so pkg_info is told that is all right, as pkg_add is
 pkg_info -f -D unsigned "$out" | sed -n '1,30p'
-# pkg_create takes the package's name from the file's, so it was made as rocinante-lang-<version>.tgz; the file the release publishes
-# says the system and processor as well, like the downloads do, and is renamed only now
-published="$dist/rocinante-lang-$pkg_version-openbsd-$arch.tgz"
-mv "$out" "$published"
-echo "openbsd-package: $published ($(du -h "$published" | cut -f1))"
+# the file keeps the name pkg_create gave it, rocinante-lang-<version>.tgz: pkg_add refuses a package whose file name is not its
+# name ("Package name is not consistent", found 2026-12-04 with the system's name added), so the OpenBSD package cannot say the
+# system in its file name the way the FreeBSD one does; only OpenBSD takes a .tgz package
+echo "openbsd-package: $out ($(du -h "$out" | cut -f1))"
