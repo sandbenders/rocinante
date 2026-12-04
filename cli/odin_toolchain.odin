@@ -24,6 +24,7 @@ import "core:fmt"
 import "core:os"
 import "core:strings"
 
+import files "../roci/folder"
 import "../tools/term"
 
 // The SHA-256 of each archive of the pinned release, one per line as `shasum -a 256` writes it: the checksum, two spaces,
@@ -150,7 +151,7 @@ find_known_odin :: proc(folders: []string) -> (folder: string, found: bool) {
 put_known_odin_on_path :: proc(folder: string) {
 	shim := strings.concatenate({data_folder(), "/bin"}, context.temp_allocator)
 	link := odin_executable(shim)
-	if os.make_directory_all(shim) == nil {
+	if files.ensure_directory(shim) {
 		os.remove(link)
 		if os.symlink(odin_executable(folder), link) == nil && odin_is_pinned(link) {
 			put_first_on_path(shim)
@@ -192,8 +193,8 @@ odin_folder_inside :: proc(root: string) -> (folder: string, found: bool) {
 unpack_odin :: proc(archive, destination: string, err: ^strings.Builder) -> bool {
 	partial := strings.concatenate({destination, ".partial"}, context.temp_allocator)
 	os.remove_all(partial)
-	if make_err := os.make_directory_all(partial); make_err != nil {
-		fmt.sbprintf(err, "I cannot make the folder %s for Odin: %v.\n", partial, make_err)
+	if !files.ensure_directory(partial) {
+		fmt.sbprintf(err, "I cannot make the folder %s for Odin.\n", partial)
 		return false
 	}
 	state, _, stderr, run_err := os.process_exec({command = {"tar", "-xzf", archive, "-C", partial}}, context.temp_allocator)
@@ -210,7 +211,7 @@ unpack_odin :: proc(archive, destination: string, err: ^strings.Builder) -> bool
 	}
 	os.remove_all(destination)
 	if parent_end := strings.last_index_byte(destination, '/'); parent_end > 0 {
-		os.make_directory_all(destination[:parent_end])
+		files.ensure_directory(destination[:parent_end])
 	}
 	if move_err := os.rename(inside, destination); move_err != nil {
 		fmt.sbprintf(err, "I could not move Odin into %s: %v.\n", destination, move_err)
@@ -244,8 +245,8 @@ install_odin :: proc(archive_path: string, err: ^strings.Builder) -> (folder: st
 			fmt.sbprintf(err, "Compiling needs Odin %s. Say yes to fetching it, or get it yourself and set ROCI_ODIN to its folder or its archive (`roci doctor` has the steps). To fetch it without being asked, set ROCI_ASSUME_YES=1.\n", ODIN_VERSION)
 			return "", false
 		}
-		if make_err := os.make_directory_all(data_folder()); make_err != nil {
-			fmt.sbprintf(err, "I cannot make the folder %s: %v.\n", data_folder(), make_err)
+		if !files.ensure_directory(data_folder()) {
+			fmt.sbprintf(err, "I cannot make the folder %s.\n", data_folder())
 			return "", false
 		}
 		archive = strings.concatenate({data_folder(), "/", name, ".download"}, context.temp_allocator)
@@ -503,7 +504,7 @@ build_odin :: proc(err: ^strings.Builder) -> (folder: string, ok: bool) {
 	work := strings.concatenate({destination, ".build"}, context.temp_allocator)
 	os.remove_all(work)
 	if parent_end := strings.last_index_byte(destination, '/'); parent_end > 0 {
-		os.make_directory_all(destination[:parent_end])
+		files.ensure_directory(destination[:parent_end])
 	}
 	defer os.remove_all(work)
 	fmt.eprintfln("%s", term.err(fmt.tprintf("Fetching the source of Odin %s", ODIN_VERSION), .Bold_Cyan))
@@ -536,8 +537,8 @@ build_odin :: proc(err: ^strings.Builder) -> (folder: string, ok: bool) {
 	// only what Odin needs to compile: itself, its licence and the folders of its own library
 	partial := strings.concatenate({destination, ".partial"}, context.temp_allocator)
 	os.remove_all(partial)
-	if make_err := os.make_directory_all(partial); make_err != nil {
-		fmt.sbprintf(err, "I cannot make the folder %s for Odin: %v.\n", partial, make_err)
+	if !files.ensure_directory(partial) {
+		fmt.sbprintf(err, "I cannot make the folder %s for Odin.\n", partial)
 		return "", false
 	}
 	for part in ([]string{"odin", "LICENSE", "base", "core", "vendor"}) {

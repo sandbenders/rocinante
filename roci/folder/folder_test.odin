@@ -241,6 +241,19 @@ test_a_walker_path_is_shown_from_its_folder_with_slashes :: proc(t: ^testing.T) 
 }
 
 @(test)
+test_ensure_directory_accepts_a_folder_that_is_there_already :: proc(t: ^testing.T) {
+	// make_directory_all answers Exist for a folder that is there, and callers that fetch into one must not take that for a failure
+	root := fresh("ensure-twice")
+	path := path_in(root, "once/more")
+	testing.expect(t, ensure_directory(path))
+	testing.expect(t, ensure_directory(path), "a second call on the same folder is fine")
+	testing.expect(t, ensure_directory(root), "so is a folder above it")
+	file := path_in(root, "a-file")
+	testing.expect(t, os.write_entire_file(file, transmute([]u8)string("x")) == nil)
+	testing.expect(t, !ensure_directory(file), "a file is not a folder")
+}
+
+@(test)
 test_a_walk_finds_every_file_skips_what_it_is_told_and_leaves_the_folder_free :: proc(t: ^testing.T) {
 	root := fresh("walk")
 	testing.expect(t, ensure_directory(path_in(root, "parts/deeper")))
