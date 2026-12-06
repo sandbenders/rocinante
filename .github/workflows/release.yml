@@ -153,7 +153,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        release: ['14.5', '15.0']
+        release: ['14.5', '15.1']
     # the machine is emulated, and with no hardware acceleration a build would take hours: stop it rather than wait for the 6 hours GitHub allows
     timeout-minutes: 180
     env:
@@ -163,7 +163,7 @@ jobs:
       - name: Read the pinned Odin
         id: odin
         run: echo "pin=$(tr -d '[:space:]' < ODIN_VERSION)" >> "$GITHUB_OUTPUT"
-      # The oldest release of each supported major, since a program made on a newer one does not run on an older.
+      # One release of each supported major: the oldest 14 that works, and 15.1, since the current sdl3 package is built on 15.1 and 15.0 cannot run it (libc.so.7: version FBSD_1.9 not found).
       - uses: vmactions/freebsd-vm@811efaaac0668df8bfb8308c3ec997b5ab50037b # v1.6.0
         with:
           release: ${{ matrix.release }}
