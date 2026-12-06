@@ -107,7 +107,7 @@ odin_pin=$(tr -d '[:space:]' < "$src/share/rocinante/ODIN_VERSION")
   (cd "$tree" && find share/doc/rocinante-lang "$home" -type d | sort | sed 's|$|/|')
 } > "$work/pkg/plist"
 
-printf '%s\n' "roci runs, checks and packages sketches written in rocinante, a small language and framework for creative coding." > "$work/pkg/desc"
+printf '%s\n' "rocinante is a powerful and easy to learn language for pictures, animation, sound and interaction, on a GPU engine (Vulkan, Metal, Direct3D 12). The roci command runs, checks and packages sketches written in it." > "$work/pkg/desc"
 printf '%s\n' "" "The first time a sketch is compiled roci builds Odin $odin_pin from its source, once, in its own folder (a few minutes; it needs the network), and never touches an Odin you may have." "roci examples copies the examples to ~/rocinante/examples, and roci run runs one." >> "$work/pkg/desc"
 
 set --

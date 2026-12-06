@@ -57,7 +57,7 @@ for p in $packages; do
   deps="$deps${deps:+,}\"$n\":{\"origin\":\"$o\",\"version\":\"$v\"}"
 done
 flatsize=$(find "$work/root" -type f -exec stat -f %z {} + | awk '{s += $1} END {print s}')
-description="A small language and framework for creative coding sketches, with the roci command to run, check and package them."
+description="A powerful and easy to learn language for pictures, animation, sound and interaction, on a GPU engine (Vulkan, Metal, Direct3D 12), with the roci command to run, check and package sketches."
 message="roci is ready: roci examples copies the examples to ~/rocinante/examples, and roci run runs one. The first time a sketch is compiled roci builds Odin $odin_pin from its source, once, in its own folder (a few minutes; it needs the network), and never touches an Odin you may have."
 cat > "$work/meta/+MANIFEST" <<JSON
 {"name":"rocinante-lang","origin":"devel/rocinante-lang","version":"$pkg_version","comment":"Run, check and package sketches written in rocinante","maintainer":"$maintainer","www":"https://rocinante-lang.org","abi":"$abi","arch":"$pkg_arch","prefix":"/usr/local","flatsize":$flatsize,"categories":["devel","graphics"],"desc":"$description","deps":{$deps},"messages":[{"message":"$message","type":"install"}]}

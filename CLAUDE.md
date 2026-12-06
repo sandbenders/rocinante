@@ -146,7 +146,7 @@ The phone scripts need SDL 3.4.22 built for the phone, which is not in the repos
 
 An open-source creative coding framework and language.
 
-- **rocinante (the language)**: a small, Logo-inspired language for sketches. The language, the framework and the project share the one name (decided 2026-10-24). No semicolons, no braces around blocks, one predictable shape. File extension `.roci`.
+- **rocinante (the language)**: a powerful and easy to learn, Logo-inspired language for pictures, animation, sound and interaction. The language, the framework and the project share the one name (decided 2026-10-24). No semicolons, no braces around blocks, one predictable shape. File extension `.roci`.
 - **The core**: an engine written in **Odin** on SDL3 and its GPU API (Vulkan, Metal, Direct3D 12). It owns windows, rendering, UI, audio, input, I/O and packaging.
 - **`roci` (the tool)**: one command-line program to run, watch, check and package sketches. Written in Odin.
 - **A public Odin API, with a C ABI,** for power users who want to write sketches or extensions in Odin (or C) directly. Same verbs, same behaviour.

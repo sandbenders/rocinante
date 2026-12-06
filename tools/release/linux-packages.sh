@@ -29,7 +29,7 @@ if [ -n "$stage_word" ]; then
 else
   deb_version="$base-1"; rpm_release="1"; arch_version="$base-1"
 fi
-description="A small language and framework for creative coding sketches, with the roci command to run, check and package them."
+description="A powerful and easy to learn language for pictures, animation, sound and interaction, on a GPU engine (Vulkan, Metal, Direct3D 12), with the roci command to run, check and package sketches."
 homepage="https://rocinante-lang.org"
 
 root=/tmp/pkgroot
@@ -61,7 +61,8 @@ Recommends: clang, binutils, zstd, squashfs-tools
 Section: devel
 Priority: optional
 Homepage: $homepage
-Description: $description
+Description: Powerful, easy to learn language for pictures, animation, sound and interaction
+ $description
  The roci command runs a sketch with live reload, checks and formats it, and packages it
  as an app. The download carries its own SDL3, SDL3_ttf, shaderc and SPIRV-Cross in
  /opt/rocinante, so it does not touch the system's. The Odin compiler a compiled sketch
@@ -78,7 +79,7 @@ Name: rocinante-lang
 Obsoletes: rocinante < 2026.1.1
 Version: $base
 Release: $rpm_release
-Summary: A small language and framework for creative coding sketches
+Summary: A powerful and easy to learn language for pictures, animation, sound and interaction, on a GPU engine (Vulkan, Metal, Direct3D 12)
 License: 0BSD
 URL: $homepage
 Packager: $maintainer
