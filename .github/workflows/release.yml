@@ -362,4 +362,4 @@ jobs:
           for file in release/*.tar.gz release/*.zip release/*.exe release/*.deb release/*.rpm release/*.pkg.tar.zst release/*.pkg release/*.tgz; do
             [ -f "$file" ] && set -- "$@" "$file"
           done
-          gh release create "$GITHUB_REF_NAME" --title "rocinante ${GITHUB_REF_NAME#v}" --generate-notes --latest "$@"
+          gh release create "$GITHUB_REF_NAME" --title "rocinante ${GITHUB_REF_NAME#v}" --notes-from-tag --latest "$@"
