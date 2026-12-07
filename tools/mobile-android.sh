@@ -138,7 +138,8 @@ done
 
 step bundle "Making the app"
 javac --release 11 -classpath "$android_jar" -d "$out/classes" $(find "$SDL_ANDROID_JAVA" "$here" -name '*.java')
-"$build_tools/d8" --lib "$android_jar" --min-api "$API_LEVEL" --output "$out/dex" $(find "$out/classes" -name '*.class')
+# the class files are named from inside their folder, since $out is in the sketch's folder and a space in its path would split a list of them
+(cd "$out/classes" && "$build_tools/d8" --lib "$android_jar" --min-api "$API_LEVEL" --output "$out/dex" $(find . -name '*.class'))
 
 if [ -n "${APP_MANIFEST:-}" ]; then
   # an app of its own: its manifest and its icons, through aapt2, which knows the adaptive icons of Android 8 and later

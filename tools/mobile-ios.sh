@@ -101,7 +101,7 @@ if [ -n "${APP_CATALOG:-}" ]; then
     --minimum-deployment-target "$MIN_IOS" --target-device iphone --app-icon AppIcon \
     --output-partial-info-plist "$out/proj/partial.plist" > "$out/actool.log" 2>&1 \
     || { tail -15 "$out/actool.log" >&2; fail "The icon and the launch colour could not be made into the app's pictures. The whole of it is in $out/actool.log."; }
-  /usr/libexec/PlistBuddy -c "Merge $out/proj/partial.plist" "$out/proj/Info.plist"
+  /usr/libexec/PlistBuddy -c "Merge '$out/proj/partial.plist'" "$out/proj/Info.plist"
 fi
 if [ -d "$sketch_folder/assets" ]; then
   cp -R "$sketch_folder/assets" "$out/proj/assets"
