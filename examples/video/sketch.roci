@@ -1,0 +1,51 @@
+// Video: `load "zoom.webm"` and `load "zoom-av1.mp4"` give pictures that play, as `load "zoom.mpg"`
+// does (see examples/movie), and every word of a movie works on them: `play`, `loop`, `pause`,
+// `rewind`, `set clip at`. rocinante plays AV1, VP9 and VP8 in WebM and MP4 files, and MPEG-1.
+// Here the same Mandelbrot zoom is a VP9 movie on the left and an AV1 one on the right. Space
+// pauses and plays both, R rewinds them, and a click on the bar puts them where it was clicked.
+// ffmpeg makes either from any video:
+//   ffmpeg -i in.mov -an -c:v libvpx-vp9 -b:v 1M out.webm
+//   ffmpeg -i in.mov -an -c:v libsvtav1 -crf 35 out.mp4
+window size 640 360 title "video"
+
+vp9 = load "zoom.webm"
+av1 = load "zoom-av1.mp4"
+loop vp9
+loop av1
+
+on key "space" [
+  if vp9.playing [
+    pause vp9
+    pause av1
+  ] else [
+    play vp9
+    play av1
+  ]
+]
+
+on key "r" [
+  rewind vp9
+  rewind av1
+]
+
+on mouse down [
+  if mouse.y > 320 [
+    set vp9 at ((mouse.x - 20) / 600 * vp9.length)
+    set av1 at ((mouse.x - 20) / 600 * av1.length)
+  ]
+]
+
+draw [
+  background 25
+  image vp9 at 20 20 width 290
+  image av1 at 330 20 width 290
+  fill white
+  text "VP9, WebM" at 20 220
+  text "AV1, MP4" at 330 220
+  fill gray
+  rect at 20 320 size 600 12
+  fill gold
+  rect at 20 320 size (600 * vp9.at / vp9.length) 12
+  fill white
+  text "{round (vp9.at * 10) / 10} / {round (vp9.length * 10) / 10} seconds" at 20 280
+]

@@ -5,6 +5,7 @@ import "../"
 import "../folder"
 import "../lang"
 import "core:os"
+import sound_files "../../vendor/sound"
 import "core:testing"
 import sdl "vendor:sdl3"
 
@@ -228,5 +229,41 @@ draw [
 	roci.step()
 	testing.expect_value(t, as_number(global_named(p, "loud")), 100)
 	testing.expect_value(t, as_number(global_named(p, "side")), 0)
+	testing.expect_value(t, len(p.errors), 0)
+}
+
+@(test)
+test_a_webm_and_an_mp4_movie_are_loaded_by_name_and_play_like_an_mpeg_one :: proc(t: ^testing.T) {
+	root := "output/tests/movies_video"
+	_ = os.remove_all(root)
+	testing.expect(t, folder.ensure_directory(concat(root, "/assets/videos")))
+	for pair in ([?][2]string{{"tests/movies/tiny-vp9.webm", "a.webm"}, {"tests/movies/tiny-av1.mp4", "b.mp4"}}) {
+		bytes, err := os.read_entire_file(pair[0], context.temp_allocator)
+		testing.expect(t, err == nil)
+		testing.expect(t, os.write_entire_file(concat(root, "/assets/videos/", pair[1]), bytes) == nil)
+	}
+	p := run_movie_folder(t, root, `
+a = load "a.webm"
+b = load "b.mp4"
+loop a
+play b
+draw [
+  image a at 0 0
+  image b at 160 0
+  where = a.at
+  gone = b.at
+  wide = a.width
+]
+`)
+	defer finish(p)
+	if !sound_files.video_available() {
+		return
+	}
+	for _ in 0 ..< 30 {
+		roci.step()
+	}
+	testing.expect_value(t, as_number(global_named(p, "wide")), 160)
+	testing.expect(t, abs(as_number(global_named(p, "where")) - 0.5) < 0.05)
+	testing.expect(t, abs(as_number(global_named(p, "gone")) - 0.5) < 0.05)
 	testing.expect_value(t, len(p.errors), 0)
 }

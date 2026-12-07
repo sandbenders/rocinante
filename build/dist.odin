@@ -28,7 +28,7 @@ DIST_FILES :: []string{
 	// what `roci package ios|android` and `roci run --compile --target` run: the phones' scripts and the scripts they call to fetch and build
 	// the libraries (SDL, Dear ImGui, libcurl, Box2D, the sound decoders, bundletool) for the phone
 	"tools/mobile-ios.sh", "tools/mobile-android.sh", "tools/mobile-sdl.sh", "tools/stamps.sh",
-	"tools/fetch-bundle-tools.sh", "tools/fetch-net.sh", "tools/fetch-opus.sh", "tools/fetch-physics.sh",
+	"tools/fetch-bundle-tools.sh", "tools/fetch-net.sh", "tools/fetch-opus.sh", "tools/fetch-video.sh", "tools/video-libs.sh", "tools/fetch-physics.sh",
 	"tools/net-libs.sh", "tools/physics-libs.sh", "tools/sound-libs.sh",
 }
 

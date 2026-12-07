@@ -44,6 +44,7 @@ foreign lib {
 	roci_mpeg_close :: proc(movie: rawptr) ---
 	roci_mpeg_advance :: proc(movie: rawptr, seconds: f64) ---
 	roci_mpeg_seek :: proc(movie: rawptr, time: f64) -> c.int ---
+	roci_video_available :: proc() -> c.int ---
 	roci_mpeg_loop :: proc(movie: rawptr, on: c.int) ---
 	roci_mpeg_time :: proc(movie: rawptr) -> f64 ---
 	roci_mpeg_ended :: proc(movie: rawptr) -> c.int ---

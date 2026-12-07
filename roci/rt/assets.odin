@@ -101,8 +101,7 @@ load_image :: proc(name: string) -> roci.Image {
 		say_once(name, fmt.tprintf("I could not read the picture `%s`.", name))
 		return 0
 	}
-	lower := strings.to_lower(path, context.temp_allocator)
-	movie := strings.has_suffix(lower, ".mpg") || strings.has_suffix(lower, ".mpeg")
+	movie := roci.is_movie_file(path)
 	id: roci.Image
 	ok: bool
 	if movie {

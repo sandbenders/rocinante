@@ -12,11 +12,11 @@
 #   docker build --pull -t rocinante-ci -f tools/ci/orion.Dockerfile .
 FROM archlinux:latest
 
-# clang links Odin's programs; unzip opens accesskit-c's release archive (tools/ui-libs.sh accesskit); gcc (with its binutils) compiles Dear ImGui, which is C++, with tools/ui-libs.sh; sdl3 is linked by the engine's tests; diffutils for
+# meson, ninja and nasm build the AV1 decoder (tools/video-libs.sh); clang links Odin's programs; unzip opens accesskit-c's release archive (tools/ui-libs.sh accesskit); gcc (with its binutils) compiles Dear ImGui, which is C++, with tools/ui-libs.sh; sdl3 is linked by the engine's tests; diffutils for
 # the format checks; openssh pushes main to the GitHub mirror; shaderc and spirv-cross translate a sketch's own shaders (the tests link
 # them); vulkan-swrast is Mesa's software Vulkan (lavapipe), which draws
 # the golden images. The package cache is emptied so the image stays small.
-RUN pacman -Syu --noconfirm clang gcc make cmake curl tar unzip git sdl3 sdl3_ttf shaderc spirv-cross diffutils openssh vulkan-swrast \
+RUN pacman -Syu --noconfirm clang gcc make cmake meson ninja nasm curl tar unzip git sdl3 sdl3_ttf shaderc spirv-cross diffutils openssh vulkan-swrast \
  && yes | pacman -Scc
 
 # The pinned Odin, in /opt/odin.

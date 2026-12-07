@@ -24,7 +24,23 @@ rocinante plays **MPEG-1** movies, files ending in `.mpg` or `.mpeg`, with their
 ffmpeg -i holiday.mp4 -c:v mpeg1video -b:v 2000k -c:a mp2 -b:a 192k holiday.mpg
 ```
 
-`roci add holiday.mpg` copies it into `assets/videos`. A bigger bit rate (`-b:v`) makes a sharper picture and a bigger file. Leave out `-c:a mp2 -b:a 192k` and put `-an` there for a movie with no sound. Other formats come later.
+`roci add holiday.mpg` copies it into `assets/videos`. A bigger bit rate (`-b:v`) makes a sharper picture and a bigger file. Leave out `-c:a mp2 -b:a 192k` and put `-an` there for a movie with no sound. 
+
+### AV1 and VP9
+
+rocinante also plays **AV1** and **VP9** (and VP8), in `.webm` and `.mp4` files, the formats web browsers and phones make and play. They load the same way and every word of this guide works on them; `examples/video` plays the same zoom as VP9 and as AV1, side by side:
+
+```roci
+clip = load "holiday.webm"
+loop clip
+```
+
+```
+ffmpeg -i holiday.mov -an -c:v libvpx-vp9 -b:v 1M holiday.webm
+ffmpeg -i holiday.mov -an -c:v libsvtav1 -crf 35 holiday.mp4
+```
+
+Only their picture is played for now: a `.webm` or `.mp4` has no sound in rocinante yet (`-an` leaves it out), so its `volume` and `pan` read 100 and 0. A movie of the older kind, H.264, the one most phones and cameras record, is not read yet: ffmpeg turns it into VP9 or AV1 as above. These two decoders are built when rocinante is, and a computer that lacks the tools for them (`meson`, `ninja` and `make`, and `nasm` on an Intel or AMD processor) builds rocinante without them, and says so; a movie of these kinds then says it cannot be read.
 
 A file that is not a movie says so, once, and the sketch carries on with a movie that draws nothing:
 
@@ -34,7 +50,7 @@ A file that is not a movie says so, once, and the sketch carries on with a movie
 1 │ clip = load "broken.mpg"
   │        ^^^^^^^^^^^^^^^^^
 
-I play MPEG-1 movies, `.mpg` files, picture and sound, and `broken.mpg` is another kind of file, or it is damaged. The movie draws nothing, and the sketch carries on. ffmpeg can make one from any video: `ffmpeg -i in.mp4 -c:v mpeg1video -c:a mp2 out.mpg`.
+I play MPEG-1 movies (`.mpg`, picture and sound) and AV1, VP9 and VP8 movies (`.webm`, `.mp4` or `.mkv`, picture only for now), and `broken.mpg` is another kind of file, or it is damaged. The movie draws nothing, and the sketch carries on. ffmpeg can make one from any video: `ffmpeg -i in.mov -c:v libvpx-vp9 -an out.webm`.
 
 Load one I can read:  clip = load "broken.mpg"
 ```

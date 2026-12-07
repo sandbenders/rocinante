@@ -15,6 +15,7 @@
 package roci
 
 import "audio"
+import "core:strings"
 import sound_files "../vendor/sound"
 import "gfx"
 
@@ -71,6 +72,18 @@ add_movie :: proc(bytes: []u8) -> (Image, bool) {
 	}
 	movies[handle] = m
 	return handle, true
+}
+
+// Whether a file is read as a movie, by what its name ends with (in any case): `.mpg` and `.mpeg` (MPEG-1),
+// `.webm`, `.mp4` and `.mkv` (AV1, VP9 and VP8 where the build has their decoders; the file says which it holds).
+is_movie_file :: proc(path: string) -> bool {
+	lower := strings.to_lower(path, context.temp_allocator)
+	for suffix in ([?]string{".mpg", ".mpeg", ".webm", ".mp4", ".mkv"}) {
+		if strings.has_suffix(lower, suffix) {
+			return true
+		}
+	}
+	return false
 }
 
 // Whether a picture is a movie.

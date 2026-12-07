@@ -31,7 +31,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Install what the build needs
-        run: brew install sdl3 sdl3_ttf shaderc spirv-cross cmake ninja
+        run: brew install sdl3 sdl3_ttf shaderc spirv-cross cmake ninja meson
       - name: Install the pinned Odin
         # from Odin's own release, its SHA-256 checked against ODIN_SHA256, which is also what the downloaded roci checks
         run: |

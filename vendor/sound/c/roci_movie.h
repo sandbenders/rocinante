@@ -7,8 +7,10 @@
 // every build of the sound decoders carries it.
 #define PL_MPEG_IMPLEMENTATION
 #include "pl_mpeg.h"
+#include "roci_video.h"
 
 typedef struct {
+	int kind; // 0, an MPEG-1 movie; roci_web has 2 here
 	plm_t *plm;
 	uint8_t *pixels; // the newest picture, width * height * 4 bytes
 	int width, height;
@@ -33,6 +35,11 @@ void *roci_mpeg_open(const void *data, size_t size, int *width, int *height, dou
 	if (data == NULL || size == 0) {
 		return NULL;
 	}
+#ifdef ROCI_VIDEO
+	if (size >= 12 && !(((const uint8_t *)data)[0] == 0 && ((const uint8_t *)data)[1] == 0 && ((const uint8_t *)data)[2] == 1)) {
+		return roci_web_open(data, size, width, height, duration, rate);
+	}
+#endif
 	uint8_t *copy = (uint8_t *)malloc(size);
 	if (copy == NULL) {
 		return NULL;
@@ -71,11 +78,32 @@ void *roci_mpeg_open(const void *data, size_t size, int *width, int *height, dou
 	return m;
 }
 
+#ifdef ROCI_VIDEO
+#define ROCI_IS_WEB(movie) (*(int *)(movie) == 2)
+#else
+#define ROCI_IS_WEB(movie) 0
+#endif
+
+// Whether this build has the AV1 and VP9 decoders (WebM and MP4 movies).
+int roci_video_available(void) {
+#ifdef ROCI_VIDEO
+	return 1;
+#else
+	return 0;
+#endif
+}
+
 void roci_mpeg_close(void *movie) {
 	roci_movie *m = (roci_movie *)movie;
 	if (m == NULL) {
 		return;
 	}
+#ifdef ROCI_VIDEO
+	if (ROCI_IS_WEB(movie)) {
+		roci_web_close((roci_web *)movie);
+		return;
+	}
+#endif
 	plm_destroy(m->plm);
 	free(m->pixels);
 	free(m);
@@ -85,6 +113,12 @@ void roci_mpeg_close(void *movie) {
 // that has reached its end and is not looping stays on its last picture.
 void roci_mpeg_advance(void *movie, double seconds) {
 	roci_movie *m = (roci_movie *)movie;
+#ifdef ROCI_VIDEO
+	if (ROCI_IS_WEB(movie)) {
+		roci_web_advance((roci_web *)movie, seconds);
+		return;
+	}
+#endif
 	plm_decode(m->plm, seconds);
 }
 
@@ -92,6 +126,11 @@ void roci_mpeg_advance(void *movie, double seconds) {
 // picture). 1 when the time was inside the movie.
 int roci_mpeg_seek(void *movie, double time) {
 	roci_movie *m = (roci_movie *)movie;
+#ifdef ROCI_VIDEO
+	if (ROCI_IS_WEB(movie)) {
+		return roci_web_seek((roci_web *)movie, time);
+	}
+#endif
 	plm_frame_t *frame = plm_seek_frame(m->plm, time, 1);
 	if (frame == NULL) {
 		return 0;
@@ -101,20 +140,45 @@ int roci_mpeg_seek(void *movie, double time) {
 }
 
 void roci_mpeg_loop(void *movie, int on) {
+#ifdef ROCI_VIDEO
+	if (ROCI_IS_WEB(movie)) {
+		((roci_web *)movie)->looping = on;
+		return;
+	}
+#endif
 	plm_set_loop(((roci_movie *)movie)->plm, on);
 }
 
 double roci_mpeg_time(void *movie) {
+#ifdef ROCI_VIDEO
+	if (ROCI_IS_WEB(movie)) {
+		return ((roci_web *)movie)->time;
+	}
+#endif
 	return plm_get_time(((roci_movie *)movie)->plm);
 }
 
 int roci_mpeg_ended(void *movie) {
+#ifdef ROCI_VIDEO
+	if (ROCI_IS_WEB(movie)) {
+		return roci_web_ended((roci_web *)movie);
+	}
+#endif
 	return plm_has_ended(((roci_movie *)movie)->plm);
 }
 
 // The newest picture when one was made since the last call (then 1, and `pixels` is where it is, valid
 // until the next advance, seek or close), otherwise 0.
 int roci_mpeg_picture(void *movie, const uint8_t **pixels) {
+#ifdef ROCI_VIDEO
+	if (ROCI_IS_WEB(movie)) {
+		roci_web *w = (roci_web *)movie;
+		*pixels = w->pixels;
+		int fresh = w->fresh;
+		w->fresh = 0;
+		return fresh;
+	}
+#endif
 	roci_movie *m = (roci_movie *)movie;
 	*pixels = m->pixels;
 	int fresh = m->fresh;

@@ -15,7 +15,7 @@ SOUND_STAMP :: ".cache/sound/" + STAMP_FILE
 // The stamp of what the decoders are made from: their C source, the scripts, and the release of Odin whose vendor folder has miniaudio's and
 // stb_vorbis's source.
 sound_sources_stamp :: proc() -> string {
-	return sources_stamp({"tools/sound-libs.sh", "tools/fetch-opus.sh", "ODIN_VERSION"}, {"vendor/sound/c"})
+	return sources_stamp({"tools/sound-libs.sh", "tools/fetch-opus.sh", "tools/video-libs.sh", "tools/fetch-video.sh", "ODIN_VERSION"}, {"vendor/sound/c"})
 }
 
 // Builds the library (`sound-libs`).

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: 0BSD
 //
-// MPEG-1 movies, read by pl_mpeg (MIT) through c/roci_movie.h: `movie_open` takes the bytes of a
-// `.mpg` file, `movie_advance` moves it on by seconds and `movie_picture` gives the newest picture as
+// MPEG-1 movies, read by pl_mpeg (MIT) through c/roci_movie.h, and AV1, VP9 and VP8 movies in WebM and MP4
+// files, read by c/roci_video.h over dav1d and libvpx: `movie_open` takes the bytes of a
+// `.mpg`, `.webm` or `.mp4` file, `movie_advance` moves it on by seconds and `movie_picture` gives the newest picture as
 // red, green, blue and alpha bytes. The sound of a movie is read by the sound decoders as any sound file is
 // (c/roci_mpeg_audio.h), so this file only has the picture.
 package sound
@@ -30,6 +31,12 @@ movie_open :: proc(data: []byte) -> (movie: Movie, ok: bool) {
 		return {}, false
 	}
 	return Movie{handle = handle, width = int(width), height = int(height), duration = duration, rate = rate}, true
+}
+
+// Whether this build can open AV1 and VP9 movies (WebM and MP4): they need dav1d and libvpx, which
+// tools/video-libs.sh builds when this computer has meson, ninja and make.
+video_available :: proc() -> bool {
+	return roci_video_available() != 0
 }
 
 // Lets go of a movie.

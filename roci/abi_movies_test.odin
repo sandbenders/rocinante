@@ -1,6 +1,7 @@
 package roci
 
 import "core:testing"
+import sound_files "../vendor/sound"
 
 @(test)
 test_c_loads_plays_and_reads_a_movie :: proc(t: ^testing.T) {
@@ -86,4 +87,24 @@ test_c_sets_and_reads_the_volume_and_pan_of_a_movies_sound :: proc(t: ^testing.T
 	// a number that is no movie reads 0, as its other fields do
 	testing.expect_value(t, abi_movie_volume(99999), 0)
 	testing.expect_value(t, abi_movie_pan(99999), 0)
+}
+
+@(test)
+test_c_loads_a_vp9_movie_from_a_webm_file :: proc(t: ^testing.T) {
+	start_headless(1)
+	defer shutdown()
+	defer abi_text_stop()
+	movie := abi_load_movie_file("tests/movies/tiny-vp9.webm")
+	if !sound_files.video_available() {
+		testing.expect_value(t, movie, 0)
+		return
+	}
+	testing.expect(t, movie != 0)
+	testing.expect_value(t, abi_image_width(movie), 160)
+	testing.expect(t, abi_movie_length(movie) > 1.9)
+	abi_movie_play(movie)
+	for _ in 0 ..< 30 {
+		step()
+	}
+	testing.expect(t, abi_movie_at(movie) > 0.45 && abi_movie_at(movie) < 0.55)
 }

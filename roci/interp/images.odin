@@ -226,9 +226,8 @@ say_picture_problem :: proc(it: ^Interp, name: string, entry: Picture_Entry, spa
 	}
 }
 
-// Whether a file is read as a movie, by what its name ends with (in any case): MPEG-1 program streams.
+// Whether a file is read as a movie, by what its name ends with (in any case): MPEG-1 program streams, and AV1, VP9 and VP8 in WebM and MP4.
 @(private)
 is_movie_file :: proc(path: string) -> bool {
-	lower := strings.to_lower(path, context.temp_allocator)
-	return strings.has_suffix(lower, ".mpg") || strings.has_suffix(lower, ".mpeg")
+	return roci.is_movie_file(path)
 }

@@ -59,8 +59,26 @@ done
 cc=${CC:-cc}
 ar=${AR:-ar}
 opus=$("$root/tools/fetch-opus.sh") || exit 1
+# the AV1 and VP9 decoders, when this computer can build them (exit 3: it lacks a tool, and says which)
+video_flags=
+video=
+status=0
+video=$("$root/tools/video-libs.sh") || status=$?
+# ROCI_REQUIRE_VIDEO (set where the decoders are known to build) makes a missing tool or a failure an error; elsewhere the
+# sound library is built without AV1 and VP9 and says so
+case $status in
+0) video_flags="-DROCI_VIDEO -I$video/include" ;;
+*)
+	video=
+	if [ -n "${ROCI_REQUIRE_VIDEO:-}" ]; then
+		echo "sound-libs: the AV1 and VP9 decoders were not built (video-libs said $status) and ROCI_REQUIRE_VIDEO is set" >&2
+		exit 1
+	fi
+	echo "sound-libs: built without the AV1 and VP9 decoders (see what video-libs said above); WebM and MP4 movies will not open" >&2
+	;;
+esac
 # hidden: the decoders are linked into roci and must not be exported by its shared library
-$cc -c -O2 -fPIC -fvisibility=hidden -I"$odin_root/vendor/miniaudio/src" -I"$odin_root/vendor/stb/src" -I"$opus/include" \
+$cc -c -O2 -fPIC -fvisibility=hidden $video_flags -I"$odin_root/vendor/miniaudio/src" -I"$odin_root/vendor/stb/src" -I"$opus/include" \
 	-o roci_sound.o "$root/vendor/sound/c/roci_sound.c"
 # libopus: the decoder's files, with alloca for its arrays
 objs=roci_sound.o
@@ -71,7 +89,22 @@ while read -r file; do
 		-I"$opus/include" -I"$opus/celt" -I"$opus/silk" -I"$opus" -o "$obj" "$opus/$file"
 	objs="$objs $obj"
 done < "$root/vendor/sound/c/opus_files.txt"
+# the two video libraries are merged in whole: dav1d's archive holds two members of one name (its 8 and 16 bit code), which
+# unpacking would overwrite, so the archives are joined by the system's own tools
 rm -f libroci_sound.a
-$ar rcs libroci_sound.a $objs
-rm -f $objs
+if [ -z "$video" ]; then
+	$ar rcs libroci_sound.a $objs
+elif [ "$(uname -s)" = Darwin ]; then
+	libtool -static -o libroci_sound.a $objs "$video/lib/libdav1d.a" "$video/lib/libvpx.a" 2>/dev/null
+else
+	{
+		echo "create libroci_sound.a"
+		for obj in $objs; do echo "addmod $obj"; done
+		echo "addlib $video/lib/libdav1d.a"
+		echo "addlib $video/lib/libvpx.a"
+		echo "save"
+		echo "end"
+	} | $ar -M
+fi
+rm -f roci_sound.o opus_*.o
 echo "sound-libs: built $cache/libroci_sound.a"
