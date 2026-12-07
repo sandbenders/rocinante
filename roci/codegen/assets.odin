@@ -255,7 +255,7 @@ asset_verbs :: proc(g: ^Gen, e: ^lang.IR, c: lang.IR_Call, args: []string) -> (t
 	// ---- sounds ----
 	case "play", "loop":
 		if c.shape == 1 { // a movie
-			return fmt.aprintf("rt.play_movie(%s, %s, %s)", args[0], "true" if name == "loop" else "false", maybe(g, c.options, "speed"), allocator = context.temp_allocator), false, true
+			return fmt.aprintf("rt.play_movie(%s, %s, %s, %s, %s)", args[0], "true" if name == "loop" else "false", maybe(g, c.options, "speed"), maybe(g, c.options, "volume"), maybe(g, c.options, "pan"), allocator = context.temp_allocator), false, true
 		}
 		if c.shape != 0 {
 			return "", false, false

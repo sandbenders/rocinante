@@ -308,7 +308,7 @@ emit_set :: proc(g: ^Gen, e: ^lang.IR, c: lang.IR_Call) {
 			line(g, "roci.set_envelope(%s, %s, %s, %s, %s)", target, maybe(g, c.options, "attack"), maybe(g, c.options, "decay"), maybe(g, c.options, "sustain"), maybe(g, c.options, "release"))
 		}
 	case 2: // a movie
-		line(g, "roci.movie_set(%s, at = %s, speed = %s, looping = %s)", target, maybe(g, c.options, "at"), maybe(g, c.options, "speed"), maybe(g, c.options, "loop"))
+		line(g, "roci.movie_set(%s, at = %s, speed = %s, looping = %s, volume = %s, pan = %s)", target, maybe(g, c.options, "at"), maybe(g, c.options, "speed"), maybe(g, c.options, "loop"), maybe(g, c.options, "volume"), maybe(g, c.options, "pan"))
 	}
 }
 

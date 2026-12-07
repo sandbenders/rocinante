@@ -1,9 +1,11 @@
 // Movies: `load "zoom.mpg"` gives a picture that changes as the movie plays, so it goes wherever a
 // picture goes: `image` draws it, `fill` paints a shape with it. `play`, `loop`, `pause` and `rewind`
 // move it, `set zoom at 2 speed 0.5` puts it somewhere or slows it down, and `zoom.at`, `zoom.length`
-// and `zoom.playing` say where it is. Space pauses and plays, R rewinds, and a click puts the movie
-// where the bar was clicked. rocinante plays MPEG-1 files (.mpg), and only the picture, for now;
-// ffmpeg turns any video into one: `ffmpeg -i in.mp4 -an -c:v mpeg1video out.mpg`.
+// and `zoom.playing` say where it is. A movie that has a soundtrack plays it too, kept with the
+// picture: `set zoom volume 50 pan -30` makes it softer and moves it to the left, and `zoom.volume`
+// says how loud it is. Space pauses and plays, R rewinds, the up and down keys change the volume,
+// and a click puts the movie where the bar was clicked. rocinante plays MPEG-1 files (.mpg), picture
+// and sound; ffmpeg turns any video into one: `ffmpeg -i in.mp4 -c:v mpeg1video -c:a mp2 out.mpg`.
 window size 640 360 title "movie"
 
 zoom = load "zoom.mpg"
@@ -14,6 +16,9 @@ on key "space" [
 ]
 
 on key "r" [ rewind zoom ]
+
+on key "up" [ set zoom volume (min 100 (zoom.volume + 10)) ]
+on key "down" [ set zoom volume (max 0 (zoom.volume - 10)) ]
 
 on mouse down [
   if mouse.y > 320 [ set zoom at ((mouse.x - 20) / 600 * zoom.length) ]
@@ -34,5 +39,5 @@ draw [
   fill white
   seen = round (zoom.at * 10) / 10
   total = round (zoom.length * 10) / 10
-  text (seen + " of " + total + " seconds") at 20 270 size 14
+  text (seen + " of " + total + " seconds, volume " + round zoom.volume) at 20 270 size 14
 ]

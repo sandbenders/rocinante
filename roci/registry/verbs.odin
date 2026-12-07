@@ -463,7 +463,7 @@ VERBS := []Verb{
 	{"play", {
 		{{{"sound", .Sound}}, SOUND_OPTIONS, .None},
 		{{{"movie", .Image}}, MOVIE_OPTIONS, .None},
-	}, "Plays a sound once, from where it is, or from its start when it had come to its end: `play click`. `volume` is 0 to 100, `pan` -100 (left) to 100 (right) and `speed` 1 as recorded. A movie plays the same way, `play clip speed 2`."},
+	}, "Plays a sound once, from where it is, or from its start when it had come to its end: `play click`. `volume` is 0 to 100, `pan` -100 (left) to 100 (right) and `speed` 1 as recorded. A movie plays the same way, with its sound when it has one: `play clip speed 2`, `play clip volume 50`."},
 	{"loop", {
 		{{{"sound", .Sound}}, SOUND_OPTIONS, .None},
 		{{{"movie", .Image}}, MOVIE_OPTIONS, .None},
@@ -576,14 +576,20 @@ SOUNDFONT_OPTIONS := []Option{
 	{"release", {.Number}, false},
 }
 
-// What `play` and `loop` take after a movie: how fast it plays, 1 as filmed.
+// What `play` and `loop` take after a movie: how fast it plays, 1 as filmed, and, for a movie that has
+// sound, how loud (0 to 100) and where (-100 left to 100 right).
 MOVIE_OPTIONS := []Option{
+	{"volume", {.Number}, false},
+	{"pan", {.Number}, false},
 	{"speed", {.Number}, false},
 }
 
-// What `set` changes of a movie: where it is (seconds), how fast it plays and whether it loops.
+// What `set` changes of a movie: where it is (seconds), how loud and where its sound is, how fast it
+// plays and whether it loops.
 MOVIE_SET_OPTIONS := []Option{
 	{"at", {.Number}, false},
+	{"volume", {.Number}, false},
+	{"pan", {.Number}, false},
 	{"speed", {.Number}, false},
 	{"loop", {.Boolean}, false},
 }

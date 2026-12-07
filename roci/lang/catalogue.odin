@@ -626,7 +626,7 @@ CATALOGUE := [Message_Id]Entry{
 		"I read PNG, JPEG, BMP, TGA and QOI pictures. `{a}` is another kind of file, or it is damaged. The picture draws nothing, and the sketch carries on.",
 		"Load one I can read:", "{d}"},
 	.Movie_Unreadable = {.Error, "`{a}` is not a movie I can read",
-		"I play MPEG-1 movies, `.mpg` files, and `{a}` is another kind of file, or it is damaged. Only the picture is played for now, not the sound. The movie draws nothing, and the sketch carries on. ffmpeg can make one from any video: `ffmpeg -i in.mp4 -an -c:v mpeg1video out.mpg`.",
+		"I play MPEG-1 movies, `.mpg` files, picture and sound, and `{a}` is another kind of file, or it is damaged. The movie draws nothing, and the sketch carries on. ffmpeg can make one from any video: `ffmpeg -i in.mp4 -c:v mpeg1video -c:a mp2 out.mpg`.",
 		"Load one I can read:", "{d}"},
 	.Sound_Missing = {.Error, "I could not load a sound called `{a}`",
 		"{b} The sound plays nothing, and the sketch carries on.",

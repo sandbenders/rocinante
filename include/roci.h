@@ -746,7 +746,7 @@ void roci_down(double degrees);
 /* Rolls the turtle in space about the way it faces, its top going to the right, in degrees. It needs `turtle space` first. */
 void roci_roll(double degrees);
 
-/* Plays a sound once, from where it is, or from its start when it had come to its end: `play click`. `volume` is 0 to 100, `pan` -100 (left) to 100 (right) and `speed` 1 as recorded. A movie plays the same way, `play clip speed 2`. */
+/* Plays a sound once, from where it is, or from its start when it had come to its end: `play click`. `volume` is 0 to 100, `pan` -100 (left) to 100 (right) and `speed` 1 as recorded. A movie plays the same way, with its sound when it has one: `play clip speed 2`, `play clip volume 50`. */
 void roci_play(roci_sound_id sound);
 
 /* Plays a sound over and over, from where it is: `loop rain volume 40`. `set rain loop false` lets it finish. A movie loops the same way: `loop clip`. */
@@ -758,7 +758,7 @@ void roci_pause(roci_sound_id sound);
 /* Puts a sound or a movie back to its start, or some seconds back: `rewind rain by 10`. One that plays goes on playing. */
 void roci_rewind(roci_sound_id sound);
 
-/* Plays a sound once, from where it is, or from its start when it had come to its end: `play click`. `volume` is 0 to 100, `pan` -100 (left) to 100 (right) and `speed` 1 as recorded. A movie plays the same way, `play clip speed 2`. */
+/* Plays a sound once, from where it is, or from its start when it had come to its end: `play click`. `volume` is 0 to 100, `pan` -100 (left) to 100 (right) and `speed` 1 as recorded. A movie plays the same way, with its sound when it has one: `play clip speed 2`, `play clip volume 50`. */
 void roci_movie_play(roci_image_id movie);
 
 /* Plays a sound over and over, from where it is: `loop rain volume 40`. `set rain loop false` lets it finish. A movie loops the same way: `loop clip`. */
@@ -1102,6 +1102,18 @@ void roci_movie_set_at(roci_image_id movie, double seconds);
 
 /* How fast a movie plays, 1 as filmed; 0 or less holds the picture without pausing. */
 void roci_movie_set_speed(roci_image_id movie, double speed);
+
+/* How loud the sound of a movie is, 0 to 100; a movie with no sound takes it and says nothing changed. */
+void roci_movie_set_volume(roci_image_id movie, double volume);
+
+/* Where the sound of a movie is heard, -100 (left) to 100 (right). */
+void roci_movie_set_pan(roci_image_id movie, double pan);
+
+/* How loud the sound of a movie is, 0 to 100; 100 for a movie that has none, 0 for a number that is no movie. */
+double roci_movie_volume(roci_image_id movie);
+
+/* Where the sound of a movie is heard, -100 (left) to 100 (right); 0 for a movie that has none. */
+double roci_movie_pan(roci_image_id movie);
 
 /* Whether a movie starts again at its end (1) or stops there (0). */
 void roci_movie_set_loop(roci_image_id movie, int loop);

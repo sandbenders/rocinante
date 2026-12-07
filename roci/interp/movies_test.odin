@@ -10,10 +10,15 @@ import sdl "vendor:sdl3"
 
 // Makes a sketch folder with `clip.mpg` in `assets/videos`, writes the sketch into it and runs it.
 run_movie_sketch :: proc(t: ^testing.T, folder_name, text: string) -> ^Interp {
+	return run_movie_sketch_of(t, folder_name, "tests/movies/tiny.mpg", text)
+}
+
+// The same with the movie file the test names.
+run_movie_sketch_of :: proc(t: ^testing.T, folder_name, movie_file, text: string) -> ^Interp {
 	root := concat("output/tests/", folder_name)
 	_ = os.remove_all(root)
 	testing.expect(t, folder.ensure_directory(concat(root, "/assets/videos")))
-	bytes, err := os.read_entire_file("tests/movies/tiny.mpg", context.temp_allocator)
+	bytes, err := os.read_entire_file(movie_file, context.temp_allocator)
 	testing.expect(t, err == nil)
 	testing.expect(t, os.write_entire_file(concat(root, "/assets/videos/clip.mpg"), bytes) == nil)
 	return run_movie_folder(t, root, text)
@@ -171,4 +176,57 @@ play junk
 `)
 	defer finish(q)
 	testing.expect_value(t, len(q.errors), 1)
+}
+
+@(test)
+test_a_movie_with_sound_takes_volume_and_pan_from_play_and_set_and_a_silent_one_says_100 :: proc(t: ^testing.T) {
+	p := run_movie_sketch_of(t, "movies_sound", "tests/movies/tiny-sound.mpg", `
+clip = load "clip.mpg"
+draw [
+  image clip at 0 0
+  loud = clip.volume
+  side = clip.pan
+  going = clip.playing
+]
+on key "a" [ play clip volume 40 pan -20 ]
+on key "b" [ set clip volume 70 pan 50 ]
+on key "c" [ loop clip volume 10 ]
+`)
+	defer finish(p)
+	w := first_window()
+	press :: proc(w: roci.Window, code: sdl.Scancode) {
+		roci.step({key_event(w, code)})
+		roci.step({key_event(w, code, false)})
+	}
+	roci.step()
+	testing.expect_value(t, as_number(global_named(p, "loud")), 100)
+	testing.expect_value(t, as_number(global_named(p, "side")), 0)
+	press(w, .A)
+	testing.expect_value(t, as_bool(global_named(p, "going")), true)
+	testing.expect(t, abs(as_number(global_named(p, "loud")) - 40) < 0.001)
+	testing.expect(t, abs(as_number(global_named(p, "side")) - -20) < 0.001)
+	press(w, .B)
+	testing.expect(t, abs(as_number(global_named(p, "loud")) - 70) < 0.001)
+	testing.expect(t, abs(as_number(global_named(p, "side")) - 50) < 0.001)
+	press(w, .C)
+	testing.expect(t, abs(as_number(global_named(p, "loud")) - 10) < 0.001)
+	testing.expect_value(t, len(p.errors), 0)
+}
+
+@(test)
+test_a_silent_movie_reads_volume_100_and_pan_0_and_takes_the_words_without_complaint :: proc(t: ^testing.T) {
+	p := run_movie_sketch(t, "movies_silent", `
+clip = load "clip.mpg"
+play clip volume 20 pan 30
+draw [
+  image clip at 0 0
+  loud = clip.volume
+  side = clip.pan
+]
+`)
+	defer finish(p)
+	roci.step()
+	testing.expect_value(t, as_number(global_named(p, "loud")), 100)
+	testing.expect_value(t, as_number(global_named(p, "side")), 0)
+	testing.expect_value(t, len(p.errors), 0)
 }

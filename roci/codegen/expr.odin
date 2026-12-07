@@ -207,7 +207,7 @@ field :: proc(g: ^Gen, e: ^lang.IR, k: lang.IR_Field) -> string {
 		case "height": return fmt.aprintf("roci.image_size(%s).y", expr(g, k.base), allocator = context.temp_allocator)
 		case "playing": return fmt.aprintf("roci.movie_state(%s).playing", expr(g, k.base), allocator = context.temp_allocator)
 		case "loop":    return fmt.aprintf("roci.movie_state(%s).looping", expr(g, k.base), allocator = context.temp_allocator)
-		case "at", "length", "speed":
+		case "at", "length", "speed", "volume", "pan":
 			return fmt.aprintf("roci.movie_state(%s).%s", expr(g, k.base), k.name, allocator = context.temp_allocator)
 		}
 		refuse(g, e.span, fmt.tprintf("`.%s` of a picture", k.name))

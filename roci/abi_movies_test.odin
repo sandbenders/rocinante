@@ -59,3 +59,31 @@ test_c_refuses_what_is_no_movie :: proc(t: ^testing.T) {
 	testing.expect_value(t, abi_movie_at(77), 0)
 	testing.expect_value(t, abi_movie_length(77), 0)
 }
+
+@(test)
+test_c_sets_and_reads_the_volume_and_pan_of_a_movies_sound :: proc(t: ^testing.T) {
+	start_headless(1)
+	defer shutdown()
+	defer abi_text_stop()
+	movie := abi_load_movie_file("tests/movies/tiny-sound.mpg")
+	testing.expect(t, movie != 0)
+	testing.expect_value(t, abi_movie_volume(movie), 100)
+	testing.expect_value(t, abi_movie_pan(movie), 0)
+	abi_movie_set_volume(movie, 35)
+	abi_movie_set_pan(movie, -60)
+	testing.expect(t, abs(abi_movie_volume(movie) - 35) < 0.001)
+	testing.expect(t, abs(abi_movie_pan(movie) - -60) < 0.001)
+	abi_movie_play(movie)
+	for _ in 0 ..< 30 {
+		step()
+	}
+	testing.expect(t, abi_movie_at(movie) > 0.45 && abi_movie_at(movie) < 0.55)
+	// a movie with no sound reads 100 and 0 whatever is set
+	silent := abi_load_movie_file("tests/movies/tiny.mpg")
+	abi_movie_set_volume(silent, 10)
+	testing.expect_value(t, abi_movie_volume(silent), 100)
+	testing.expect_value(t, abi_movie_pan(silent), 0)
+	// a number that is no movie reads 0, as its other fields do
+	testing.expect_value(t, abi_movie_volume(99999), 0)
+	testing.expect_value(t, abi_movie_pan(99999), 0)
+}

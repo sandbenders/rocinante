@@ -316,11 +316,9 @@ new_window :: proc(width, height: int, at: Maybe([2]int), hidden: bool, title: M
 	return w
 }
 
-// `play clip speed 2` and `loop clip`: a movie, with its speed when one was written.
-play_movie :: proc(movie: roci.Image, looping: bool, speed: Maybe(f64)) {
-	if v, ok := speed.?; ok {
-		roci.movie_set(movie, speed = v)
-	}
+// `play clip speed 2` and `loop clip`: a movie, with its speed, volume and pan when they were written.
+play_movie :: proc(movie: roci.Image, looping: bool, speed: Maybe(f64), volume: Maybe(f64) = nil, pan: Maybe(f64) = nil) {
+	roci.movie_set(movie, speed = speed, volume = volume, pan = pan)
 	if looping {
 		roci.movie_loop(movie)
 	} else {

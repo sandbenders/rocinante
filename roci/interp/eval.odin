@@ -332,6 +332,8 @@ read_field :: proc(it: ^Interp, base: Value, name: string, at := lang.Span{}) ->
 		case "at":      return roci.movie_state(picture).at
 		case "length":  return roci.movie_state(picture).length
 		case "speed":   return roci.movie_state(picture).speed
+		case "volume":  return roci.movie_state(picture).volume
+		case "pan":     return roci.movie_state(picture).pan
 		}
 		return nil
 	}

@@ -18,13 +18,13 @@ A loaded movie waits on its first picture until it is told to play.
 
 ## Which files
 
-rocinante plays **MPEG-1** movies, files ending in `.mpg` or `.mpeg`, and only their picture: a movie has no sound yet. If you have a video in another format, ffmpeg turns it into one:
+rocinante plays **MPEG-1** movies, files ending in `.mpg` or `.mpeg`, with their sound (MPEG audio, the kind ffmpeg calls `mp2`). If you have a video in another format, ffmpeg turns it into one:
 
 ```
-ffmpeg -i holiday.mp4 -an -c:v mpeg1video -b:v 2000k holiday.mpg
+ffmpeg -i holiday.mp4 -c:v mpeg1video -b:v 2000k -c:a mp2 -b:a 192k holiday.mpg
 ```
 
-`roci add holiday.mpg` copies it into `assets/videos`. A bigger bit rate (`-b:v`) makes a sharper picture and a bigger file. Other formats, and the sound, come later.
+`roci add holiday.mpg` copies it into `assets/videos`. A bigger bit rate (`-b:v`) makes a sharper picture and a bigger file. Leave out `-c:a mp2 -b:a 192k` and put `-an` there for a movie with no sound. Other formats come later.
 
 A file that is not a movie says so, once, and the sketch carries on with a movie that draws nothing:
 
@@ -34,7 +34,7 @@ A file that is not a movie says so, once, and the sketch carries on with a movie
 1 │ clip = load "broken.mpg"
   │        ^^^^^^^^^^^^^^^^^
 
-I play MPEG-1 movies, `.mpg` files, and `broken.mpg` is another kind of file, or it is damaged. Only the picture is played for now, not the sound. The movie draws nothing, and the sketch carries on. ffmpeg can make one from any video: `ffmpeg -i in.mp4 -an -c:v mpeg1video out.mpg`.
+I play MPEG-1 movies, `.mpg` files, picture and sound, and `broken.mpg` is another kind of file, or it is damaged. The movie draws nothing, and the sketch carries on. ffmpeg can make one from any video: `ffmpeg -i in.mp4 -c:v mpeg1video -c:a mp2 out.mpg`.
 
 Load one I can read:  clip = load "broken.mpg"
 ```
@@ -52,7 +52,22 @@ The verbs are the ones sounds have:
 
 `play clip speed 0.5` and `loop clip speed 2` take the speed too.
 
-A movie reads `clip.playing`, `clip.at` (seconds from its start), `clip.length`, `clip.speed`, `clip.loop`, and `clip.width` and `clip.height` like any picture. These can be read and not changed: `set` and the verbs above are how a movie is moved.
+## The sound
+
+A movie that has a sound plays it with the picture, and the verbs above move both: `pause` holds the sound, `rewind` and `forward` and `set clip at` move it, `loop` loops it. The picture follows the sound's clock, as players do, so the two stay together, and if the sound has to wait for a moment the picture waits with it. A movie that has no sound moves by the time each frame took.
+
+`volume` (0 to 100) and `pan` (-100 left, 100 right) are the words sounds have:
+
+```roci
+clip = load "holiday.mpg"
+play clip volume 60
+on key "m" [ set clip volume 0 ]
+on key "l" [ set clip pan -100 ]
+```
+
+`clip.volume` and `clip.pan` read them. A movie that has no sound reads 100 and 0 and takes the words without complaint, so a sketch does not have to know which kind it was given. `speed` changes the pitch of the sound with the speed, as it does for a sound file.
+
+A movie reads `clip.playing`, `clip.at` (seconds from its start), `clip.length`, `clip.speed`, `clip.loop`, `clip.volume`, `clip.pan`, and `clip.width` and `clip.height` like any picture. These can be read and not changed: `set` and the verbs above are how a movie is moved.
 
 ```roci
 clip = load "zoom.mpg"
@@ -70,6 +85,6 @@ draw [
 
 ## How it keeps time
 
-A movie moves on by the time each frame took, so it plays at the right speed whatever the frame rate is. A headless run (`roci run --frames`, `roci test`) takes a sixtieth of a second a frame (or one frame at the rate the sketch asked for with `fps`), so a picture of a movie is the same on every computer. A movie nobody draws is still decoded while it plays, and costs nothing else.
+A movie with no sound moves on by the time each frame took, so it plays at the right speed whatever the frame rate is; one with a sound follows it, which comes to the same. A headless run (`roci run --frames`, `roci test`) takes a sixtieth of a second a frame (or one frame at the rate the sketch asked for with `fps`), so a picture of a movie is the same on every computer. A movie nobody draws is still decoded while it plays, and costs nothing else.
 
 A movie value is the movie itself, not one of its pictures: `still = clip` is the movie too, and draws what the movie shows when `still` is drawn. A picture that must stay as it was is made with one of the picture verbs (`crop still at 0 0 size 160 96` keeps a copy as it is now, for example).

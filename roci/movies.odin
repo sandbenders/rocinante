@@ -7,9 +7,14 @@
 // number itself for anything that is not a movie. The decoding is vendor/sound's (MPEG-1, pl_mpeg);
 // the movie moves on by the time a frame took (`movies_step`, once a frame, as sounds do) and the
 // picture of a frame is made the first time it is asked for, so a movie nobody shows costs only
-// its decoding. Only the picture is played: a movie has no sound yet.
+// its decoding. A movie that has sound also has a sound of the mixer's, made from the same bytes
+// (`add_sound` reads an MPEG program stream's audio), which `play`, `loop`, `pause`, `rewind`,
+// `forward` and `set` move together with the picture; the picture then follows the sound's clock,
+// as players do, so the two cannot drift, a stalled sound holds the picture and a movie that
+// has no sound moves by the time a frame took, as before.
 package roci
 
+import "audio"
 import sound_files "../vendor/sound"
 import "gfx"
 
@@ -20,6 +25,8 @@ Movie_State :: struct {
 	at:      f64, // seconds
 	length:  f64, // seconds
 	speed:   f64,
+	volume:  f64, // 0 to 100: 100 for a movie that has no sound
+	pan:     f64, // -100 to 100
 }
 
 @(private)
@@ -30,6 +37,8 @@ Playing_Movie :: struct {
 	playing: bool,
 	looping: bool,
 	speed:   f64,
+	sound:       Sound, // the movie's sound in the mixer, 0 when it has none
+	sound_epoch: int,   // which set of sounds `sound` belongs to (`sound_epoch`)
 }
 
 @(thread_local) @(private) movies: map[Image]^Playing_Movie
@@ -54,6 +63,12 @@ add_movie :: proc(bytes: []u8) -> (Image, bool) {
 	}
 	m := new(Playing_Movie)
 	m^ = Playing_Movie{file = file, current = handle, speed = 1}
+	// the sound of the movie, when it has some: the picture follows its clock, so it does not loop by itself
+	if sound, has := add_sound(bytes); has {
+		m.sound = sound
+		m.sound_epoch = sounds_epoch
+		sound_files.movie_set_loop(m.file, false)
+	}
 	movies[handle] = m
 	return handle, true
 }
@@ -99,7 +114,13 @@ movie_state :: proc(picture: Image) -> Movie_State {
 	if m == nil {
 		return {}
 	}
-	return {playing = m.playing, looping = m.looping, at = sound_files.movie_time(m.file), length = m.file.duration, speed = m.speed}
+	state := Movie_State{playing = m.playing, looping = m.looping, at = sound_files.movie_time(m.file), length = m.file.duration, speed = m.speed, volume = 100}
+	if movie_has_sound(m) {
+		heard := sound_state(m.sound)
+		state.volume = heard.volume
+		state.pan = heard.pan
+	}
+	return state
 }
 
 // Starts a movie, from where it is, or from its start when it had come to its end.
@@ -109,6 +130,7 @@ movie_play :: proc(picture: Image) {
 			movie_to(m, 0)
 		}
 		m.playing = true
+		movie_sound_start(m)
 	}
 }
 
@@ -116,8 +138,9 @@ movie_play :: proc(picture: Image) {
 movie_loop :: proc(picture: Image) {
 	if m := movie_of(picture); m != nil {
 		m.looping = true
-		sound_files.movie_set_loop(m.file, true)
+		sound_files.movie_set_loop(m.file, !movie_has_sound(m))
 		m.playing = true
+		movie_sound_start(m)
 	}
 }
 
@@ -125,6 +148,9 @@ movie_loop :: proc(picture: Image) {
 movie_pause :: proc(picture: Image) {
 	if m := movie_of(picture); m != nil {
 		m.playing = false
+		if movie_has_sound(m) {
+			pause(m.sound)
+		}
 	}
 }
 
@@ -145,7 +171,7 @@ movie_forward :: proc(picture: Image, by: f64) {
 
 // Changes a movie: where it is (`at`, seconds), how fast it plays (`speed`, 1 is as filmed, 0 stops
 // the picture without pausing) and whether it loops.
-movie_set :: proc(picture: Image, at: Maybe(f64) = nil, speed: Maybe(f64) = nil, looping: Maybe(bool) = nil) {
+movie_set :: proc(picture: Image, at: Maybe(f64) = nil, speed: Maybe(f64) = nil, looping: Maybe(bool) = nil, volume: Maybe(f64) = nil, pan: Maybe(f64) = nil) {
 	m := movie_of(picture)
 	if m == nil {
 		return
@@ -158,7 +184,10 @@ movie_set :: proc(picture: Image, at: Maybe(f64) = nil, speed: Maybe(f64) = nil,
 	}
 	if v, ok := looping.?; ok {
 		m.looping = v
-		sound_files.movie_set_loop(m.file, v)
+		sound_files.movie_set_loop(m.file, v && !movie_has_sound(m))
+	}
+	if movie_has_sound(m) {
+		set_sound(m.sound, volume = volume, pan = pan, speed = m.speed if speed != nil else nil, looping = looping)
 	}
 }
 
@@ -168,10 +197,17 @@ movies_step :: proc(seconds: f64) {
 		if !m.playing {
 			continue
 		}
-		sound_files.movie_advance(m.file, seconds * m.speed)
-		m.moved = true
+		if movie_has_sound(m) {
+			movie_follow_sound(m)
+		} else {
+			sound_files.movie_advance(m.file, seconds * m.speed)
+			m.moved = true
+		}
 		if !m.looping && sound_files.movie_ended(m.file) {
 			m.playing = false
+			if movie_has_sound(m) {
+				pause(m.sound)
+			}
 		}
 	}
 }
@@ -196,6 +232,50 @@ movie_of :: proc(picture: Image) -> ^Playing_Movie {
 movie_to :: proc(m: ^Playing_Movie, time: f64) {
 	sound_files.movie_seek(m.file, time)
 	m.moved = true
+	if movie_has_sound(m) {
+		set_sound(m.sound, at = sound_files.movie_time(m.file))
+	}
+}
+
+// Whether the movie has a sound that is still there (a restart lets every sound go).
+@(private)
+movie_has_sound :: proc(m: ^Playing_Movie) -> bool {
+	return m.sound != 0 && m.sound_epoch == sounds_epoch && audio.has_sound(the_mixer(), m.sound)
+}
+
+// Starts the sound of a movie from where the movie is, looping when the movie does.
+@(private)
+movie_sound_start :: proc(m: ^Playing_Movie) {
+	if !movie_has_sound(m) {
+		return
+	}
+	set_sound(m.sound, speed = m.speed)
+	if m.looping {
+		loop(m.sound)
+	} else {
+		play(m.sound)
+	}
+}
+
+// Puts the picture where the sound is: on by what the sound has gone ahead of it, or, when the sound
+// is behind it (it wrapped round, or was moved), at the sound's place.
+@(private)
+movie_follow_sound :: proc(m: ^Playing_Movie) {
+	heard := sound_state(m.sound)
+	here := sound_files.movie_time(m.file)
+	ahead := heard.at - here
+	if ahead < -0.1 {
+		sound_files.movie_seek(m.file, heard.at)
+		m.moved = true
+	} else if ahead > 0 {
+		sound_files.movie_advance(m.file, ahead)
+		m.moved = true
+	}
+	// a sound that has ended where the picture has not (the two lengths differ a little) takes the picture to its end
+	if !heard.playing && !m.looping && heard.at >= heard.length - 0.001 {
+		sound_files.movie_advance(m.file, m.file.duration - sound_files.movie_time(m.file) + 1)
+		m.moved = true
+	}
 }
 
 // A restart lets go of every picture, and so of the numbers movies are known by.

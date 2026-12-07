@@ -1329,10 +1329,10 @@ check_field :: proc(c: ^Checker, base: ^IR, part: string, span: Span) -> ^IR {
 		if part == "playing" || part == "loop" {
 			return new_ir(c, base.span, T_BOOLEAN, IR_Field{base = base, name = part})
 		}
-		if part == "at" || part == "length" || part == "speed" {
+		if part == "at" || part == "length" || part == "speed" || part == "volume" || part == "pan" {
 			return new_ir(c, base.span, T_NUMBER, IR_Field{base = base, name = part})
 		}
-		note(c, .Bad_Field, span, part, "a picture", "A picture has a width and a height, and a movie also `playing`, `at`, `length`, `speed` and `loop`.", fix(c, span, "width"))
+		note(c, .Bad_Field, span, part, "a picture", "A picture has a width and a height, and a movie also `playing`, `at`, `length`, `speed`, `volume`, `pan` and `loop`.", fix(c, span, "width"))
 		return error_ir(c, base.span)
 	case .Record:
 		if field, found := shape_field(c.types, item.a, part); found {

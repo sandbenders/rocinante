@@ -837,9 +837,17 @@ call_builtin :: proc(it: ^Interp, e: ^lang.IR, call: lang.IR_Call) -> Value {
 	case .Play, .Loop:
 		if call.shape == 1 {
 			movie := movie_handle(a[0])
+			speed, volume, pan: Maybe(f64)
 			if v, ok := option_value(it, call.options, "speed"); ok {
-				roci.movie_set(movie, speed = as_number(v))
+				speed = as_number(v)
 			}
+			if v, ok := option_value(it, call.options, "volume"); ok {
+				volume = as_number(v)
+			}
+			if v, ok := option_value(it, call.options, "pan"); ok {
+				pan = as_number(v)
+			}
+			roci.movie_set(movie, speed = speed, volume = volume, pan = pan)
 			if code == .Play {
 				roci.movie_play(movie)
 			} else {

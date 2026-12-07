@@ -590,7 +590,7 @@ movie_handle :: proc(v: Value) -> roci.Image {
 // `set clip at 10 speed 2 loop true`.
 @(private)
 set_movie :: proc(it: ^Interp, target: Value, options: []lang.IR_Option) {
-	at, speed: Maybe(f64)
+	at, speed, volume, pan: Maybe(f64)
 	looping: Maybe(bool)
 	for o in options {
 		if len(o.args) == 0 {
@@ -598,10 +598,12 @@ set_movie :: proc(it: ^Interp, target: Value, options: []lang.IR_Option) {
 		}
 		v := eval(it, o.args[0])
 		switch o.word {
-		case "at":    at = as_number(v)
-		case "speed": speed = as_number(v)
-		case "loop":  looping = as_bool(v)
+		case "at":     at = as_number(v)
+		case "speed":  speed = as_number(v)
+		case "volume": volume = as_number(v)
+		case "pan":    pan = as_number(v)
+		case "loop":   looping = as_bool(v)
 		}
 	}
-	roci.movie_set(movie_handle(target), at, speed, looping)
+	roci.movie_set(movie_handle(target), at, speed, looping, volume, pan)
 }

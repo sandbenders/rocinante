@@ -146,7 +146,7 @@ ABI_LANGUAGE := [?]Abi_Language{
 	{"tab", "roci_tab_begin roci_tab_end", ""},
 	{"menu", "roci_menu_begin roci_menu_end", ""},
 	{"list", "roci_list", ""},
-	{"set", "roci_set_title roci_set_size roci_set_position roci_set_window_flag roci_set_cursor roci_set_parent roci_movie_set_at roci_movie_set_speed roci_movie_set_loop roci_set_sound_at roci_set_sound_volume roci_set_sound_pan roci_set_sound_speed roci_set_sound_loop roci_set_sound_pitch roci_set_sound_wheels roci_play_note", ""},
+	{"set", "roci_set_title roci_set_size roci_set_position roci_set_window_flag roci_set_cursor roci_set_parent roci_movie_set_at roci_movie_set_speed roci_movie_set_loop roci_movie_set_volume roci_movie_set_pan roci_set_sound_at roci_set_sound_volume roci_set_sound_pan roci_set_sound_speed roci_set_sound_loop roci_set_sound_pitch roci_set_sound_wheels roci_play_note", ""},
 	{"osc send", "roci_osc_send roci_osc_send_bundle", ""},
 	{"udp send", "roci_udp_send roci_udp_listen", ""},
 	{"serial open", "roci_serial_open", ""},

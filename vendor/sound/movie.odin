@@ -2,7 +2,8 @@
 //
 // MPEG-1 movies, read by pl_mpeg (MIT) through c/roci_movie.h: `movie_open` takes the bytes of a
 // `.mpg` file, `movie_advance` moves it on by seconds and `movie_picture` gives the newest picture as
-// red, green, blue and alpha bytes. The sound of a movie is not decoded.
+// red, green, blue and alpha bytes. The sound of a movie is read by the sound decoders as any sound file is
+// (c/roci_mpeg_audio.h), so this file only has the picture.
 package sound
 
 import "core:c"
