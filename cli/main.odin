@@ -27,9 +27,7 @@ COMMANDS :: `rocinante, a powerful and expressive language for sketches.
   roci examples         copy the examples into your home folder
   roci doctor           say which targets this computer can build and which tools it lacks
   roci package <target> make the sketch an app to distribute
-  roci vault show       look into what a sketch keeps in its vault, or change it
-
-More commands arrive as the language does.`
+  roci vault show       look into what a sketch keeps in its vault, or change it`
 
 main :: proc() {
 	term.setup()
@@ -112,7 +110,11 @@ version_line :: proc(coloured: bool) -> string {
 	if !coloured {
 		return fmt.tprintf("rocinante version %s", version_text())
 	}
-	return fmt.tprintf("%s %s", term.out("rocinante", .Bold), term.out(fmt.tprintf("version %s", version_text()), .Dim))
+	return fmt.tprintf(
+		"%s %s",
+		term.out("rocinante", .Bold),
+		term.out(fmt.tprintf("version %s", version_text()), .Dim),
+	)
 }
 
 // Whether the line goes first: not before output that another program reads (`--errors json`).
