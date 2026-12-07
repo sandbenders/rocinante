@@ -573,10 +573,24 @@ openbsd_llvm_config :: proc() -> string {
 // Where the phones' builds (SDL, Dear ImGui and the other libraries for the phone) are kept, as `ROCI_CACHE=<folder>` for the scripts
 // that make them, or nothing. A clone of the repository (it has a `.git`) keeps them beside the source, as it always has; a copy of
 // rocinante that was installed is not the person's to write (a package puts it in /opt, Homebrew replaces it with each update), so
-// its builds go to the cache of rocinante's own folder in their home.
+// its builds go to a cache folder in their home.
 phone_cache_assignment :: proc(root: string) -> (assignment: string, wanted: bool) {
 	if os.exists(strings.concatenate({root, "/.git"}, context.temp_allocator)) {
 		return "", false
 	}
-	return strings.concatenate({"ROCI_CACHE=", data_folder(), "/cache"}, context.temp_allocator), true
+	return strings.concatenate({"ROCI_CACHE=", build_cache_folder()}, context.temp_allocator), true
+}
+
+// Where the builds of libraries are kept for an installed copy. It must have no space in its path, because the scripts that
+// build the libraries (cmake, the compilers, `ar`) are handed it in lists of words: a Mac's `Application Support` broke the
+// phones' libraries in the first alpha (found 2026-12-07, an `ar` told to archive `/Users/me/Library/Application`), so a Mac
+// uses `Library/Caches`, which is also where macOS puts what can be made again. Elsewhere it is rocinante's own folder.
+build_cache_folder :: proc() -> string {
+	when ODIN_OS == .Darwin {
+		if env := os.get_env("ROCI_DATA", context.temp_allocator); env == "" {
+			home := os.get_env("HOME", context.temp_allocator)
+			return strings.concatenate({strings.trim_right(home, "/"), "/Library/Caches/rocinante"}, context.temp_allocator)
+		}
+	}
+	return strings.concatenate({data_folder(), "/cache"}, context.temp_allocator)
 }

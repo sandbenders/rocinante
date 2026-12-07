@@ -270,8 +270,19 @@ test_a_clone_keeps_the_phones_builds_beside_the_source_and_an_install_in_the_hom
 	defer os.remove_all(root)
 	cache, wanted := phone_cache_assignment(root)
 	testing.expect(t, wanted, "a folder with no .git is an install")
-	testing.expect_value(t, cache, strings.concatenate({"ROCI_CACHE=", data_folder(), "/cache"}, context.temp_allocator))
+	testing.expect_value(t, cache, strings.concatenate({"ROCI_CACHE=", build_cache_folder()}, context.temp_allocator))
 	testing.expect(t, os.make_directory_all(strings.concatenate({root, "/.git"}, context.temp_allocator)) == nil)
 	_, wanted = phone_cache_assignment(root)
 	testing.expect(t, !wanted, "a clone keeps them where they were")
+}
+
+@(test)
+test_the_build_cache_of_an_install_has_no_space_in_its_path :: proc(t: ^testing.T) {
+	// the scripts that build the libraries are handed it in lists of words (a Mac's `Application Support` broke the phones' libraries)
+	folder := build_cache_folder()
+	home := os.get_env("HOME", context.temp_allocator)
+	if !strings.contains(home, " ") && os.get_env("ROCI_DATA", context.temp_allocator) == "" {
+		testing.expectf(t, !strings.contains(folder, " "), "the cache folder %q has a space in it", folder)
+	}
+	testing.expect(t, strings.has_suffix(folder, "rocinante") || strings.has_suffix(folder, "/cache"))
 }

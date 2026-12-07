@@ -142,17 +142,19 @@ if ! fresh "$lib/libroci_sound.a" sound "$key"; then
     f="$1"; o="$2"; shift 2
     xcrun --sdk iphoneos clang -target "arm64-apple-ios$MIN_IOS" -isysroot "$sdk" -O2 -fvisibility=hidden "$@" -c "$f" -o "$o"
   }
-  compile "$root/vendor/sound/c/roci_sound.c" "$src/roci_sound.o" -I"$odin_root/vendor/miniaudio/src" -I"$odin_root/vendor/stb/src" -I"$opus/include"
-  objs="$src/roci_sound.o"
+  # the objects go in a folder of their own that is archived whole, so no path is split at a space (the cache of an installed copy is in
+  # ~/Library/Application Support)
+  sound_obj="$src/sound-obj"
+  rm -rf "$sound_obj"
+  mkdir -p "$sound_obj"
+  compile "$root/vendor/sound/c/roci_sound.c" "$sound_obj/roci_sound.o" -I"$odin_root/vendor/miniaudio/src" -I"$odin_root/vendor/stb/src" -I"$opus/include"
   while read -r file; do
     case "$file" in "#"* | "") continue ;; esac
-    obj="$src/opus_$(basename "$file" .c).o"
-    compile "$opus/$file" "$obj" -DOPUS_BUILD -DUSE_ALLOCA -DHAVE_LRINTF -DPACKAGE_VERSION='"1.6.1"' \
+    compile "$opus/$file" "$sound_obj/opus_$(basename "$file" .c).o" -DOPUS_BUILD -DUSE_ALLOCA -DHAVE_LRINTF -DPACKAGE_VERSION='"1.6.1"' \
       -I"$opus/include" -I"$opus/celt" -I"$opus/silk" -I"$opus"
-    objs="$objs $obj"
   done < "$root/vendor/sound/c/opus_files.txt"
   rm -f "$lib/libroci_sound.a"
-  ar rcs "$lib/libroci_sound.a" $objs
+  ar rcs "$lib/libroci_sound.a" "$sound_obj"/*.o
   stamp sound "$key"
 fi
 # libcurl and mbedTLS for fetch, built by tools/net-libs.sh (HTTP and HTTPS, static). The phone has no list of
