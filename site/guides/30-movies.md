@@ -40,7 +40,7 @@ ffmpeg -i holiday.mov -an -c:v libvpx-vp9 -b:v 1M holiday.webm
 ffmpeg -i holiday.mov -an -c:v libsvtav1 -crf 35 holiday.mp4
 ```
 
-Only their picture is played for now: a `.webm` or `.mp4` has no sound in rocinante yet (`-an` leaves it out), so its `volume` and `pan` read 100 and 0. A movie of the older kind, H.264, the one most phones and cameras record, is not read yet: ffmpeg turns it into VP9 or AV1 as above. These two decoders are built when rocinante is, and a computer that lacks the tools for them (`meson`, `ninja` and `make`, and `nasm` on an Intel or AMD processor) builds rocinante without them, and says so; a movie of these kinds then says it cannot be read.
+Only their picture is played for now: a `.webm` or `.mp4` has no sound in rocinante yet (`-an` leaves it out), so its `volume` and `pan` read 100 and 0. H.264 and HEVC, the kinds most phones and cameras record, are read on a Mac, by the system's own decoder (rocinante carries none of its own, since the system pays for their licences), in `.mp4`, `.m4v`, `.mov` and `.mkv` files, with the same words as any other movie; on other systems they are not read yet, and ffmpeg turns them into VP9 or AV1 as above. These two decoders are built when rocinante is, and a computer that lacks the tools for them (`meson`, `ninja` and `make`, and `nasm` on an Intel or AMD processor) builds rocinante without them, and says so; a movie of these kinds then says it cannot be read.
 
 A file that is not a movie says so, once, and the sketch carries on with a movie that draws nothing:
 
@@ -50,7 +50,7 @@ A file that is not a movie says so, once, and the sketch carries on with a movie
 1 │ clip = load "broken.mpg"
   │        ^^^^^^^^^^^^^^^^^
 
-I play MPEG-1 movies (`.mpg`, picture and sound) and AV1, VP9 and VP8 movies (`.webm`, `.mp4` or `.mkv`, picture only for now), and `broken.mpg` is another kind of file, or it is damaged. The movie draws nothing, and the sketch carries on. ffmpeg can make one from any video: `ffmpeg -i in.mov -c:v libvpx-vp9 -an out.webm`.
+I play MPEG-1 movies (`.mpg`, picture and sound) and AV1, VP9 and VP8 movies (`.webm`, `.mp4` or `.mkv`, picture only for now), and on a Mac H.264 and HEVC ones too, and `broken.mpg` is another kind of file, or it is damaged. The movie draws nothing, and the sketch carries on. ffmpeg can make one from any video: `ffmpeg -i in.mov -c:v libvpx-vp9 -an out.webm`.
 
 Load one I can read:  clip = load "broken.mpg"
 ```

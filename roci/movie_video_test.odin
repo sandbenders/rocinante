@@ -8,14 +8,14 @@ import sound_files "../vendor/sound"
 // AV1 and VP9 movies (WebM and MP4) are movies like MPEG-1 ones: tests/movies/tiny-vp9.webm and
 // tiny-av1.mp4 are two seconds of test pattern, 160 by 96, 25 pictures a second.
 
-@(private = "file")
+@(private)
 file :: proc(path: string) -> []byte {
 	data, err := os.read_entire_file(path, context.temp_allocator)
 	return data if err == nil else nil
 }
 
 // What a frame shows, to tell one picture of a movie from another.
-@(private = "file")
+@(private)
 checksum :: proc(picture: Image) -> int {
 	data := gfx.image_data(picture)
 	if data == nil {
@@ -30,7 +30,7 @@ checksum :: proc(picture: Image) -> int {
 
 @(test)
 test_file_names_are_movies_by_their_ending_in_any_case :: proc(t: ^testing.T) {
-	for name in ([?]string{"a.mpg", "a.MPEG", "dir/a.webm", "A.Mp4", "x.mkv"}) {
+	for name in ([?]string{"a.mpg", "a.MPEG", "dir/a.webm", "A.Mp4", "x.mkv", "clip.MOV", "a.m4v"}) {
 		testing.expectf(t, is_movie_file(name), "%s is a movie", name)
 	}
 	for name in ([?]string{"a.png", "a.wav", "mpg", "a.mp3", "a.m4a", ""}) {

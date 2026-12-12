@@ -626,7 +626,7 @@ CATALOGUE := [Message_Id]Entry{
 		"I read PNG, JPEG, BMP, TGA and QOI pictures. `{a}` is another kind of file, or it is damaged. The picture draws nothing, and the sketch carries on.",
 		"Load one I can read:", "{d}"},
 	.Movie_Unreadable = {.Error, "`{a}` is not a movie I can read",
-		"I play MPEG-1 movies (`.mpg`, picture and sound) and AV1, VP9 and VP8 movies (`.webm`, `.mp4` or `.mkv`, picture only for now), and `{a}` is another kind of file, or it is damaged. The movie draws nothing, and the sketch carries on. ffmpeg can make one from any video: `ffmpeg -i in.mov -c:v libvpx-vp9 -an out.webm`.",
+		"I play MPEG-1 movies (`.mpg`, picture and sound) and AV1, VP9 and VP8 movies (`.webm`, `.mp4` or `.mkv`, picture only for now), and on a Mac H.264 and HEVC ones too, and `{a}` is another kind of file, or it is damaged. The movie draws nothing, and the sketch carries on. ffmpeg can make one from any video: `ffmpeg -i in.mov -c:v libvpx-vp9 -an out.webm`.",
 		"Load one I can read:", "{d}"},
 	.Sound_Missing = {.Error, "I could not load a sound called `{a}`",
 		"{b} The sound plays nothing, and the sketch carries on.",

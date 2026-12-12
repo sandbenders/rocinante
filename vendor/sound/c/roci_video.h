@@ -13,7 +13,17 @@
 #include <vpx/vpx_decoder.h>
 #include <vpx/vp8dx.h>
 
-enum { ROCI_CODEC_NONE = 0, ROCI_CODEC_VP8, ROCI_CODEC_VP9, ROCI_CODEC_AV1 };
+// H.264 and HEVC are decoded by the system (no decoder of ours, since the codecs are patented and each system has a licensed
+// one): VideoToolbox on a Mac. Where a system has none, a file with such a picture is not a movie this reads.
+#ifdef __APPLE__
+#define ROCI_SYSTEM_VIDEO 1
+#include <CoreFoundation/CoreFoundation.h>
+#include <CoreMedia/CoreMedia.h>
+#include <CoreVideo/CoreVideo.h>
+#include <VideoToolbox/VideoToolbox.h>
+#endif
+
+enum { ROCI_CODEC_NONE = 0, ROCI_CODEC_VP8, ROCI_CODEC_VP9, ROCI_CODEC_AV1, ROCI_CODEC_H264, ROCI_CODEC_HEVC };
 
 typedef struct {
 	uint64_t offset; // where the picture's bytes are in the file
@@ -119,6 +129,14 @@ static int roci_webm_codec(const uint8_t *s, size_t n) {
 	if (n == 5 && memcmp(s, "V_AV1", 5) == 0) {
 		return ROCI_CODEC_AV1;
 	}
+#ifdef ROCI_SYSTEM_VIDEO
+	if (n == 15 && memcmp(s, "V_MPEG4/ISO/AVC", 15) == 0) {
+		return ROCI_CODEC_H264;
+	}
+	if (n == 16 && memcmp(s, "V_MPEGH/ISO/HEVC", 16) == 0) {
+		return ROCI_CODEC_HEVC;
+	}
+#endif
 	return ROCI_CODEC_NONE;
 }
 
@@ -134,6 +152,13 @@ static int roci_webm_codec(const uint8_t *s, size_t n) {
 			if (track.config != NULL) { \
 				memcpy(track.config, t_private + 4, t_private_size - 4); \
 				track.config_size = t_private_size - 4; \
+			} \
+		} \
+		if ((t_codec == ROCI_CODEC_H264 || t_codec == ROCI_CODEC_HEVC) && t_private_size > 0) { \
+			track.config = (uint8_t *)malloc(t_private_size); \
+			if (track.config != NULL) { \
+				memcpy(track.config, t_private, t_private_size); \
+				track.config_size = t_private_size; \
 			} \
 		} \
 	} \
@@ -326,6 +351,12 @@ static int roci_mp4_track(const uint8_t *d, size_t trak_start, size_t trak_end, 
 		track.codec = ROCI_CODEC_VP9;
 	} else if (memcmp(d + entry + 4, "vp08", 4) == 0) {
 		track.codec = ROCI_CODEC_VP8;
+#ifdef ROCI_SYSTEM_VIDEO
+	} else if (memcmp(d + entry + 4, "avc1", 4) == 0 || memcmp(d + entry + 4, "avc3", 4) == 0) {
+		track.codec = ROCI_CODEC_H264;
+	} else if (memcmp(d + entry + 4, "hvc1", 4) == 0 || memcmp(d + entry + 4, "hev1", 4) == 0) {
+		track.codec = ROCI_CODEC_HEVC;
+#endif
 	} else {
 		return 0;
 	}
@@ -335,11 +366,19 @@ static int roci_mp4_track(const uint8_t *d, size_t trak_start, size_t trak_end, 
 	}
 	track.width = (int)roci_be(d + entry + 32, 2);
 	track.height = (int)roci_be(d + entry + 34, 2);
-	if (track.codec == ROCI_CODEC_AV1 && roci_box_find(d, entry + 78, entry_end, "av1C", &a, &b) && b - a > 4) {
+	if (track.codec == ROCI_CODEC_AV1 && roci_box_find(d, entry + 86, entry_end, "av1C", &a, &b) && b - a > 4) {
 		track.config = (uint8_t *)malloc(b - a - 4);
 		if (track.config != NULL) {
 			memcpy(track.config, d + a + 4, b - a - 4);
 			track.config_size = b - a - 4;
+		}
+	}
+	if ((track.codec == ROCI_CODEC_H264 && roci_box_find(d, entry + 86, entry_end, "avcC", &a, &b)) ||
+	    (track.codec == ROCI_CODEC_HEVC && roci_box_find(d, entry + 86, entry_end, "hvcC", &a, &b))) {
+		track.config = (uint8_t *)malloc(b - a > 0 ? b - a : 1);
+		if (track.config != NULL) {
+			memcpy(track.config, d + a, b - a);
+			track.config_size = b - a;
 		}
 	}
 	size_t stts_s, stts_e, stsc_s, stsc_e, stsz_s, stsz_e, co_s, co_e, ss_s, ss_e, ct_s, ct_e;
@@ -461,6 +500,8 @@ static int roci_mp4_read(const uint8_t *d, size_t n, roci_track *out) {
 
 // ---- the movie ----
 
+#define ROCI_AHEAD 8
+
 typedef struct {
 	int kind; // 2, so that the functions of roci_movie.h know it from an MPEG movie (whose first field is 0)
 	uint8_t *file;
@@ -474,10 +515,16 @@ typedef struct {
 	double time;       // where the movie is, in seconds
 	int looping;
 	uint8_t *pixels;   // the picture shown, width * height * 4 bytes
-	uint8_t *ahead;    // a picture that is decoded and not yet due
-	double ahead_pts;
-	int has_ahead;
+	uint8_t *ahead[ROCI_AHEAD]; // pictures that are decoded and not yet due, the soonest first (a decoder that reorders gives several at once)
+	double ahead_pts[ROCI_AHEAD];
+	int nahead;
 	int fresh;
+#ifdef ROCI_SYSTEM_VIDEO
+	VTDecompressionSessionRef vt;
+	CMVideoFormatDescriptionRef vt_format;
+	int vt_drained;  // the decoder was asked for the pictures it holds back, since the last seek
+	int vt_discard;  // pictures that come out are dropped (a seek is flushing the old ones)
+#endif
 	int width, height;
 	double duration;
 } roci_web;
@@ -519,19 +566,40 @@ static void roci_convert(uint8_t *dest, int width, int height, const uint8_t *py
 }
 
 // Keeps a decoded picture: as the picture shown when it is due, otherwise as the one ahead.
+
+// Where a picture of this time goes: the one shown when its time has come, else a place in the queue of those that wait.
+static uint8_t *roci_web_slot(roci_web *w, double pts) {
+	if (pts <= w->time + 1e-9) {
+		w->fresh = 1;
+		return w->pixels;
+	}
+	size_t bytes = (size_t)w->width * w->height * 4;
+	if (w->nahead == ROCI_AHEAD) { // more are waiting than are kept: the oldest is let go
+		uint8_t *oldest = w->ahead[0];
+		memmove(w->ahead, w->ahead + 1, sizeof(w->ahead[0]) * (ROCI_AHEAD - 1));
+		memmove(w->ahead_pts, w->ahead_pts + 1, sizeof(w->ahead_pts[0]) * (ROCI_AHEAD - 1));
+		w->ahead[ROCI_AHEAD - 1] = oldest;
+		w->nahead--;
+	}
+	if (w->ahead[w->nahead] == NULL) {
+		w->ahead[w->nahead] = (uint8_t *)malloc(bytes);
+		if (w->ahead[w->nahead] == NULL) {
+			return NULL;
+		}
+	}
+	w->ahead_pts[w->nahead] = pts;
+	return w->ahead[w->nahead++];
+}
+
+// One plane of a decoded picture as a byte at a time, whatever its depth.
 static void roci_web_store(roci_web *w, double pts, const uint8_t *py, ptrdiff_t sy, const uint8_t *pu, const uint8_t *pv, ptrdiff_t suv,
                            int subx, int suby, int bits, int wide, int width, int height) {
 	if (width != w->width || height != w->height) {
 		return; // a stream that changes its size is not followed
 	}
-	if (pts <= w->time + 1e-9) {
-		roci_convert(w->pixels, width, height, py, sy, pu, pv, suv, subx, suby, bits, wide);
-		w->fresh = 1;
-		w->has_ahead = 0;
-	} else {
-		roci_convert(w->ahead, width, height, py, sy, pu, pv, suv, subx, suby, bits, wide);
-		w->ahead_pts = pts;
-		w->has_ahead = 1;
+	uint8_t *to = roci_web_slot(w, pts);
+	if (to != NULL) {
+		roci_convert(to, width, height, py, sy, pu, pv, suv, subx, suby, bits, wide);
 	}
 }
 
@@ -547,6 +615,107 @@ static void roci_web_av1_pictures(roci_web *w) {
 	}
 }
 
+#ifdef ROCI_SYSTEM_VIDEO
+// A picture VideoToolbox has made: a copy of its pixels as red, green, blue and alpha, put where its time says. The decoder gives pictures in
+// the order they are shown (a stream with reordered pictures is asked for that), so the queue of those that wait stays in order.
+static void roci_vt_output(void *refcon, void *frame, OSStatus status, VTDecodeInfoFlags flags, CVImageBufferRef image, CMTime pts, CMTime duration) {
+	(void)frame;
+	(void)flags;
+	(void)duration;
+	roci_web *w = (roci_web *)refcon;
+	if (w->vt_discard || status != noErr || image == NULL || CVPixelBufferGetPixelFormatType(image) != kCVPixelFormatType_32BGRA) {
+		return;
+	}
+	if ((int)CVPixelBufferGetWidth(image) != w->width || (int)CVPixelBufferGetHeight(image) != w->height) {
+		return; // a stream that changes its size is not followed
+	}
+	uint8_t *to = roci_web_slot(w, CMTimeGetSeconds(pts));
+	if (to == NULL || CVPixelBufferLockBaseAddress(image, kCVPixelBufferLock_ReadOnly) != kCVReturnSuccess) {
+		return;
+	}
+	const uint8_t *from = (const uint8_t *)CVPixelBufferGetBaseAddress(image);
+	size_t stride = CVPixelBufferGetBytesPerRow(image);
+	for (int y = 0; y < w->height; y++) {
+		const uint8_t *row = from + (size_t)y * stride;
+		uint8_t *out = to + (size_t)y * w->width * 4;
+		for (int x = 0; x < w->width; x++) {
+			out[x * 4 + 0] = row[x * 4 + 2];
+			out[x * 4 + 1] = row[x * 4 + 1];
+			out[x * 4 + 2] = row[x * 4 + 0];
+			out[x * 4 + 3] = 255;
+		}
+	}
+	CVPixelBufferUnlockBaseAddress(image, kCVPixelBufferLock_ReadOnly);
+}
+
+// Starts the system's decoder for the file's picture, from the configuration the container keeps (avcC or hvcC). 0 when there is none or the
+// system cannot decode this stream.
+static int roci_vt_open(roci_web *w) {
+	roci_track *t = &w->track;
+	if (t->config == NULL || t->config_size < 7) {
+		return 0;
+	}
+	int hevc = t->codec == ROCI_CODEC_HEVC;
+	if (hevc && t->config_size < 23) {
+		return 0;
+	}
+	CFDataRef atom = CFDataCreate(NULL, t->config, (CFIndex)t->config_size);
+	CFStringRef name = CFStringCreateWithCString(NULL, hevc ? "hvcC" : "avcC", kCFStringEncodingUTF8);
+	CFDictionaryRef atoms = CFDictionaryCreate(NULL, (const void **)&name, (const void **)&atom, 1, &kCFTypeDictionaryKeyCallBacks,
+	                                           &kCFTypeDictionaryValueCallBacks);
+	const void *ext_key = kCMFormatDescriptionExtension_SampleDescriptionExtensionAtoms;
+	CFDictionaryRef extensions = CFDictionaryCreate(NULL, &ext_key, (const void **)&atoms, 1, &kCFTypeDictionaryKeyCallBacks,
+	                                                &kCFTypeDictionaryValueCallBacks);
+	OSStatus status = CMVideoFormatDescriptionCreate(NULL, hevc ? kCMVideoCodecType_HEVC : kCMVideoCodecType_H264, t->width, t->height, extensions,
+	                                                 &w->vt_format);
+	CFRelease(extensions);
+	CFRelease(atoms);
+	CFRelease(name);
+	CFRelease(atom);
+	if (status != noErr || w->vt_format == NULL) {
+		w->vt_format = NULL;
+		return 0;
+	}
+	int format = kCVPixelFormatType_32BGRA;
+	CFNumberRef number = CFNumberCreate(NULL, kCFNumberIntType, &format);
+	const void *key = kCVPixelBufferPixelFormatTypeKey;
+	CFDictionaryRef wanted = CFDictionaryCreate(NULL, &key, (const void **)&number, 1, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+	VTDecompressionOutputCallbackRecord callback = {roci_vt_output, w};
+	status = VTDecompressionSessionCreate(NULL, w->vt_format, NULL, wanted, &callback, &w->vt);
+	CFRelease(wanted);
+	CFRelease(number);
+	if (status != noErr) {
+		w->vt = NULL;
+		return 0;
+	}
+	return 1;
+}
+
+// Gives the decoder the picture whose bytes are `bytes` (units each led by their length, as an MP4 or Matroska file keeps them).
+static void roci_vt_feed(roci_web *w, const uint8_t *bytes, size_t size, double pts) {
+	CMBlockBufferRef block = NULL;
+	if (CMBlockBufferCreateWithMemoryBlock(NULL, NULL, size, NULL, NULL, 0, size, kCMBlockBufferAssureMemoryNowFlag, &block) != noErr || block == NULL) {
+		return;
+	}
+	if (CMBlockBufferReplaceDataBytes(bytes, block, 0, size) != noErr) {
+		CFRelease(block);
+		return;
+	}
+	CMSampleTimingInfo timing;
+	timing.duration = kCMTimeInvalid;
+	timing.presentationTimeStamp = CMTimeMake((int64_t)(pts * 90000 + (pts < 0 ? -0.5 : 0.5)), 90000);
+	timing.decodeTimeStamp = kCMTimeInvalid;
+	CMSampleBufferRef sample = NULL;
+	if (CMSampleBufferCreateReady(NULL, block, w->vt_format, 1, 1, &timing, 1, &size, &sample) == noErr && sample != NULL) {
+		VTDecodeInfoFlags info = 0;
+		VTDecompressionSessionDecodeFrame(w->vt, sample, kVTDecodeFrame_EnableTemporalProcessing, NULL, &info);
+		VTDecompressionSessionWaitForAsynchronousFrames(w->vt);
+		CFRelease(sample);
+	}
+	CFRelease(block);
+}
+#endif
+
 // Gives the decoder the picture number `i`.
 static void roci_web_feed(roci_web *w, size_t i) {
 	roci_sample *s = &w->track.samples[i];
@@ -554,6 +723,12 @@ static void roci_web_feed(roci_web *w, size_t i) {
 		return; // a picture that is not inside the file
 	}
 	const uint8_t *bytes = w->file + s->offset;
+#ifdef ROCI_SYSTEM_VIDEO
+	if (w->track.codec == ROCI_CODEC_H264 || w->track.codec == ROCI_CODEC_HEVC) {
+		roci_vt_feed(w, bytes, s->size, s->pts);
+		return;
+	}
+#endif
 	if (w->track.codec == ROCI_CODEC_AV1) {
 		for (int pass = 0; pass < 2; pass++) {
 			const uint8_t *src = bytes;
@@ -604,18 +779,28 @@ static void roci_web_feed(roci_web *w, size_t i) {
 // are decoded until one is ahead of the time or there are no more.
 static void roci_web_pump(roci_web *w) {
 	for (;;) {
-		if (w->has_ahead) {
-			if (w->ahead_pts > w->time + 1e-9) {
+		if (w->nahead > 0) {
+			if (w->ahead_pts[0] > w->time + 1e-9) {
 				return;
 			}
 			uint8_t *t = w->pixels;
-			w->pixels = w->ahead;
-			w->ahead = t;
-			w->has_ahead = 0;
+			w->pixels = w->ahead[0];
+			memmove(w->ahead, w->ahead + 1, sizeof(w->ahead[0]) * (ROCI_AHEAD - 1));
+			memmove(w->ahead_pts, w->ahead_pts + 1, sizeof(w->ahead_pts[0]) * (ROCI_AHEAD - 1));
+			w->ahead[ROCI_AHEAD - 1] = t;
+			w->nahead--;
 			w->fresh = 1;
 			continue;
 		}
 		if (w->next >= w->track.count) {
+#ifdef ROCI_SYSTEM_VIDEO
+			if (w->vt != NULL && !w->vt_drained) { // the last pictures are still inside the decoder
+				w->vt_drained = 1;
+				VTDecompressionSessionFinishDelayedFrames(w->vt);
+				VTDecompressionSessionWaitForAsynchronousFrames(w->vt);
+				continue;
+			}
+#endif
 			return;
 		}
 		roci_web_feed(w, w->next++);
@@ -626,12 +811,21 @@ static void roci_web_flush(roci_web *w) {
 	if (w->av1 != NULL) {
 		dav1d_flush(w->av1);
 	}
-	w->has_ahead = 0;
+	w->nahead = 0;
 	w->config_fed = 0;
+#ifdef ROCI_SYSTEM_VIDEO
+	if (w->vt != NULL) { // what the decoder still holds is of the old place
+		w->vt_discard = 1;
+		VTDecompressionSessionFinishDelayedFrames(w->vt);
+		VTDecompressionSessionWaitForAsynchronousFrames(w->vt);
+		w->vt_discard = 0;
+		w->vt_drained = 0;
+	}
+#endif
 }
 
 static int roci_web_ended(roci_web *w) {
-	return w->next >= w->track.count && !w->has_ahead && w->time >= w->duration;
+	return w->next >= w->track.count && w->nahead == 0 && w->time >= w->duration;
 }
 
 static int roci_web_seek(roci_web *w, double time) {
@@ -674,15 +868,26 @@ static void roci_web_close(roci_web *w) {
 	if (w->vpx_open) {
 		vpx_codec_destroy(&w->vpx);
 	}
+#ifdef ROCI_SYSTEM_VIDEO
+	if (w->vt != NULL) {
+		VTDecompressionSessionInvalidate(w->vt);
+		CFRelease(w->vt);
+	}
+	if (w->vt_format != NULL) {
+		CFRelease(w->vt_format);
+	}
+#endif
 	roci_track_free(&w->track);
 	free(w->file);
 	free(w->pixels);
-	free(w->ahead);
+	for (int i = 0; i < ROCI_AHEAD; i++) {
+		free(w->ahead[i]);
+	}
 	free(w);
 }
 
 // Opens a WebM or MP4 file with a VP8, VP9 or AV1 picture, copying the bytes. NULL when it is neither or
-// holds a picture of another kind (H.264 and the rest). The first picture is made at once.
+// holds a picture of another kind (H.264 and HEVC only where the system decodes them). The first picture is made at once.
 static roci_web *roci_web_open(const void *data, size_t size, int *width, int *height, double *duration, double *rate) {
 	const uint8_t *d = (const uint8_t *)data;
 	if (size < 12) {
@@ -725,12 +930,21 @@ static roci_web *roci_web_open(const void *data, size_t size, int *width, int *h
 	w->width = w->track.width;
 	w->height = w->track.height;
 	w->pixels = (uint8_t *)calloc((size_t)w->width * w->height, 4);
-	w->ahead = (uint8_t *)calloc((size_t)w->width * w->height, 4);
-	if (w->pixels == NULL || w->ahead == NULL) {
+	if (w->pixels == NULL) {
 		roci_web_close(w);
 		return NULL;
 	}
-	if (w->track.codec == ROCI_CODEC_AV1) {
+	if (w->track.codec == ROCI_CODEC_H264 || w->track.codec == ROCI_CODEC_HEVC) {
+#ifdef ROCI_SYSTEM_VIDEO
+		if (!roci_vt_open(w)) {
+			roci_web_close(w);
+			return NULL;
+		}
+#else
+		roci_web_close(w);
+		return NULL;
+#endif
+	} else if (w->track.codec == ROCI_CODEC_AV1) {
 		Dav1dSettings settings;
 		dav1d_default_settings(&settings);
 		settings.n_threads = 1;

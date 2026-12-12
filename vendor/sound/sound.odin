@@ -18,7 +18,7 @@ when ODIN_PLATFORM_SUBTARGET == .Android {
 	foreign import lib {"../../.cache/sound/roci_sound.lib", "system:mfplat.lib", "system:mfreadwrite.lib", "system:mfuuid.lib", "system:shlwapi.lib", "system:ole32.lib", "system:propsys.lib"}
 } else when ODIN_OS == .Darwin {
 	// AAC is read by AudioToolbox, which is part of the system
-	foreign import lib {"../../.cache/sound/libroci_sound.a", "system:m", "system:AudioToolbox.framework", "system:CoreFoundation.framework"}
+	foreign import lib {"../../.cache/sound/libroci_sound.a", "system:m", "system:AudioToolbox.framework", "system:CoreFoundation.framework", "system:VideoToolbox.framework", "system:CoreMedia.framework", "system:CoreVideo.framework"}
 } else {
 	foreign import lib {"../../.cache/sound/libroci_sound.a", "system:m"}
 }

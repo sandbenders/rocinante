@@ -75,10 +75,10 @@ add_movie :: proc(bytes: []u8) -> (Image, bool) {
 }
 
 // Whether a file is read as a movie, by what its name ends with (in any case): `.mpg` and `.mpeg` (MPEG-1),
-// `.webm`, `.mp4` and `.mkv` (AV1, VP9 and VP8 where the build has their decoders; the file says which it holds).
+// `.webm`, `.mp4`, `.m4v`, `.mov` and `.mkv` (AV1, VP9 and VP8 where the build has their decoders, H.264 and HEVC where the system has one; the file says which it holds).
 is_movie_file :: proc(path: string) -> bool {
 	lower := strings.to_lower(path, context.temp_allocator)
-	for suffix in ([?]string{".mpg", ".mpeg", ".webm", ".mp4", ".mkv"}) {
+	for suffix in ([?]string{".mpg", ".mpeg", ".webm", ".mp4", ".m4v", ".mov", ".mkv"}) {
 		if strings.has_suffix(lower, suffix) {
 			return true
 		}

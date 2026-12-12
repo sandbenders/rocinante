@@ -9,14 +9,14 @@ import "core:testing"
 @(private = "file")
 FILES :: [?]string{"tests/movies/tiny-vp9.webm", "tests/movies/tiny-vp9.mp4", "tests/movies/tiny-av1.webm", "tests/movies/tiny-av1.mp4"}
 
-@(private = "file")
+@(private)
 read :: proc(path: string) -> []byte {
 	data, err := os.read_entire_file(path, context.temp_allocator)
 	return data if err == nil else nil
 }
 
 // The mean difference of two pictures' bytes, red, green and blue.
-@(private = "file")
+@(private)
 distance :: proc(a, b: []byte) -> f64 {
 	total := 0
 	for i := 0; i < len(a) && i < len(b); i += 4 {
@@ -27,7 +27,7 @@ distance :: proc(a, b: []byte) -> f64 {
 	return f64(total) / f64(len(a) / 4 * 3)
 }
 
-@(private = "file")
+@(private)
 copy_of :: proc(p: []byte) -> []byte {
 	return slice.clone(p)
 }
