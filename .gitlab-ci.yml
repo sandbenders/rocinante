@@ -45,6 +45,7 @@ variables:
   ROCI_REQUIRE_SDL3: "1" # the C ABI check must run here, not skip
   ROCI_REQUIRE_LAVAPIPE: "1" # and so must the golden images
   ROCI_REQUIRE_ACCESSKIT: "1" # and the screen-reader library has to be had
+  ROCI_REQUIRE_VIDEO: "1" # and the AV1 and VP9 decoders, which golden images of movies need
 
 .setup: &setup
   # The image's Odin when it is the release named in ODIN_VERSION; otherwise that

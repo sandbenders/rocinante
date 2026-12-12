@@ -85,6 +85,7 @@ jobs:
           export ROCI_REQUIRE_SDL3=1 # the C ABI check must run here, not skip
           export ROCI_REQUIRE_LAVAPIPE=1 # and so must the golden images
           export ROCI_REQUIRE_ACCESSKIT=1 # and the screen-reader library has to be had
+          export ROCI_REQUIRE_VIDEO=1 # and the AV1 and VP9 decoders, which golden images of movies need
           echo "SDL3 $(pkg-config --modversion sdl3)"
           # the first steps of `ci` make Dear ImGui, accesskit-c (its release archive, checked by sha256), the sound decoders and
           # libcurl, and skip what the cache restored and the stamps say is current
