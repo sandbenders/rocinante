@@ -459,6 +459,12 @@ asset_verbs :: proc(g: ^Gen, e: ^lang.IR, c: lang.IR_Call, args: []string) -> (t
 		case .Text:    return fmt.aprintf("rt.remember_text(%s, %s, %s)", vault, key, args[1], allocator = context.temp_allocator), false, true
 		case .Vector:  return fmt.aprintf("rt.remember_vector(%s, %s, %s)", vault, key, args[1], allocator = context.temp_allocator), false, true
 		case .Colour:  return fmt.aprintf("rt.remember_colour(%s, %s, %s)", vault, key, args[1], allocator = context.temp_allocator), false, true
+		case .Record, .List:
+			stored, ok := stored_value(g, c.args[1].type, args[1], e.span)
+			if !ok {
+				return "", false, true // stored_value said why
+			}
+			return fmt.aprintf("rt.remember_stored(%s, %s, %s)", vault, key, stored, allocator = context.temp_allocator), false, true
 		}
 		refuse(g, e.span, fmt.tprintf("`remember` of %s", lang.describe(g.types, c.args[1].type)))
 		return "", false, true
@@ -472,6 +478,23 @@ asset_verbs :: proc(g: ^Gen, e: ^lang.IR, c: lang.IR_Call, args: []string) -> (t
 		case .Text:    return fmt.aprintf("rt.recall_text(%s, %s, %s)", vault, key, expr(g, start.args[0]) if start != nil else `""`, allocator = context.temp_allocator), true, true
 		case .Vector:  return fmt.aprintf("rt.recall_vector(%s, %s, %s)", vault, key, expr(g, start.args[0]) if start != nil else fmt.tprintf("[%d]f64{{}}", vector_size(g, e)), allocator = context.temp_allocator), true, true
 		case .Colour:  return fmt.aprintf("rt.recall_colour(%s, %s, %s)", vault, key, expr(g, start.args[0]) if start != nil else "maths.Colour{}", allocator = context.temp_allocator), true, true
+		case .Record, .List:
+			resolved := lang.resolve(g.types, e.type)
+			reader, reader_ok := unstore_proc(g, resolved, e.span)
+			if !reader_ok {
+				return "", false, true
+			}
+			begin: string
+			if start != nil {
+				begin = expr(g, start.args[0])
+			} else {
+				made, made_ok := empty_kept(g, resolved, e.span)
+				if !made_ok {
+					return "", false, true
+				}
+				begin = made
+			}
+			return fmt.aprintf("rt.recall_stored(%s, %s, %s, %s, %q)", vault, key, begin, reader, lang.describe(g.types, e.type), allocator = context.temp_allocator), true, true
 		}
 		refuse(g, e.span, fmt.tprintf("`recall` of %s", lang.describe(g.types, e.type)))
 		return "", false, true

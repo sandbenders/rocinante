@@ -774,3 +774,18 @@ test_as_wireframe_reaches_the_look_of_a_3d_shape_and_of_a_model :: proc(t: ^test
 	solid := strings.count(result.source, "wireframe = true")
 	testing.expect_value(t, solid, 2) // the box and the first model; `as solid` writes nothing
 }
+
+@(test)
+test_remember_and_recall_of_lists_and_records_are_compiled :: proc(t: ^testing.T) {
+	result := compile("saves = [ { zone: 3, name: \"kelp\", herd: [ { n: 2 } ], aim: { 1, 2 }, met: [ true ] } ]\nremember \"saves\" saves in vault\nback = recall \"saves\" in vault start [ ]\nnums = recall \"nums\"\nremember \"nums\" [ 1 2 ]\nprint (count back)\nprint (count nums)\n")
+	testing.expect_value(t, len(result.problems), 0)
+	// a writer and a reader for each kind that is kept, a record's fields by their names, and the file's words for each item
+	testing.expect(t, strings.contains(result.source, "rt.remember_stored(true, \"saves\", store_"), result.source)
+	testing.expect(t, strings.contains(result.source, "rt.recall_stored(true, \"saves\", "), result.source)
+	testing.expect(t, strings.contains(result.source, "rt.stored_record({\"zone\", rt.stored_number(r.zone)}"), result.source)
+	testing.expect(t, strings.contains(result.source, "case \"name\":"), result.source)
+	testing.expect(t, strings.contains(result.source, "rt.unstored_list(v, "), result.source)
+	// no start: an empty list of the kind
+	testing.expect(t, strings.contains(result.source, "rt.recall_stored(false, \"nums\", rt.new_list(f64"), result.source)
+}
+

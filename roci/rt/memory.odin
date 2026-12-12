@@ -4,7 +4,7 @@
 // player must not edit, in the vault. A value goes to the file as TOML holds it (a whole number without a
 // point, text, true or false, a vector as an array of numbers, a color as "#rrggbbaa"); it comes back as the kind
 // the sketch asks for, and one of another kind in the file is said once and the `start` value is used. Numbers,
-// text, true and false, vectors and colors are kept; a list or a record is not yet (the interpreter keeps them).
+// text, true and false, vectors, colors, lists and records of those are kept; the generator writes a reader and a writer for each list and record kind a sketch keeps (the stored_ and unstored_ pieces below).
 package rt
 
 import "core:fmt"
@@ -192,4 +192,166 @@ items_between :: proc(list: ^List($T), first, last: f64, mark_item: proc(item: T
 		}
 	}
 	return out
+}
+
+// ---- lists and records ----
+//
+// The generator writes a pair of procedures for each kind of record and list a sketch keeps (`stored_*` to
+// the file's value, `unstored_*` back), out of the pieces below, so the file holds what the interpreter
+// would have written: a list as an array, a record as a table in curly brackets, a whole number without a point.
+
+Stored :: toml.Value
+
+Stored_Field :: struct {
+	key:   string,
+	value: Stored,
+}
+
+Stored_Entry :: toml.Entry
+
+// What `remember` of a list or a record puts in the file; a list or a record that is not there (nil) is not kept, as in the interpreter.
+remember_stored :: proc(vault: bool, key: string, value: Stored) {
+	if value != nil {
+		roci.store_put(place_of(vault), key, value)
+	}
+}
+
+// The value of a number, true or false, text, vector or color, in the file's words.
+stored_number :: proc(x: f64) -> Stored {
+	if x == math.floor(x) && abs(x) < 1e15 {
+		return i64(x)
+	}
+	return x
+}
+
+stored_bool :: proc(on: bool) -> Stored {
+	return on
+}
+
+stored_text :: proc(text: string) -> Stored {
+	return strings.clone(text, context.temp_allocator)
+}
+
+stored_vector :: proc(v: [$N]f64) -> Stored {
+	numbers := make([]f64, N, context.temp_allocator)
+	for i in 0 ..< N {
+		numbers[i] = v[i]
+	}
+	return numbers
+}
+
+stored_colour :: proc(c: maths.Colour) -> Stored {
+	channel :: proc(v: f32) -> int {
+		return int(clamp(v + 0.5, 0, 255))
+	}
+	return fmt.aprintf("#%02x%02x%02x%02x", channel(c.r), channel(c.g), channel(c.b), channel(c.a), allocator = context.temp_allocator)
+}
+
+// A record: its fields by name, all of them. (The generated writer returns nil for a record that is not there, so it is not kept.)
+stored_record :: proc(fields: ..Stored_Field) -> Stored {
+	entries := make([]toml.Entry, len(fields), context.temp_allocator)
+	for f, i in fields {
+		entries[i] = toml.Entry{key = f.key, value = f.value if f.value != nil else Stored(false)} // a field that holds something that cannot be kept
+	}
+	return toml.Inline(entries)
+}
+
+// A list, each item made by `to_item`. A list that is not there is not kept.
+stored_list :: proc(list: ^List($T), to_item: proc(item: T) -> Stored) -> Stored {
+	if list == nil {
+		return nil
+	}
+	items := make([]toml.Value, len(list.items), context.temp_allocator)
+	for item, i in list.items {
+		items[i] = to_item(item)
+	}
+	return items
+}
+
+// What the file holds as the kind wanted, or false when it holds another kind.
+unstored_number :: proc(v: Stored) -> (f64, bool) {
+	#partial switch x in v {
+	case f64: return x, true
+	case i64: return f64(x), true
+	}
+	return 0, false
+}
+
+unstored_bool :: proc(v: Stored) -> (bool, bool) {
+	on, ok := v.(bool)
+	return on, ok
+}
+
+unstored_text :: proc(v: Stored) -> (string, bool) {
+	text, ok := v.(string)
+	if !ok {
+		return "", false
+	}
+	return keep(text), true
+}
+
+unstored_vector :: proc(v: Stored, $N: int) -> ([N]f64, bool) {
+	out: [N]f64
+	numbers, ok := v.([]f64)
+	if !ok {
+		return out, false
+	}
+	for i in 0 ..< min(N, len(numbers)) {
+		out[i] = numbers[i]
+	}
+	return out, true
+}
+
+unstored_colour :: proc(v: Stored) -> (maths.Colour, bool) {
+	text, ok := v.(string)
+	if !ok {
+		return {}, false
+	}
+	return maths.hex_parse(text)
+}
+
+// The fields of a record in the file.
+unstored_fields :: proc(v: Stored) -> (toml.Inline, bool) {
+	fields, ok := v.(toml.Inline)
+	return fields, ok
+}
+
+// A list of what `from_item` reads from each item of the array, which is a list of numbers or of anything. False when the file holds
+// another kind or an item is not of the kind wanted.
+unstored_list :: proc(v: Stored, $T: typeid, mark_item: proc(item: T), from_item: proc(v: Stored) -> (T, bool)) -> (^List(T), bool) {
+	list := new_list(T, mark_item)
+	#partial switch items in v {
+	case []f64:
+		for n in items {
+			item, ok := from_item(n)
+			if !ok {
+				return nil, false
+			}
+			add(item, list)
+		}
+	case []toml.Value:
+		for entry in items {
+			item, ok := from_item(entry)
+			if !ok {
+				return nil, false
+			}
+			add(item, list)
+		}
+	case:
+		return nil, false
+	}
+	return list, true
+}
+
+// `recall` of a list or a record: what the file holds as the kind `from_stored` makes, or the start value, said once when the file holds another.
+recall_stored :: proc(vault: bool, key: string, start: $T, from_stored: proc(v: Stored) -> (T, bool), wanted: string) -> T {
+	stored, found := roci.store_get(place_of(vault), key)
+	if !found {
+		return start
+	}
+	if value, ok := from_stored(stored); ok {
+		return value
+	}
+	mismatch(key, stored, wanted)
+	return start
 }

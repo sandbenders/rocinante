@@ -1,0 +1,25 @@
+// `remember` and `recall` of lists and records, including a list of records that hold a list, a record, a vector and a list of true and false, and
+// what a recall gives when nothing was kept or the file holds another kind.
+saves = [ { zone: 3, name: "kelp", herd: [ { n: 2, hungry: true } { n: 5, hungry: false } ], weapons: { power: 7.5, aim: { 1, 2 } }, met: [ true false true ], tint: #ff8000 } ]
+remember "saves" saves
+back = recall "saves" start [ ]
+print (back is saves)
+print (count back)
+save_one = item 1 of back
+print save_one.name
+print (count save_one.herd)
+print save_one.weapons.power
+print save_one.weapons.aim
+print (item 3 of save_one.met)
+remember "weapons" save_one.weapons in vault
+w = recall "weapons" in vault start { power: 0, aim: { 0, 0 } }
+print w.power
+print w.aim
+remember "numbers" [ 1 2.5 3 ]
+numbers = recall "numbers" start [ ]
+print (count numbers)
+print (item 2 of numbers)
+none = recall "nothing here" start [ 4 ]
+print (item 1 of none)
+empty = recall "never kept" start [ ]
+print (count empty)
