@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: 0BSD
 #
-# Builds the AV1 decoder dav1d and the VP9 and VP8 decoder libvpx, static and decoding only, into
+# Builds the AV1 decoder dav1d and the VP9 and VP8 decoder libvpx, static, with the VP9 encoder, into
 # .cache/sound/video (include/ and lib/), for tools/sound-libs.sh to link into the sound library. They
 # are built with their assembly where the processor has it: dav1d needs meson and ninja, libvpx
 # needs make, and on x86 both need nasm (without it the build goes on without assembly, slower, and
@@ -63,7 +63,7 @@ mkdir -p "$work/vpx"
 (
 	cd "$work/vpx"
 	"$vpx/configure" $target $asm_flag --disable-examples --disable-tools --disable-docs --disable-unit-tests \
-		--disable-vp8-encoder --disable-vp9-encoder --disable-webm-io --enable-pic --disable-install-bins --disable-install-srcs \
+		--disable-vp8-encoder --disable-webm-io --enable-pic --disable-install-bins --disable-install-srcs \
 		--enable-static --disable-shared --extra-cflags=-fvisibility=hidden >"$work/vpx.log" 2>&1 &&
 		make -j"$jobs" >>"$work/vpx.log" 2>&1
 ) || { tail -30 "$work/vpx.log" >&2; exit 1; }

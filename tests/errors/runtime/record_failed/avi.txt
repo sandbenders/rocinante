@@ -3,6 +3,6 @@
 2 │ record "clip.avi"
   │ ^^^^^^^^^^^^^^^^^
 
-I make `.apng` animations myself and `.mp4`, `.mov`, `.webm`, `.mkv` and `.gif` videos with ffmpeg, so the name has to end in one of those. The sketch carries on.
+I make `.apng` animations and `.webm` videos myself and `.mp4`, `.mov`, `.mkv` and `.gif` videos with ffmpeg, so the name has to end in one of those. The sketch carries on.
 
 Record an animation like this:  record "clip.apng"

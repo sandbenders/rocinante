@@ -45,6 +45,12 @@ foreign lib {
 	roci_mpeg_advance :: proc(movie: rawptr, seconds: f64) ---
 	roci_mpeg_seek :: proc(movie: rawptr, time: f64) -> c.int ---
 	roci_video_available :: proc() -> c.int ---
+
+	// Recording to WebM (c/roci_record.h); record.odin wraps them.
+	roci_record_open :: proc(path: cstring, width, height, fps, quality: c.int) -> rawptr ---
+	roci_record_frame :: proc(recorder: rawptr, rgba: [^]u8) -> c.int ---
+	roci_record_close :: proc(recorder: rawptr) -> i64 ---
+
 	roci_mpeg_loop :: proc(movie: rawptr, on: c.int) ---
 	roci_mpeg_time :: proc(movie: rawptr) -> f64 ---
 	roci_mpeg_ended :: proc(movie: rawptr) -> c.int ---

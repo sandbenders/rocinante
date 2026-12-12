@@ -295,10 +295,12 @@ on key "r" [ record "clip.apng" ]
 on key "e" [ no record ]
 ```
 
-For a video, give the name a video ending (`.mp4`, `.mov`, `.webm`, `.mkv` or `.gif`) and rocinante hands the frames to `ffmpeg`, the free program most people who make videos already have. It is not part of rocinante, so when it is not installed `record` says so and how to get it, and the sketch carries on:
+For a video, end the name in `.webm` and rocinante makes the video itself (VP9, which plays in every browser), with nothing to install:
 
 ```roci
-record "clip.mp4"
+record "clip.webm"
 ```
 
-The movie plays at 60 frames a second, one frame of the sketch to each frame of the movie, so a sketch that keeps up with 60 frames a second records in real time, and `roci run sketch --frames 600` draws ten seconds with no window, as fast as the computer can. A plain name goes in the sketch's `output` folder, folders in the name are made, and a window that changes size while it is recorded leaves out the frames of the other size. An animation is kept in memory until it is written, so it stops by itself after about half a gigabyte and writes what it has; a video made with `ffmpeg` has no such limit. If `ffmpeg` fails, the message says what it said, and its log is kept beside the file. `examples/export` records a video with `m` and an animation with `a`.
+For `.mp4`, `.mov`, `.mkv` or `.gif`, rocinante hands the frames to `ffmpeg`, the free program most people who make videos already have. It is not part of rocinante, so when it is not installed `record` says so and how to get it, and the sketch carries on. A computer where rocinante was built without its video libraries also gives `.webm` to `ffmpeg`.
+
+The movie plays at 60 frames a second, one frame of the sketch to each frame of the movie, so a sketch that keeps up with 60 frames a second records in real time, and `roci run sketch --frames 600` draws ten seconds with no window, as fast as the computer can. A plain name goes in the sketch's `output` folder, folders in the name are made, and a window that changes size while it is recorded leaves out the frames of the other size. An animation is kept in memory until it is written, so it stops by itself after about half a gigabyte and writes what it has; a video has no such limit. If `ffmpeg` fails, the message says what it said, and its log is kept beside the file. `examples/export` records a video with `m` and an animation with `a`.

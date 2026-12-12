@@ -37,6 +37,7 @@
 #include "roci_aac.h"
 #include "roci_movie.h"
 #include "roci_mpeg_audio.h"
+#include "roci_record.h"
 #ifdef __APPLE__
 #include "roci_apple.h"
 #endif

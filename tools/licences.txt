@@ -33,7 +33,7 @@ vendor:portmidi MIT
 # and pl_mpeg (MPEG-1 movies, Dominic Szablewski, MIT by its SPDX line, checked 2026-11-19), vendor/sound/c/pl_mpeg.h copied
 # from commit c871f2be022ece7ef4f64230b4fb8e1fb9eb6023 of github.com/phoboslab/pl_mpeg (2025-12-30, sha256 3a8cb30c83c2a1147719c30fe0c8b93da2987aa43140077c575b39aaa75fc2c9).
 # The movie decoders of tools/video-libs.sh, built static into the same library: dav1d 1.5.5 (VideoLAN, AV1; BSD-2-Clause by its COPYING, checked 2026-12-07) and libvpx 1.17.0
-# (the WebM Project, VP9 and VP8; BSD-3-Clause by its LICENSE, with its PATENTS file, an additional patent grant, checked 2026-12-07), fetched by tools/fetch-video.sh with their checksums checked. Both were approved by Fabrizio on 2026-11-19.
+# (the WebM Project, VP9 and VP8; BSD-3-Clause by its LICENSE, with its PATENTS file, an additional patent grant, checked 2026-12-07), fetched by tools/fetch-video.sh with their checksums checked. Both were approved by Fabrizio on 2026-11-19; libvpx's VP9 encoder, the other half of the same library, is built in too since 2026-12-12 (recording to WebM), under the same licence and patent grant.
 # The strictest of these is MIT. pl_mpeg has no LICENSE file: its header says `SPDX-License-Identifier: MIT` and names its author, and its README says "MIT licensed" (read 2026-11-19); the header ships as it is.
 vendor/sound    MIT
 # sancho: rocinante's own PNG writer and deflate, published on their own; its LICENSE is 0BSD (checked 2026-10-30).

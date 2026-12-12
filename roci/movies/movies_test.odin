@@ -252,7 +252,7 @@ when ODIN_OS != .Windows {
 		roci.start_headless(1)
 		defer roci.shutdown()
 		roci.circle(10, 10, 5)
-		out := strings.concatenate({folder, "/clip.webm"})
+		out := strings.concatenate({folder, "/clip.mkv"})
 		defer delete(out)
 		ok, _ := roci.record(out)
 		testing.expect(t, ok)

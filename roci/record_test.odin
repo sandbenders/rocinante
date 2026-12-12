@@ -6,6 +6,7 @@ import "core:strings"
 import "core:thread"
 import "core:testing"
 import "gfx"
+import sound_files "../vendor/sound"
 
 // A frame source for tests: a picture of the size asked for, every pixel one byte value, so a
 // movie of them has known contents. It never draws, so it never starts SDL on a test thread.
@@ -235,4 +236,62 @@ test_a_write_to_a_pipe_goes_through_whole_and_fails_when_the_reader_is_gone :: p
 	testing.expect(t, !write_all(write_end, data[:1000]))
 	os.close(write_end)
 	testing.expect(t, write_all(nil, nil), "nothing to write is written")
+}
+
+@(test)
+test_a_webm_is_written_here_from_the_frames_and_needs_no_ffmpeg :: proc(t: ^testing.T) {
+	if !sound_files.video_available() {
+		return
+	}
+	_ = os.remove_all("output/tests/record_webm")
+	set_ffmpeg("output/tests/record_webm/there-is-no-ffmpeg-here")
+	defer set_ffmpeg("")
+	set_frame_source(solid_frames)
+	defer set_frame_source(nil)
+	start_headless(1)
+	defer shutdown()
+	circle(10, 10, 5)
+	ok, why := record("output/tests/record_webm/a.webm")
+	testing.expect(t, ok, why)
+	for _ in 0 ..< 5 {
+		step()
+	}
+	no_record()
+	results := take_record_results()
+	if !testing.expect_value(t, len(results), 1) {
+		return
+	}
+	testing.expect(t, results[0].ok, results[0].why)
+	testing.expect_value(t, results[0].frames, 5)
+	testing.expect_value(t, results[0].why, "")
+	data, err := os.read_entire_file("output/tests/record_webm/a.webm", context.temp_allocator)
+	testing.expect(t, err == nil)
+	movie, opened := sound_files.movie_open(data)
+	if testing.expect(t, opened, "the file is a movie") {
+		defer sound_files.movie_close(&movie)
+		testing.expect_value(t, movie.width, 800)
+		testing.expect(t, movie.duration > 0.08 && movie.duration < 0.09, "five frames at 60 a second")
+	}
+}
+
+@(test)
+test_a_webm_that_cannot_be_started_says_why_and_ends_the_recording :: proc(t: ^testing.T) {
+	if !sound_files.video_available() {
+		return
+	}
+	os.make_directory_all("output/tests/record_webm_bad")
+	testing.expect(t, os.write_entire_file("output/tests/record_webm_bad/file", []byte{1}) == nil)
+	set_frame_source(solid_frames)
+	defer set_frame_source(nil)
+	start_headless(1)
+	defer shutdown()
+	ok, _ := record("output/tests/record_webm_bad/file/a.webm")
+	testing.expect(t, ok)
+	step()
+	testing.expect(t, !is_recording())
+	results := take_record_results()
+	if testing.expect_value(t, len(results), 1) {
+		testing.expect(t, !results[0].ok)
+		testing.expect(t, strings.contains(results[0].why, "could not"), results[0].why)
+	}
 }

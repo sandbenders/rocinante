@@ -6,9 +6,13 @@
 //   `.apng`  an animated PNG, made here with the writer the pictures use. It needs nothing,
 //            and keeps the frames in memory until the recording ends, so a long recording
 //            stops itself at a memory limit and writes what it has.
-//   `.mp4` `.mov` `.webm` `.mkv` `.gif`   a video made by ffmpeg, the user's own, which the
-//            frames are piped to as they are drawn (so any length goes). ffmpeg is not a
-//            dependency of rocinante: when it is not installed `record` says how to get it.
+//   `.webm`  VP9 pictures in a WebM file, coded here by libvpx and written by a muxer of our own
+//            as the frames are drawn (so any length goes, and nothing needs to be installed), where
+//            this build has the encoder (it comes with the decoders of AV1 and VP9).
+//   `.mp4` `.mov` `.mkv` `.gif` (and `.webm` where this build has no encoder)   a video made by
+//            ffmpeg, the user's own, which the frames are piped to as they are drawn (so any length
+//            goes). ffmpeg is not a dependency of rocinante: when it is not installed `record` says
+//            how to get it.
 //
 // Each frame of the sketch is one frame of the movie, played at RECORD_FPS. A frame whose size
 // differs from the first (the window was resized) is left out, since a movie has one size.
@@ -19,6 +23,7 @@ import "core:math"
 import "core:os"
 import "core:strings"
 import "gfx"
+import sound_files "../vendor/sound"
 import "platform"
 
 // How many frames a second a recording plays at.
@@ -40,7 +45,9 @@ Record_Result :: struct {
 Recording :: struct {
 	path:     string,
 	apng:     bool,
-	ffmpeg:   string, // the program, for a video
+	native:   bool, // a WebM file coded here
+	recorder: sound_files.Recorder,
+	ffmpeg:   string, // the program, for a video made by ffmpeg
 	width:    int, // the size of the first frame, in pixels
 	height:   int,
 	frames:   int,
@@ -55,6 +62,12 @@ Recording :: struct {
 	failed:   string, // why it stopped, said when the recording ends
 	exit_code: int, // what ffmpeg exited with, once it has
 	over:     bool, // the memory limit was reached
+}
+
+// Whether a name is one that this build writes itself: WebM, when the VP9 encoder is in.
+@(private)
+is_native_name :: proc(path: string) -> bool {
+	return extension_of(path) == ".webm" && sound_files.video_available()
 }
 
 // The kinds of file ffmpeg is asked to make.
@@ -124,7 +137,7 @@ is_record_name :: proc(path: string) -> bool {
 	return false
 }
 
-INSTALL_FFMPEG :: "ffmpeg makes videos, and it is not installed here. Install it (macOS: `brew install ffmpeg`, Arch: `pacman -S ffmpeg`, Debian and Ubuntu: `apt install ffmpeg`, FreeBSD: `pkg install ffmpeg`, Windows: `winget install ffmpeg`), or record an `.apng` animation, which needs nothing."
+INSTALL_FFMPEG :: "ffmpeg makes videos, and it is not installed here. Install it (macOS: `brew install ffmpeg`, Arch: `pacman -S ffmpeg`, Debian and Ubuntu: `apt install ffmpeg`, FreeBSD: `pkg install ffmpeg`, Windows: `winget install ffmpeg`), or record a `.webm` or an `.apng`, which need nothing."
 
 // Starts recording the current window into `path`, ending the recording it was making, if any.
 // Gives false and why when it cannot: no window, a name that is not a movie, or no ffmpeg for
@@ -138,11 +151,12 @@ record :: proc(path: string) -> (ok: bool, why: string) {
 		return false, "That is a sound file, and `record` of a window makes movies. To record what plays, say what to record first: `record speakers \"take.wav\"`."
 	}
 	if !is_record_name(path) {
-		return false, "I make `.apng` animations myself and `.mp4`, `.mov`, `.webm`, `.mkv` and `.gif` videos with ffmpeg, so the name has to end in one of those."
+		return false, "I make `.apng` animations and `.webm` videos myself and `.mp4`, `.mov`, `.mkv` and `.gif` videos with ffmpeg, so the name has to end in one of those."
 	}
 	apng := extension_of(path) == ".apng"
+	native := is_native_name(path)
 	program := ""
-	if !apng {
+	if !apng && !native {
 		program = find_ffmpeg()
 		if program == "" {
 			return false, INSTALL_FFMPEG
@@ -154,6 +168,7 @@ record :: proc(path: string) -> (ok: bool, why: string) {
 	rec := new(Recording)
 	rec.path = strings.clone(path)
 	rec.apng = apng
+	rec.native = native
 	rec.ffmpeg = strings.clone(program)
 	w.rec = rec
 	return true, ""
@@ -245,6 +260,19 @@ record_frame :: proc(w: ^Win) {
 		return
 	}
 	defer delete(image.pixels)
+	if rec.native {
+		if !rec.started && !start_native(rec) {
+			end_recording(w)
+			return
+		}
+		if !sound_files.recorder_frame(rec.recorder, image.pixels) {
+			rec.failed = "the video encoder stopped taking frames."
+			end_recording(w)
+			return
+		}
+		rec.frames += 1
+		return
+	}
 	if !rec.started && !start_ffmpeg(rec) {
 		end_recording(w)
 		return
@@ -318,6 +346,24 @@ itoa_ :: proc(n: int) -> string {
 	return string(digits[:])
 }
 
+// Opens the WebM file, the first time a frame is ready (its size is known then).
+@(private)
+start_native :: proc(rec: ^Recording) -> bool {
+	if slash := strings.last_index_byte(rec.path, '/'); slash > 0 {
+		if err := os.make_directory_all(rec.path[:slash]); err != nil && err != .Exist {
+			rec.failed = "The folder for the file could not be made."
+			return false
+		}
+	}
+	recorder, ok := sound_files.recorder_open(rec.path, rec.width, rec.height, RECORD_FPS)
+	if !ok {
+		rec.failed = "The file could not be made, or the video encoder could not start (sizes it takes are 1 to 16,384 pixels a side)."
+		return false
+	}
+	rec.recorder, rec.started = recorder, true
+	return true
+}
+
 // Runs ffmpeg with a pipe for its input, the first time a frame is ready (its size is known then).
 @(private)
 start_ffmpeg :: proc(rec: ^Recording) -> bool {
@@ -370,6 +416,13 @@ end_recording :: proc(w: ^Win) {
 		if why == "" && rec.frames > 0 {
 			why = write_apng(rec)
 		}
+	} else if rec.native {
+		if rec.started {
+			whole := sound_files.recorder_close(&rec.recorder)
+			if why == "" && whole == 0 {
+				why = "the video could not be written whole."
+			}
+		}
 	} else if rec.started {
 		os.close(rec.pipe)
 		state, wait_err := os.process_wait(rec.process)
@@ -393,7 +446,7 @@ end_recording :: proc(w: ^Win) {
 		note := ""
 		switch {
 		case rec.over:
-			note = "It stopped at the memory limit for an animation; a video made with ffmpeg has no such limit."
+			note = "It stopped at the memory limit for an animation; a video has no such limit."
 		case rec.skipped > 0:
 			note = strings.concatenate({itoa_(rec.skipped), " frames of another size were left out."}, context.temp_allocator)
 		}
