@@ -59,6 +59,10 @@ Darwin-arm64) target=--target=arm64-darwin23-gcc ;;
 esac
 asm_flag=
 [ "$asm" = no ] && asm_flag=--disable-x86asm
+# libvpx looks for the assembler with `which`, which a minimal container may not have, and then says neither nasm nor yasm is installed.
+case "$arch" in
+x86_64 | amd64 | i386 | i686) [ "$asm" = yes ] && asm_flag=--as=nasm ;;
+esac
 mkdir -p "$work/vpx"
 (
 	cd "$work/vpx"
