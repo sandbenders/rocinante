@@ -38,6 +38,15 @@ step() { printf "step %s %s\n" "$1" "$2"; }
 result() { printf "result %s %s\n" "$1" "$2"; }
 finished() { printf "finished %s\n" "$*"; }
 fail() { printf "problem %s\n" "$*" >&2; exit 1; }
+# What to say when Xcode could not make the build for the App Store (the log file, then the plain text): a team that has registered no
+# phone gets no profile for the archive either, which the log says in its own words, and the way out is a line.
+store_failure_text() {
+  if grep -q "has no devices" "$1" 2> /dev/null; then
+    printf "%s Apple makes the profile the archive needs only for a team with at least one phone registered: connect a phone to this Mac and open it in Xcode (Window, Devices and Simulators), or add its UDID under Devices in Certificates, Identifiers and Profiles on developer.apple.com, and run this again." "$2"
+  else
+    printf "%s" "$2"
+  fi
+}
 
 [ "$(uname -s)" = Darwin ] || fail "An iPhone app can only be built on a Mac, because Apple's tools only run there."
 # the build must be of the SDL release whose source the libraries are compiled against (an older build is left by a version bump)
@@ -107,7 +116,9 @@ if [ -d "$sketch_folder/assets" ]; then
   cp -R "$sketch_folder/assets" "$out/proj/assets"
 fi
 
-step sign "Signing the app"
+# a build for the App Store is archived and signed for distribution below; the development build before it needs a development profile,
+# which Apple makes only for a team with a registered phone, and a store build must not need one
+[ -n "${APP_STORE:-}" ] || step sign "Signing the app"
 mkdir -p "$out/proj/Sketch.xcodeproj"
 cat > "$out/proj/Sketch.xcodeproj/project.pbxproj" <<PBX
 // !\$*UTF8*\$!
@@ -238,6 +249,7 @@ cat > "$out/proj/Sketch.xcodeproj/project.pbxproj" <<PBX
 	rootObject = A0000001;
 }
 PBX
+if [ -z "${APP_STORE:-}" ]; then
 (cd "$out/proj" && xcodebuild -project Sketch.xcodeproj -target RocinanteSketch \
   -configuration Debug -sdk iphoneos -allowProvisioningUpdates \
   CONFIGURATION_BUILD_DIR="$out/app" build > "$out/xcode.log" 2>&1) || { tail -25 "$out/xcode.log" >&2; fail "Xcode could not sign the app. The whole of it is in $out/xcode.log."; }
@@ -251,6 +263,7 @@ if [ -n "${APP_IPA:-}" ]; then
   (cd "$out/ipa" && zip -qry "$APP_IPA" Payload) || fail "The .ipa could not be zipped."
   result ipa "$APP_IPA"
 fi
+fi
 if [ -n "${APP_STORE:-}" ]; then
   # the build for the App Store: archived, then exported with a distribution signature that Xcode makes from the team's account
   # (a paid Apple Developer Program team; a free account has no such signature). APP_STORE is `export`, which makes an .ipa to
@@ -258,12 +271,12 @@ if [ -n "${APP_STORE:-}" ]; then
   step sign "Archiving the app for the App Store"
   (cd "$out/proj" && xcodebuild archive -project Sketch.xcodeproj -scheme RocinanteSketch -configuration Debug -sdk iphoneos \
     -allowProvisioningUpdates -archivePath "$out/$product.xcarchive" > "$out/archive.log" 2>&1) \
-    || { tail -25 "$out/archive.log" >&2; fail "Xcode could not archive the app. The whole of it is in $out/archive.log."; }
+    || { tail -25 "$out/archive.log" >&2; fail "$(store_failure_text "$out/archive.log" "Xcode could not archive the app. The whole of it is in $out/archive.log.")"; }
   step sign "Signing the app for the App Store"
   rm -rf "$out/appstore"
   xcodebuild -exportArchive -archivePath "$out/$product.xcarchive" -exportPath "$out/appstore" \
     -exportOptionsPlist "$APP_EXPORT_OPTIONS" -allowProvisioningUpdates > "$out/export.log" 2>&1 \
-    || { tail -25 "$out/export.log" >&2; fail "Xcode could not make the build for the App Store: it needs a paid Apple Developer Program account for your team, and the app's id registered in App Store Connect. The whole of it is in $out/export.log."; }
+    || { tail -25 "$out/export.log" >&2; fail "$(store_failure_text "$out/export.log" "Xcode could not make the build for the App Store: it needs a paid Apple Developer Program account for your team, and the app's id registered in App Store Connect. The whole of it is in $out/export.log.")"; }
   if [ "$APP_STORE" = upload ]; then
     result uploaded "App Store Connect has the build; it shows under TestFlight after Apple has processed it"
   else
@@ -273,7 +286,8 @@ if [ -n "${APP_STORE:-}" ]; then
     result appstore "${APP_STORE_IPA:-$out/appstore.ipa}"
   fi
 fi
-[ -z "${NO_INSTALL:-}" ] || exit 0
+# a build for the App Store has no development app to put on a phone
+[ -z "${NO_INSTALL:-}" ] && [ -z "${APP_STORE:-}" ] || exit 0
 step install "Installing the app"
 xcrun devicectl device install app --device "$DEVICE" "$out/app/$product.app" > "$out/install.log" 2>&1 \
   || xcrun devicectl device install app --device "$DEVICE" "$out/app/$product.app" > "$out/install.log" 2>&1 \

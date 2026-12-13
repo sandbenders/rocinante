@@ -26,7 +26,7 @@ Plug the phone in, unlock it and trust the Mac, find its id with `xcrun devicect
 
 ## What the signature allows
 
-The app is signed with your development team, so it runs only on phones that signature knows, and a free account's signature lasts seven days.
+The app and the `.ipa` that plain `roci package ios` makes are signed with your development team, so they run only on phones that signature knows, and a free account's signature lasts seven days. The App Store build below is another one, signed for distribution.
 
 ## For TestFlight and the App Store
 
@@ -36,4 +36,4 @@ That needs a paid Apple Developer Program membership, and an app record in App S
 roci package ios --app-store
 ```
 
-makes `<name>-<version>-ios-appstore.ipa`, signed for distribution by Xcode with your team's account, and `--upload` also sends it to App Store Connect (Xcode must be signed in to that account; otherwise send the `.ipa` with Transporter). It shows under TestFlight once Apple has processed it. The build number is the one `roci` counts, so each upload is a new build. The first upload asks you about encryption in App Store Connect. With a free account `roci` stops at that step and says so.
+makes only the build for the store, `<name>-<version>-ios-appstore.ipa`, signed for distribution by Xcode with your team's account; no app for a plugged-in phone is made with it. `--upload` sends it to App Store Connect and keeps no copy (Xcode must be signed in to that account; otherwise leave `--upload` out and send the `.ipa` with Transporter). It shows under TestFlight once Apple has processed it. The build number is the one `roci` counts, so each upload is a new build. The first upload asks you about encryption in App Store Connect. With a free account `roci` stops at that step and says so. Apple makes the profile for the archive only for a team that has at least one phone registered; if Xcode says the team "has no devices", connect a phone to this Mac and open it in Xcode (Window, Devices and Simulators), or add its UDID under Devices in Certificates, Identifiers and Profiles on developer.apple.com, and run it again.
