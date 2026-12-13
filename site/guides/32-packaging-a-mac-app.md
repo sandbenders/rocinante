@@ -1,6 +1,6 @@
 ---
 title: "Making a Mac app"
-summary: "Turn a sketch into a Mac app with roci package macos: the name, id and version it asks once, what goes inside, and what a Mac says when it is opened."
+summary: "Turn a sketch into a Mac app with roci package macos: name, id and version, what goes inside, what a Mac says when it opens, and the Mac App Store build."
 weight: 32
 ---
 
@@ -55,6 +55,34 @@ notary-profile = "my-profile"
 ```
 
 `roci package` says at the end which of the three cases the app is in.
+
+## For the Mac App Store
+
+The Mac App Store takes another build than the one sold from a website, and `--app-store` makes it:
+
+```
+roci package macos --app-store
+```
+
+It needs, besides a paid Apple Developer Program membership and an app record in App Store Connect with the same bundle id (and the macOS platform):
+
+- two certificates of your team in the keychain, an `Apple Distribution` one for the app and a `Mac Installer Distribution` one for the installer package (their older names, `3rd Party Mac Developer Application` and `Installer`, work too); `roci` takes the first of each, or the ones `sketch.toml` names;
+- a Mac App Store provisioning profile for the app's id, downloaded from developer.apple.com (Certificates, Identifiers and Profiles, Profiles) and named in `sketch.toml`;
+- a category, because the store files an app under one.
+
+```
+[macos]
+category = "public.app-category.games"
+provisioning-profile = "Wildvex_Mac_App_Store.provisionprofile"
+app-identity = "Apple Distribution: Your Name (TEAMID)"
+installer-identity = "Mac Installer Distribution: Your Name (TEAMID)"
+```
+
+The profile is read from the sketch's folder, and `app-identity` and `installer-identity` can be left out to take what the keychain has. What comes out is `<name>-<version>-macos-appstore.pkg` in `output/package/macos`, which you send to App Store Connect with Transporter. A store build is not notarised and has no disk image, and it is not run on the Mac that makes it: only the store runs it.
+
+The store runs apps in the App Sandbox, so the app can do only what its keys allow. `roci` gives it a key for each thing the sketch uses: the microphone and the camera (`mic`, `webcam`), going out over the network (`fetch`, `tcp connect`, `websocket connect`, `udp send`, `osc send`), listening (`tcp listen`, `osc listen`, `on osc`, `on udp`), the file dialogs (`ask file`, `ask folder`, `ask save`) and serial ports. A sketch that uses none of them gets the sandbox and nothing more. What the app writes (`save`, `record`, `remember`, the vault) goes in its own container, not in the usual folders.
+
+This is written from Apple's documentation and **has not yet been tried with a store certificate**: where a sandboxed sketch keeps its files, and whether a serial port opens inside the sandbox, are still to be seen.
 
 ## What it needs
 

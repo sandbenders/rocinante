@@ -66,8 +66,8 @@ Package_Args :: struct {
 	category: string,
 	team:    string, // the Apple development team that signs an iPhone app
 	yes:     bool,
-	app_store: bool, // iOS: also make the build for the App Store (an .ipa signed for distribution)
-	upload:  bool,   // iOS: and send it to App Store Connect
+	app_store: bool, // iOS: also make the build for the App Store (an .ipa signed for distribution); macOS: make the build for the Mac App Store alone (an installer package)
+	upload:  bool,   // iOS: and send it to App Store Connect (not yet for a Mac)
 }
 
 parse_package_args :: proc(args: []string) -> Package_Args {
@@ -141,6 +141,8 @@ resolve_settings :: proc(current: folder.Settings, a: Package_Args, sketch_folde
 	if a.sign != "" {
 		if a.target == "windows" {
 			r.settings.windows_certificate = a.sign
+		} else if a.target == "macos" && a.app_store {
+			r.settings.store_app_identity = a.sign
 		} else {
 			r.settings.identity = a.sign
 		}

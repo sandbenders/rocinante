@@ -99,6 +99,11 @@ package_macos :: proc(a: Package_Args, out, err: ^strings.Builder) -> int {
 	}
 	wants_dmg := slice.contains(formats, Mac_Format.Dmg)
 	wants_zip := slice.contains(formats, Mac_Format.Zip)
+	store := a.app_store
+	if a.upload {
+		fmt.sbprintf(err, "I cannot send a Mac build to App Store Connect yet. Run it with --app-store alone, and send the .pkg it makes with Transporter (Apple's app).\n")
+		return 2
+	}
 	now := time.now()
 	version := version_for_app(settings.version, now)
 	build_number := settings.build + 1
@@ -113,6 +118,21 @@ package_macos :: proc(a: Package_Args, out, err: ^strings.Builder) -> int {
 	if !folder.ensure_directory(work) {
 		fmt.sbprintf(err, "I cannot make the folder `%s`.\n", work)
 		return 2
+	}
+	// a build for the Mac App Store needs its certificates, its profile and a category: asked for before anything is compiled
+	store_inputs: Store_Inputs
+	if store {
+		listing, _ := probe_all("security", "find-identity", "-v")
+		profile_file := settings.store_profile
+		if profile_file != "" && !strings.has_prefix(profile_file, "/") {
+			profile_file = strings.concatenate({sketch_folder, "/", profile_file}, context.temp_allocator)
+		}
+		problem: string
+		store_inputs, problem = resolve_store_inputs(settings.store_app_identity, settings.store_installer_identity, profile_file, settings.category, listing, os.is_file(profile_file))
+		if problem != "" {
+			fmt.sbprintf(err, "%s\n", problem)
+			return 2
+		}
 	}
 	begin_packaging(fmt.tprintf("Packaging %s %s (build %d) for macOS %s", settings.name, version, build_number, arch))
 
@@ -259,6 +279,22 @@ package_macos :: proc(a: Package_Args, out, err: ^strings.Builder) -> int {
 		return 5
 	}
 
+	if store {
+		built := Store_Build{inputs = store_inputs, uses = uses, id = settings.id, app = app, installed = installed, frameworks = frameworks, work = work, package_ = strings.concatenate({work, "/", store_package_name(slug, version)}, context.temp_allocator)}
+		if finished := finish_store_build(built, err); finished != 0 {
+			return finished
+		}
+		settings.build = build_number
+		_ = folder.write_settings(sketch_folder, settings)
+		end_packaging(true)
+		term.progress_result(&packaging, "app", app)
+		term.progress_result(&packaging, "pkg", built.package_)
+		fmt.println()
+		fmt.println(term.out(store_note(), .Dim))
+		say_icons(icons)
+		_ = out
+		return 0
+	}
 	// ---- signing ----
 	identity := settings.identity
 	if identity == "" {

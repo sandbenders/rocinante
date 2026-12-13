@@ -332,3 +332,30 @@ test_the_store_entitlements_hold_the_sandbox_the_team_and_a_key_for_each_use_of_
 test_the_installer_package_of_a_store_build_is_named_for_the_app_and_its_version :: proc(t: ^testing.T) {
 	testing.expect_value(t, store_package_name("wildvex", "1.0.1"), "wildvex-1.0.1-macos-appstore.pkg")
 }
+
+@(test)
+test_a_store_build_says_what_is_missing_in_the_order_it_is_needed :: proc(t: ^testing.T) {
+	both := "1) A \"Apple Distribution: Ada (T1)\"\n2) B \"3rd Party Mac Developer Installer: Ada (T1)\"\n"
+	inputs, problem := resolve_store_inputs("", "", "Wild.provisionprofile", "public.app-category.games", both, true)
+	testing.expect_value(t, problem, "")
+	testing.expect_value(t, inputs, Store_Inputs{app_identity = "Apple Distribution: Ada (T1)", installer_identity = "3rd Party Mac Developer Installer: Ada (T1)", team = "T1", profile = "Wild.provisionprofile"})
+	// the names in sketch.toml win over the keychain's
+	inputs, problem = resolve_store_inputs("Apple Distribution: Ada (T1)", "Mac Installer Distribution: Ada (T1)", "p", "c", "", true)
+	testing.expect_value(t, problem, "")
+	testing.expect_value(t, inputs.installer_identity, "Mac Installer Distribution: Ada (T1)")
+	// each thing that is missing is asked for, naming where to get it
+	_, problem = resolve_store_inputs("", "", "p", "c", "", true)
+	testing.expect(t, strings.contains(problem, "sign the app") && strings.contains(problem, "Apple Distribution"), problem)
+	_, problem = resolve_store_inputs("", "", "p", "c", "1) A \"Apple Distribution: Ada (T1)\"\n", true)
+	testing.expect(t, strings.contains(problem, "installer package") && strings.contains(problem, "Mac Installer Distribution"), problem)
+	_, problem = resolve_store_inputs("Apple Distribution: Ada", "Mac Installer Distribution: Ada (T1)", "p", "c", "", true)
+	testing.expect(t, strings.contains(problem, "cannot read the team"), problem)
+	_, problem = resolve_store_inputs("Apple Distribution: Ada (T1)", "Mac Installer Distribution: Ada (T2)", "p", "c", "", true)
+	testing.expect(t, strings.contains(problem, "different teams"), problem)
+	_, problem = resolve_store_inputs("", "", "", "c", both, false)
+	testing.expect(t, strings.contains(problem, "provisioning profile") && strings.contains(problem, ".provisionprofile"), problem)
+	_, problem = resolve_store_inputs("", "", "Wild.provisionprofile", "c", both, false)
+	testing.expect(t, strings.contains(problem, "is not there"), problem)
+	_, problem = resolve_store_inputs("", "", "p", "  ", both, true)
+	testing.expect(t, strings.contains(problem, "category"), problem)
+}
