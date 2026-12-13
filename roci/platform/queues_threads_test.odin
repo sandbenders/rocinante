@@ -10,6 +10,7 @@ package platform
 import "core:fmt"
 import "core:strconv"
 import "core:strings"
+import "core:sync"
 import "core:testing"
 import "core:thread"
 import "core:time"
@@ -40,6 +41,9 @@ test_the_lines_of_several_clients_reach_a_server_whole_once_and_in_each_clients_
 	}
 	if !testing.expect_value(t, opened, TCP_PEERS) {
 		return
+	}
+	for c in clients {
+		wait_dialed(c)
 	}
 	// all of them write at once: each line says who wrote it and which it is
 	for i in 0 ..< LINES_EACH {
@@ -92,6 +96,21 @@ wait_until :: proc(e: ^Tcp_Endpoint, want: int, got: ^[dynamic]Tcp_Happened) {
 	for _ in 0 ..< 1200 {
 		tcp_take(e, got)
 		if len(got) >= want {
+			return
+		}
+		time.sleep(5 * time.Millisecond)
+	}
+}
+
+// Waits, for six seconds at most, until a client endpoint holds its connection: it dials on its own thread, and the server may have
+// accepted it before the client has noted it, when a send would find nobody to give the bytes to.
+@(private = "file")
+wait_dialed :: proc(e: ^Tcp_Endpoint) {
+	for _ in 0 ..< 1200 {
+		sync.lock(&e.lock)
+		dialed := len(e.conns) > 0
+		sync.unlock(&e.lock)
+		if dialed {
 			return
 		}
 		time.sleep(5 * time.Millisecond)
