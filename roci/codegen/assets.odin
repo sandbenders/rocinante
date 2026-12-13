@@ -136,6 +136,7 @@ maybe :: proc(g: ^Gen, options: []lang.IR_Option, word: string) -> string {
 @(private)
 asset_verbs :: proc(g: ^Gen, e: ^lang.IR, c: lang.IR_Call, args: []string) -> (text: string, gives: bool, handled: bool) {
 	name := c.verb.name
+	note_sandbox_use(g, name)
 	switch name {
 	case "load":
 		#partial switch kind_of(g, e) {
@@ -848,4 +849,19 @@ sketch_option :: proc(options: []lang.IR_Option) -> string {
 		}
 	}
 	return "false"
+}
+
+// Notes in `uses` what a verb reaches outside the sketch, for the keys of a sandboxed Mac app.
+@(private)
+note_sandbox_use :: proc(g: ^Gen, verb: string) {
+	switch verb {
+	case "fetch", "fetch picture", "post", "tcp connect", "websocket connect", "websocket send", "udp send", "osc send":
+		g.uses.network_out = true
+	case "tcp listen", "osc listen":
+		g.uses.network_in = true
+	case "ask file", "ask folder", "ask save":
+		g.uses.files = true
+	case "serial open", "serial ports", "firmata connect":
+		g.uses.serial = true
+	}
 }

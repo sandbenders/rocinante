@@ -691,6 +691,33 @@ test_the_program_says_whether_the_sketch_uses_the_microphone_and_the_camera :: p
 }
 
 @(test)
+test_the_program_says_what_a_sandboxed_app_would_need_to_be_given_keys_for :: proc(t: ^testing.T) {
+	used :: proc(t: ^testing.T, text: string) -> Uses {
+		result := compile(text)
+		testing.expect_value(t, len(result.problems), 0)
+		return result.uses
+	}
+	// the words in a comment or a text ask for nothing
+	testing.expect_value(t, used(t, "// fetch and ask file and serial ports\ntext \"osc listen\" at 10 10\n"), Uses{})
+	// going out over the network
+	testing.expect_value(t, used(t, "fetch \"https://example.org/\" [\n\tn = 1\n]\n"), Uses{network_out = true})
+	testing.expect_value(t, used(t, "udp send \"hi\" to \"localhost\" port 9200\n"), Uses{network_out = true})
+	testing.expect_value(t, used(t, "osc send \"/a\" [ 1 ]\n"), Uses{network_out = true})
+	testing.expect_value(t, used(t, "tcp connect \"chat\" to \"localhost\" port 9300\n"), Uses{network_out = true})
+	testing.expect_value(t, used(t, "websocket connect \"feed\" to \"wss://example.org/\"\n"), Uses{network_out = true})
+	// listening
+	testing.expect_value(t, used(t, "tcp listen \"server\" port 9300\n"), Uses{network_in = true})
+	testing.expect_value(t, used(t, "osc listen 8000\n"), Uses{network_in = true})
+	testing.expect_value(t, used(t, "on udp 9200 [\n\tn = 1\n]\n"), Uses{network_in = true})
+	// the dialogs, and serial ports and boards
+	testing.expect_value(t, used(t, "ask file \"png\" [\n\tn = 1\n]\n"), Uses{files = true})
+	testing.expect_value(t, used(t, "ports = serial ports\n"), Uses{serial = true})
+	testing.expect_value(t, used(t, "firmata connect \"uno\"\n"), Uses{serial = true})
+	// several at once
+	testing.expect_value(t, used(t, "osc listen 8000\nosc send \"/a\" [ 1 ]\n"), Uses{network_in = true, network_out = true})
+}
+
+@(test)
 test_a_name_a_verb_first_gives_a_value_inside_a_block_is_declared_at_the_top_of_the_verb :: proc(t: ^testing.T) {
 	result := compile("learn spot_in_push [\n\tpush [\n\t\tat_x = 100\n\t\tcircle at at_x 100 radius 40\n\t]\n]\nlearn spot_in_canvas pic [\n\tdraw into pic [\n\t\tr = 20\n\t\tcircle at 50 50 radius r\n\t]\n]\nlearn spot_in_with [\n\twith fill red [\n\t\tw = 5\n\t\tcircle at w w radius w\n\t]\n]\npic = canvas 100 100\nspot_in_canvas pic\ndraw [\n\tspot_in_push\n\tspot_in_with\n\timage pic at 0 0 width 100\n]\n")
 	testing.expect_value(t, len(result.problems), 0)

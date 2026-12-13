@@ -663,12 +663,14 @@ emit_on :: proc(g: ^Gen, s: ^lang.IR_Stmt, k: lang.IR_On) {
 		line(g, "roci.start_midi()")
 	case "osc":
 		handler.event = "Osc"
+		g.uses.network_in = true
 		if len(k.args) > 0 {
 			handler.arg = fmt.tprintf("rt.osc_match(%s, happening.osc.address)", expr(g, k.args[0]))
 		}
 		line(g, "_ = roci.start_osc()")
 	case "udp":
 		handler.event = "Udp"
+		g.uses.network_in = true
 		if len(k.args) > 0 {
 			port := expr(g, k.args[0])
 			handler.arg = fmt.tprintf("happening.udp.to == int(%s)", port)

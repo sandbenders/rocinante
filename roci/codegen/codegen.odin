@@ -40,6 +40,11 @@ Options :: struct {
 Uses :: struct {
 	microphone: bool, // reads `mic` (which `level`, `bands` and `record` take as a source too)
 	camera:     bool, // reads `webcam`, lists the cameras or picks one
+	// what a sandboxed Mac app must be given a key for (the Mac App Store runs only sandboxed apps)
+	network_out: bool, // fetches, posts, dials (`tcp connect`, `websocket connect`) or sends (`udp send`, `osc send`)
+	network_in:  bool, // listens: `tcp listen`, `osc listen`, `on osc`, `on udp`
+	files:       bool, // shows a file dialog (`ask file`, `ask folder`, `ask save`), after which the chosen path may be read or written
+	serial:      bool, // opens a serial port or talks to a board (`serial open`, `serial ports`, `firmata connect`)
 }
 
 Result :: struct {
