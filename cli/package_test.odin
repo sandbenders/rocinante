@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: 0BSD
 package main
 
+import "../roci/codegen"
 import "../roci/folder"
+import "core:fmt"
 import "core:strings"
 import "core:testing"
 import "core:time"
@@ -264,4 +266,69 @@ test_the_app_store_flags_are_read_and_upload_means_the_app_store_too :: proc(t: 
 	testing.expect(t, b.ok && b.app_store && b.upload)
 	c := parse_package_args({"ios"})
 	testing.expect(t, c.ok && !c.app_store && !c.upload)
+}
+
+@(test)
+test_the_store_identities_are_found_by_their_kind_in_the_listing_of_the_keychain :: proc(t: ^testing.T) {
+	listing := `  1) AAAA "Developer ID Application: Ada Lovelace (ABC123DEF4)"
+  2) BBBB "Apple Development: ada@example.org (XYZ)"
+  3) CCCC "Apple Distribution: Ada Lovelace (ABC123DEF4)"
+  4) DDDD "3rd Party Mac Developer Installer: Ada Lovelace (ABC123DEF4)"
+     4 valid identities found
+`
+	app, installer := find_store_identities(listing)
+	testing.expect_value(t, app, "Apple Distribution: Ada Lovelace (ABC123DEF4)")
+	testing.expect_value(t, installer, "3rd Party Mac Developer Installer: Ada Lovelace (ABC123DEF4)")
+	// the older name of the app's identity and the newer name of the installer's are taken too
+	app, installer = find_store_identities("1) A \"3rd Party Mac Developer Application: Ada (T1)\"\n2) B \"Mac Installer Distribution: Ada (T1)\"\n")
+	testing.expect_value(t, app, "3rd Party Mac Developer Application: Ada (T1)")
+	testing.expect_value(t, installer, "Mac Installer Distribution: Ada (T1)")
+	// a Developer ID is for what is sold outside the store, and is neither
+	app, installer = find_store_identities("1) A \"Developer ID Application: Ada (T1)\"\n2) B \"Developer ID Installer: Ada (T1)\"\n0 valid identities found\n")
+	testing.expect_value(t, app, "")
+	testing.expect_value(t, installer, "")
+	app, installer = find_store_identities("")
+	testing.expect_value(t, app, "")
+	testing.expect_value(t, installer, "")
+}
+
+@(test)
+test_the_team_of_an_identity_is_the_text_in_its_last_brackets :: proc(t: ^testing.T) {
+	testing.expect_value(t, team_of_identity("Apple Distribution: Ada Lovelace (ABC123DEF4)"), "ABC123DEF4")
+	testing.expect_value(t, team_of_identity("Apple Distribution: Ada (the first) (T1)"), "T1")
+	testing.expect_value(t, team_of_identity("Apple Distribution: Ada"), "")
+	testing.expect_value(t, team_of_identity("Apple Distribution: Ada ()"), "")
+	testing.expect_value(t, team_of_identity("Apple Distribution: Ada (T1) "), "")
+	testing.expect_value(t, team_of_identity(""), "")
+}
+
+@(test)
+test_the_store_entitlements_hold_the_sandbox_the_team_and_a_key_for_each_use_of_the_sketch :: proc(t: ^testing.T) {
+	plain := store_entitlements_plist(codegen.Uses{}, "ABC123DEF4", "org.example.wildvex")
+	testing.expect(t, strings.contains(plain, "<key>com.apple.security.app-sandbox</key>\n\t<true/>"), plain)
+	testing.expect(t, strings.contains(plain, "<string>ABC123DEF4.org.example.wildvex</string>"), plain)
+	testing.expect(t, strings.contains(plain, "<key>com.apple.developer.team-identifier</key>\n\t<string>ABC123DEF4</string>"), plain)
+	// a sketch that reaches nothing outside itself gets the sandbox and nothing else: no network, no files, no devices
+	for key in ([]string{"network", "files", "device"}) {
+		testing.expectf(t, !strings.contains(plain, fmt.tprintf("com.apple.security.%s", key)), "`%s` is in:\n%s", key, plain)
+	}
+	// and no entitlement that only an app made for this Mac needs
+	testing.expect(t, !strings.contains(plain, "disable-library-validation"), plain)
+	everything := store_entitlements_plist(codegen.Uses{microphone = true, camera = true, network_out = true, network_in = true, files = true, serial = true}, "T", "x.y")
+	for key in ([]string{"device.audio-input", "device.camera", "network.client", "network.server", "files.user-selected.read-write", "device.usb"}) {
+		testing.expectf(t, strings.contains(everything, fmt.tprintf("<key>com.apple.security.%s</key>", key)), "`%s` is missing from:\n%s", key, everything)
+	}
+	// each key is for one use only
+	only_out := store_entitlements_plist(codegen.Uses{network_out = true}, "T", "x.y")
+	testing.expect(t, strings.contains(only_out, "network.client") && !strings.contains(only_out, "network.server") && !strings.contains(only_out, "files.user-selected"), only_out)
+	// every tag that opens is closed
+	testing.expect_value(t, strings.count(everything, "<dict>"), strings.count(everything, "</dict>"))
+	// an id with a character that means something to the file is written safely
+	escaped := store_entitlements_plist(codegen.Uses{}, "T", "a&b.c")
+	testing.expect(t, strings.contains(escaped, "T.a&amp;b.c"), escaped)
+}
+
+@(test)
+test_the_installer_package_of_a_store_build_is_named_for_the_app_and_its_version :: proc(t: ^testing.T) {
+	testing.expect_value(t, store_package_name("wildvex", "1.0.1"), "wildvex-1.0.1-macos-appstore.pkg")
 }

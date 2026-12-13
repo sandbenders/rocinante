@@ -8,6 +8,8 @@ package main
 import "core:fmt"
 import "core:strings"
 
+import "../roci/codegen"
+
 // What the `Info.plist` of an app says.
 Plist_Info :: struct {
 	name:       string, // what people call it
@@ -254,4 +256,82 @@ parse_mac_formats :: proc(text: string, allocator := context.temp_allocator) -> 
 		}
 	}
 	return made[:], ""
+}
+
+// ---- the build for the Mac App Store ----
+
+// The identities of a store build, from what `security find-identity -v` lists (not `-p codesigning`: an installer's certificate is
+// not one for code signing, and that policy leaves it out). The app is signed with `Apple Distribution:` (what Apple calls it now) or
+// `3rd Party Mac Developer Application:` (its older name), the installer package with `3rd Party Mac Developer Installer:` or
+// `Mac Installer Distribution:`; the first of each kind is taken, and either is empty when there is none.
+find_store_identities :: proc(listing: string, allocator := context.temp_allocator) -> (app, installer: string) {
+	for line in strings.split_lines(listing, context.temp_allocator) {
+		open := strings.index_byte(line, '"')
+		close := strings.last_index_byte(line, '"')
+		if open < 0 || close <= open {
+			continue
+		}
+		name := line[open + 1:close]
+		if app == "" && (strings.has_prefix(name, "Apple Distribution:") || strings.has_prefix(name, "3rd Party Mac Developer Application:")) {
+			app = strings.clone(name, allocator)
+		}
+		if installer == "" && (strings.has_prefix(name, "3rd Party Mac Developer Installer:") || strings.has_prefix(name, "Mac Installer Distribution:")) {
+			installer = strings.clone(name, allocator)
+		}
+	}
+	return
+}
+
+// The team of an identity: the text in the last brackets of its name, as `ABC123DEF4` in `Apple Distribution: Ada (ABC123DEF4)`.
+// Empty when the name has none.
+team_of_identity :: proc(identity: string) -> string {
+	close := strings.last_index_byte(identity, ')')
+	open := strings.last_index_byte(identity, '(')
+	if open < 0 || close != len(identity) - 1 || close <= open + 1 {
+		return ""
+	}
+	return identity[open + 1:close]
+}
+
+// What the Mac App Store requires of an app's signature and what the sketch itself asks of the computer. The App Sandbox is
+// required; with it the app has no more rights than the keys below, one for each thing the sketch reaches outside itself (the
+// codegen's `uses`). `com.apple.application-identifier` and `com.apple.developer.team-identifier` are the team and id the
+// provisioning profile names, which the signature must repeat. Serial ports need `device.usb`, the one key for such devices that
+// Apple lists, and whether it lets a port open is untried.
+store_entitlements_plist :: proc(uses: codegen.Uses, team, id: string, allocator := context.temp_allocator) -> string {
+	b := strings.builder_make(allocator)
+	key :: proc(b: ^strings.Builder, name: string) {
+		fmt.sbprintf(b, "\t<key>%s</key>\n\t<true/>\n", name)
+	}
+	strings.write_string(&b, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
+	strings.write_string(&b, "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n")
+	strings.write_string(&b, "<plist version=\"1.0\">\n<dict>\n")
+	key(&b, "com.apple.security.app-sandbox")
+	fmt.sbprintf(&b, "\t<key>com.apple.application-identifier</key>\n\t<string>%s.%s</string>\n", xml_escape(team), xml_escape(id))
+	fmt.sbprintf(&b, "\t<key>com.apple.developer.team-identifier</key>\n\t<string>%s</string>\n", xml_escape(team))
+	if uses.microphone {
+		key(&b, "com.apple.security.device.audio-input")
+	}
+	if uses.camera {
+		key(&b, "com.apple.security.device.camera")
+	}
+	if uses.network_out {
+		key(&b, "com.apple.security.network.client")
+	}
+	if uses.network_in {
+		key(&b, "com.apple.security.network.server")
+	}
+	if uses.files {
+		key(&b, "com.apple.security.files.user-selected.read-write")
+	}
+	if uses.serial {
+		key(&b, "com.apple.security.device.usb")
+	}
+	strings.write_string(&b, "</dict>\n</plist>\n")
+	return strings.to_string(b)
+}
+
+// The name of the installer package of a store build: `wildvex-1.0.1-macos-appstore.pkg`.
+store_package_name :: proc(slug, version: string, allocator := context.temp_allocator) -> string {
+	return strings.concatenate({slug, "-", version, "-macos-appstore.pkg"}, allocator)
 }

@@ -18,6 +18,10 @@
 //     [macos]
 //     identity = "Developer ID Application: Your Name (TEAMID)"
 //     notary-profile = "roci-notary"
+//     app-identity = "3rd Party Mac Developer Application: Your Name (TEAMID)"
+//     installer-identity = "3rd Party Mac Developer Installer: Your Name (TEAMID)"
+//     provisioning-profile = "Wildvex_Mac_App_Store.provisionprofile"
+//     apple-id = "1234567890"
 //
 //     [linux]
 //     maintainer = "Your Name <you@example.org>"
@@ -54,6 +58,10 @@ Settings :: struct {
 	identity: string, // [macos] the signing identity; empty for an ad-hoc signature
 	notary:   string, // [macos] the keychain profile `notarytool` was given
 	category: string, // [macos] the App Store category, such as public.app-category.graphics-design
+	store_app_identity:       string, // [macos] the identity that signs the app for the Mac App Store (an Apple Distribution or 3rd Party Mac Developer Application one)
+	store_installer_identity: string, // [macos] the identity that signs the installer package for the Mac App Store (a Mac Installer Distribution or 3rd Party Mac Developer Installer one)
+	store_profile:            string, // [macos] the Mac App Store provisioning profile of the app's id: a file, as a path from the sketch's folder
+	store_apple_id:           string, // [macos] the app's Apple ID in App Store Connect (a number), which the upload asks for
 	maintainer:  string, // [linux] who looks after the package: `Name <address>`
 	description: string, // [linux] one line about the app, for package managers and menus
 	desktop:     string, // [linux] the menu categories the desktop files it in, as the desktop entry spec writes them: Graphics;
@@ -78,6 +86,10 @@ destroy_settings :: proc(s: ^Settings, allocator := context.allocator) {
 	delete(s.identity, allocator)
 	delete(s.notary, allocator)
 	delete(s.category, allocator)
+	delete(s.store_app_identity, allocator)
+	delete(s.store_installer_identity, allocator)
+	delete(s.store_profile, allocator)
+	delete(s.store_apple_id, allocator)
 	delete(s.maintainer, allocator)
 	delete(s.description, allocator)
 	delete(s.desktop, allocator)
@@ -149,6 +161,10 @@ read_settings :: proc(root: string, allocator := context.allocator) -> (s: Setti
 	s.identity = text(&doc, "macos", "identity", &found, allocator)
 	s.notary = text(&doc, "macos", "notary-profile", &found, allocator)
 	s.category = text(&doc, "macos", "category", &found, allocator)
+	s.store_app_identity = text(&doc, "macos", "app-identity", &found, allocator)
+	s.store_installer_identity = text(&doc, "macos", "installer-identity", &found, allocator)
+	s.store_profile = text(&doc, "macos", "provisioning-profile", &found, allocator)
+	s.store_apple_id = text(&doc, "macos", "apple-id", &found, allocator)
 	s.maintainer = text(&doc, "linux", "maintainer", &found, allocator)
 	s.description = text(&doc, "linux", "description", &found, allocator)
 	s.desktop = text(&doc, "linux", "category", &found, allocator)
@@ -193,6 +209,10 @@ write_settings :: proc(root: string, s: Settings) -> bool {
 	put(&doc, "macos", "identity", s.identity)
 	put(&doc, "macos", "notary-profile", s.notary)
 	put(&doc, "macos", "category", s.category)
+	put(&doc, "macos", "app-identity", s.store_app_identity)
+	put(&doc, "macos", "installer-identity", s.store_installer_identity)
+	put(&doc, "macos", "provisioning-profile", s.store_profile)
+	put(&doc, "macos", "apple-id", s.store_apple_id)
 	put(&doc, "linux", "maintainer", s.maintainer)
 	put(&doc, "linux", "description", s.description)
 	put(&doc, "linux", "category", s.desktop)
