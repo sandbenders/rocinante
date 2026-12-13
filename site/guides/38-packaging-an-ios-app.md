@@ -18,7 +18,7 @@ It asks the name, id and version once and keeps them in `sketch.toml`, then make
 - **Icon**: `icons/icon.svg` or `icons/icon.png`, as in [app icons](../34-app-icons/). The iPhone's is the opaque square.
 - **Orientation**: `orientation = "portrait"`, `"landscape"` or `"any"` in `sketch.toml`.
 - **Launch colour**: `launch-colour = "#101820"` is the colour the phone shows while the app starts, so make it your `background`. It is light gray when you say nothing.
-- **Microphone and camera**: the app asks for them only when the sketch uses `mic` or `webcam`.
+- **Microphone, camera and Bluetooth**: the app asks for the microphone only when the sketch uses `mic`. Its `Info.plist` always carries the reasons for the camera and for game controllers over Bluetooth, because the program holds the code behind `webcam` and the controllers whatever the sketch does, and Apple refuses an upload that has code for them and no reason. They are shown only when the app asks, which a sketch that never says `webcam` does not.
 
 ## Installing it
 

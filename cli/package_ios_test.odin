@@ -126,14 +126,14 @@ test_the_info_plist_gives_the_app_its_name_version_orientation_and_launch_colour
 }
 
 @(test)
-test_the_info_plist_asks_for_the_microphone_and_the_camera_only_when_the_sketch_uses_them :: proc(t: ^testing.T) {
+test_the_info_plist_asks_for_the_microphone_only_when_the_sketch_uses_it_and_always_gives_the_camera_and_bluetooth_reasons :: proc(t: ^testing.T) {
 	orientations, _ := ios_orientations("any")
 	none := ios_info_plist(Ios_Plist_Info{name = "A", version = "1", build = 1, orientations = orientations})
-	testing.expect(t, !strings.contains(none, "NSMicrophoneUsageDescription") && !strings.contains(none, "NSCameraUsageDescription"))
+	testing.expect(t, !strings.contains(none, "NSMicrophoneUsageDescription"))
+	// the camera and Bluetooth reasons are there whatever the sketch does: the program holds the code that asks for them, and Apple refuses an upload without them
+	testing.expect(t, strings.contains(none, "NSCameraUsageDescription") && strings.contains(none, "NSBluetoothAlwaysUsageDescription"))
 	ears := ios_info_plist(Ios_Plist_Info{name = "A", version = "1", build = 1, orientations = orientations, microphone = true})
-	testing.expect(t, strings.contains(ears, "NSMicrophoneUsageDescription") && !strings.contains(ears, "NSCameraUsageDescription"))
-	eyes := ios_info_plist(Ios_Plist_Info{name = "A", version = "1", build = 1, orientations = orientations, camera = true})
-	testing.expect(t, strings.contains(eyes, "NSCameraUsageDescription") && !strings.contains(eyes, "NSMicrophoneUsageDescription"))
+	testing.expect(t, strings.contains(ears, "NSMicrophoneUsageDescription") && strings.contains(ears, "NSCameraUsageDescription") && strings.contains(ears, "NSBluetoothAlwaysUsageDescription"))
 	// three orientations for a sketch that says nothing about it
 	testing.expect_value(t, strings.count(none, "<string>UIInterfaceOrientation"), 3)
 }

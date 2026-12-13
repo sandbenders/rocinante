@@ -96,7 +96,7 @@ package_ios :: proc(a: Package_Args, out, err: ^strings.Builder) -> int {
 	}
 
 	// ---- the files written for the app: its Info.plist and the asset catalog with the icon and the launch colour ----
-	plist := ios_info_plist(Ios_Plist_Info{name = settings.name, version = version, build = build_number, orientations = orientations, microphone = uses.microphone, camera = uses.camera})
+	plist := ios_info_plist(Ios_Plist_Info{name = settings.name, version = version, build = build_number, orientations = orientations, microphone = uses.microphone})
 	plist_file := strings.concatenate({work, "/Info.plist"}, context.temp_allocator)
 	catalog := strings.concatenate({work, "/catalog/Assets.xcassets"}, context.temp_allocator)
 	icon_set := strings.concatenate({catalog, "/AppIcon.appiconset"}, context.temp_allocator)

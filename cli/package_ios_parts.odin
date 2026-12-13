@@ -120,12 +120,13 @@ Ios_Plist_Info :: struct {
 	build:        int,      // CFBundleVersion
 	orientations: []string, // from `ios_orientations`
 	microphone:   bool,     // the sketch uses `mic`: the plist says why it may listen
-	camera:       bool,     // the sketch uses `webcam`: the plist says why it may look
 }
 
 // The `Info.plist` of an app that is packaged for people: its own name, version and build, its icon and the colour of its launch
-// screen from the asset catalog, the orientations it is held in, no status bar, and the reasons for the microphone and the camera
-// only when the sketch uses them (as the Mac app's). `$(EXECUTABLE_NAME)` and `$(PRODUCT_BUNDLE_IDENTIFIER)` are for Xcode to fill in.
+// screen from the asset catalog, the orientations it is held in, no status bar, and the reason for the microphone only when the sketch uses `mic`
+// (as the Mac app's), and the reasons for the camera and for Bluetooth always: Apple reads the program for the calls that reach sensitive data, and
+// every sketch carries the whole runtime, whose webcam code and whose controllers' Bluetooth code are such calls, so an app without the two
+// sentences is refused at the upload (ITMS-90683) whether the sketch looks or not. They are shown only when the app asks. `$(EXECUTABLE_NAME)` and `$(PRODUCT_BUNDLE_IDENTIFIER)` are for Xcode to fill in.
 ios_info_plist :: proc(info: Ios_Plist_Info, allocator := context.temp_allocator) -> string {
 	b := strings.builder_make(allocator)
 	entry :: proc(b: ^strings.Builder, key, value: string) {
@@ -150,9 +151,8 @@ ios_info_plist :: proc(info: Ios_Plist_Info, allocator := context.temp_allocator
 	if info.microphone {
 		entry(&b, "NSMicrophoneUsageDescription", "This sketch can listen to the microphone to draw with sound.")
 	}
-	if info.camera {
-		entry(&b, "NSCameraUsageDescription", "This sketch can use the camera to draw with what it sees.")
-	}
+	entry(&b, "NSCameraUsageDescription", "This sketch can use the camera to draw with what it sees.")
+	entry(&b, "NSBluetoothAlwaysUsageDescription", "This sketch can connect to game controllers.")
 	// the colour is a colour of the asset catalog, so no picture flashes before the sketch's first frame
 	strings.write_string(&b, "\t<key>UILaunchScreen</key>\n\t<dict>\n\t\t<key>UIColorName</key>\n\t\t<string>LaunchBackground</string>\n\t</dict>\n")
 	strings.write_string(&b, "\t<key>UIRequiredDeviceCapabilities</key>\n\t<array>\n\t\t<string>arm64</string>\n\t\t<string>metal</string>\n\t</array>\n")
