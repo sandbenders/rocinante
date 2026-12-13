@@ -123,3 +123,51 @@ test_a_recording_that_cannot_start_or_has_no_pictures_leaves_nothing :: proc(t: 
 	testing.expect(t, !os.exists("output/tests/record-empty.webm"), "a file with no pictures is taken away")
 	testing.expect_value(t, recorder_close(&recorder), 0)
 }
+
+@(test)
+test_a_picture_may_be_reused_at_once_and_a_burst_beyond_the_buffers_arrives_whole_and_in_order :: proc(t: ^testing.T) {
+	if !video_available() {
+		return
+	}
+	os.make_directory_all("output/tests")
+	path := "output/tests/record-burst.webm"
+	defer os.remove(path)
+	width, height, count := 320, 192, 48 // sixteen times the buffers the encoder's thread holds
+	recorder, ok := recorder_open(path, width, height, 24)
+	if !testing.expect(t, ok) {
+		return
+	}
+	// one picture, painted a grey of its own for each frame and given again at once: the encoder must have its own copy
+	picture := make([]byte, width * height * 4, context.temp_allocator)
+	for frame in 0 ..< count {
+		grey := u8(16 + frame * 4)
+		for at := 0; at < len(picture); at += 4 {
+			picture[at], picture[at + 1], picture[at + 2], picture[at + 3] = grey, grey, grey, 255
+		}
+		testing.expect(t, recorder_frame(recorder, picture))
+	}
+	testing.expect_value(t, recorder_close(&recorder), count)
+	testing.expect_value(t, recorder.handle, nil)
+	data, err := os.read_entire_file(path, context.temp_allocator)
+	testing.expect(t, err == nil)
+	movie, opened := movie_open(data)
+	if !testing.expect(t, opened) {
+		return
+	}
+	defer movie_close(&movie)
+	for frame in ([?]int{0, 1, 2, 3, 10, 24, 47}) {
+		movie_seek(movie, (f64(frame) + 0.5) / 24)
+		pixels, fresh := movie_picture(movie)
+		if !testing.expectf(t, fresh, "a picture at frame %d", frame) {
+			continue
+		}
+		want := int(16 + frame * 4)
+		// the middle of the picture, red channel, as the greys were written
+		middle := ((height / 2) * width + width / 2) * 4
+		got := int(pixels[middle])
+		testing.expectf(t, abs(got - want) < 8, "frame %d is grey %d, and %d was recorded", frame, got, want)
+	}
+	// a second close, and a picture after it, are refused
+	testing.expect_value(t, recorder_close(&recorder), 0)
+	testing.expect(t, !recorder_frame(recorder, picture))
+}
