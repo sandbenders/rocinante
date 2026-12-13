@@ -84,3 +84,53 @@ test_a_h264_mp4_is_not_a_movie_this_reads :: proc(t: ^testing.T) {
 	_, ok := add_movie(bytes)
 	testing.expect(t, !ok)
 }
+
+@(test)
+test_a_webm_movie_with_an_opus_track_plays_its_sound_and_the_picture_follows_it :: proc(t: ^testing.T) {
+	start_headless(1)
+	defer shutdown()
+	if !sound_files.video_available() {
+		return
+	}
+	// tests/movies/tiny-opus.webm: two seconds of VP9 pictures with a 440 hertz tone in Opus
+	movie, ok := add_movie(file("tests/movies/tiny-opus.webm"))
+	if !testing.expect(t, ok) {
+		return
+	}
+	testing.expect(t, movie_has_sound(movie_of(movie)), "the Opus track is the movie's sound")
+	length := sound_state(movie_of(movie).sound).length
+	testing.expect(t, length > 1.9 && length < 2.1, "as long as the picture")
+	movie_play(movie)
+	testing.expect(t, sound_state(movie_of(movie).sound).playing)
+	for _ in 0 ..< 30 {
+		step()
+	}
+	heard := sound_state(movie_of(movie).sound)
+	testing.expect(t, heard.at > 0.45 && heard.at < 0.55, "half a second of 1/60 steps")
+	testing.expect(t, abs(movie_state(movie).at - heard.at) < 0.06, "the picture is where the sound is, to a frame or so")
+	// a webm movie with no sound track has none
+	quiet, quiet_ok := add_movie(file("tests/movies/tiny-vp9.webm"))
+	testing.expect(t, quiet_ok)
+	testing.expect(t, !movie_has_sound(movie_of(quiet)))
+}
+
+// tests/movies/tiny-aac.mp4: H.264 pictures and a 440 hertz tone in AAC, read by the system's decoders (a Mac has both).
+when ODIN_OS == .Darwin {
+	@(test)
+	test_an_mp4_movie_with_aac_sound_plays_it_with_its_picture :: proc(t: ^testing.T) {
+		start_headless(1)
+		defer shutdown()
+		movie, ok := add_movie(file("tests/movies/tiny-aac.mp4"))
+		if !testing.expect(t, ok) {
+			return
+		}
+		testing.expect(t, movie_has_sound(movie_of(movie)))
+		movie_play(movie)
+		for _ in 0 ..< 30 {
+			step()
+		}
+		heard := sound_state(movie_of(movie).sound)
+		testing.expect(t, heard.at > 0.45 && heard.at < 0.6, "half a second of 1/60 steps")
+		testing.expect(t, abs(movie_state(movie).at - heard.at) < 0.06)
+	}
+}

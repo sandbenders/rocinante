@@ -34,6 +34,7 @@
 
 #include "roci_aiff.h"
 #include "roci_opus.h"
+#include "roci_web_audio.h"
 #include "roci_aac.h"
 #include "roci_movie.h"
 #include "roci_mpeg_audio.h"
@@ -53,6 +54,7 @@
 static ma_decoding_backend_vtable *roci_backends[] = {
 	&roci_aiff_backend,
 	&roci_opus_backend,
+	&roci_web_audio_backend,
 	&roci_mpeg_audio_backend,
 #ifdef __APPLE__
 	&roci_apple_backend,

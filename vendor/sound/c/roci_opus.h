@@ -285,6 +285,9 @@ static void roci_opus_free(roci_opus *a, const ma_allocation_callbacks *allocati
 	ma_free(a, allocation);
 }
 
+static ma_result roci_opus_start(roci_opus *a, const unsigned char *header, size_t header_size, ma_uint64 last_granule,
+	const ma_allocation_callbacks *allocation, ma_data_source **out);
+
 static ma_result roci_opus_init(void *user_data, ma_read_proc on_read, ma_seek_proc on_seek, ma_tell_proc on_tell, void *source_user,
 	const ma_decoding_backend_config *config, const ma_allocation_callbacks *allocation, ma_data_source **out) {
 	(void)user_data;
@@ -310,7 +313,19 @@ static ma_result roci_opus_init(void *user_data, ma_read_proc on_read, ma_seek_p
 	ma_uint64 last_granule = 0;
 	int parsed = roci_opus_parse(a, file, size, &header, &header_size, &last_granule, allocation);
 	ma_free(file, allocation);
-	if (!parsed || header_size < 19 || header[8] != 1) {
+	if (!parsed) {
+		roci_opus_free(a, allocation);
+		return MA_INVALID_FILE;
+	}
+	return roci_opus_start(a, header, header_size, last_granule, allocation, out);
+}
+
+// Makes the stream from what a container gave: `a` holds the packets (`data`, `packets`, `packet_count`) and `header` is the
+// OpusHead (the Ogg file's first packet, or a WebM track's CodecPrivate). `last_granule` is the frame the container says the
+// stream ends at, or 0 when it does not say. `a` is freed when this fails.
+static ma_result roci_opus_start(roci_opus *a, const unsigned char *header, size_t header_size, ma_uint64 last_granule,
+	const ma_allocation_callbacks *allocation, ma_data_source **out) {
+	if (header == NULL || header_size < 19 || header[8] != 1) {
 		roci_opus_free(a, allocation);
 		return MA_INVALID_FILE;
 	}

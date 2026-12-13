@@ -36,11 +36,11 @@ loop clip
 ```
 
 ```
-ffmpeg -i holiday.mov -an -c:v libvpx-vp9 -b:v 1M holiday.webm
-ffmpeg -i holiday.mov -an -c:v libsvtav1 -crf 35 holiday.mp4
+ffmpeg -i holiday.mov -c:v libvpx-vp9 -b:v 1M -c:a libopus holiday.webm
+ffmpeg -i holiday.mov -c:v libsvtav1 -crf 35 -c:a aac holiday.mp4
 ```
 
-Only their picture is played for now: a `.webm` or `.mp4` has no sound in rocinante yet (`-an` leaves it out), so its `volume` and `pan` read 100 and 0. H.264 and HEVC, the kinds most phones and cameras record, are read on a Mac, by the system's own decoder (rocinante carries none of its own, since the system pays for their licences), in `.mp4`, `.m4v`, `.mov` and `.mkv` files, with the same words as any other movie; on other systems they are not read yet, and ffmpeg turns them into VP9 or AV1 as above. These two decoders are built when rocinante is, and a computer that lacks the tools for them (`meson`, `ninja` and `make`, and `nasm` on an Intel or AMD processor) builds rocinante without them, and says so; a movie of these kinds then says it cannot be read.
+Their sound plays with the picture, with the same words as any movie's: a `.webm` or `.mkv` whose sound is Opus (what `ffmpeg -c:a libopus` makes) always, and a `.mp4`, `.m4v` or `.mov` whose sound is AAC where the system has an AAC decoder (a Mac, Windows and Android; on Linux and the BSDs such a movie plays without sound, and `ffmpeg -i holiday.mp4 -c:v copy -c:a libopus holiday.mkv` gives it one). A movie whose sound is Vorbis, MP3 or anything else plays without it, and its `volume` and `pan` read 100 and 0 as for any movie with no sound. H.264 and HEVC, the kinds most phones and cameras record, are read on a Mac, by the system's own decoder (rocinante carries none of its own, since the system pays for their licences), in `.mp4`, `.m4v`, `.mov` and `.mkv` files, with the same words as any other movie; on other systems they are not read yet, and ffmpeg turns them into VP9 or AV1 as above. These two decoders are built when rocinante is, and a computer that lacks the tools for them (`meson`, `ninja` and `make`, and `nasm` on an Intel or AMD processor) builds rocinante without them, and says so; a movie of these kinds then says it cannot be read.
 
 A file that is not a movie says so, once, and the sketch carries on with a movie that draws nothing:
 
