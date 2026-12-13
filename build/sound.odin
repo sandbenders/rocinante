@@ -6,6 +6,7 @@ package build
 
 import "core:fmt"
 import "core:os"
+import "core:strings"
 
 import "../tools/term"
 
@@ -15,7 +16,13 @@ SOUND_STAMP :: ".cache/sound/" + STAMP_FILE
 // The stamp of what the decoders are made from: their C source, the scripts, and the release of Odin whose vendor folder has miniaudio's and
 // stb_vorbis's source.
 sound_sources_stamp :: proc() -> string {
-	return sources_stamp({"tools/sound-libs.sh", "tools/fetch-opus.sh", "tools/video-libs.sh", "tools/fetch-video.sh", "ODIN_VERSION"}, {"vendor/sound/c"})
+	stamp := sources_stamp({"tools/sound-libs.sh", "tools/fetch-opus.sh", "tools/video-libs.sh", "tools/fetch-video.sh", "ODIN_VERSION"}, {"vendor/sound/c"})
+	// A library built where the video decoders were allowed to fail is not the one a build that insists on them needs, so asking for them
+	// changes the stamp, and a cache holding a library with no decoders is rebuilt (and fails with the real reason) instead of kept.
+	if os.get_env_alloc("ROCI_REQUIRE_VIDEO", context.temp_allocator) != "" {
+		return strings.concatenate({stamp, "+video"}, context.temp_allocator)
+	}
+	return stamp
 }
 
 // Builds the library (`sound-libs`).
