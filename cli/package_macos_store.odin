@@ -103,6 +103,35 @@ finish_store_build :: proc(b: Store_Build, err: ^strings.Builder) -> int {
 }
 
 // What to tell someone when a store build is made: what it is, and what is still theirs to do.
-store_note :: proc() -> string {
-	return "The installer package is for the Mac App Store alone: it is signed for it and the app is sandboxed, so it is not run or opened here. Send it to App Store Connect with Transporter (Apple's app); the app's record there needs the same bundle id and the macOS platform. A store build is not notarised: Apple checks it itself. The app is sandboxed, so what it writes goes in its own container, and an app that does something the sandbox does not allow stops there: this is not tried yet."
+store_note :: proc(uploaded: bool) -> string {
+	sent := "It was sent to App Store Connect." if uploaded else "Send it to App Store Connect with Transporter (Apple's app), or run again with --upload; the app's record there needs the same bundle id and the macOS platform."
+	return strings.concatenate({"The installer package is for the Mac App Store alone: it is signed for it and the app is sandboxed, so it is not run or opened here. ", sent, " A store build is not notarised: Apple checks it itself. The app is sandboxed, so what it writes goes in its own container, and an app that does something the sandbox does not allow stops there: this is not tried yet."}, context.temp_allocator)
+}
+
+// Why a build cannot be sent to App Store Connect, in plain words; empty when it can. The password is never in sketch.toml: it is
+// where `altool` reads it from, a keychain item (`@keychain:name`, made once with `xcrun altool --store-password-in-keychain-item`
+// and an app-specific password) or an environment variable (`@env:NAME`).
+store_upload_problem :: proc(apple_id, user, password: string) -> string {
+	if apple_id == "" || strings.trim_left(apple_id, "0123456789") != "" {
+		return "To send the build I need the app's Apple ID, the number App Store Connect shows under the app's General, App Information. Add `apple-id = \"1234567890\"` (in quotes) to the [macos] part of sketch.toml."
+	}
+	if strings.trim_space(user) == "" {
+		return "To send the build I need the Apple ID (an e-mail address) of the account that may upload it. Add `upload-user = \"you@example.org\"` to the [macos] part of sketch.toml."
+	}
+	keychain := strings.has_prefix(password, "@keychain:") && len(password) > len("@keychain:")
+	environment := strings.has_prefix(password, "@env:") && len(password) > len("@env:")
+	if !keychain && !environment {
+		return "To send the build I need to know where its password is kept, and it must not be written in sketch.toml. Make an app-specific password at account.apple.com, keep it with `xcrun altool --store-password-in-keychain-item roci-upload -u you@example.org -p <the password>`, and add `upload-password = \"@keychain:roci-upload\"` to the [macos] part of sketch.toml (or `@env:NAME` to read an environment variable)."
+	}
+	return ""
+}
+
+// The command that sends the installer package to App Store Connect: `altool --upload-package`, which replaced `--upload-app` (Apple:
+// "the --upload-app command is deprecated"). The app's Apple ID, bundle id, version and build go with it, and `--wait` keeps it until
+// Apple has taken the build in. Written from Apple's pages and `altool --help` (Xcode 27); not yet run against App Store Connect.
+store_upload_command :: proc(package_file, apple_id, id, version: string, build: int, user, password: string, allocator := context.temp_allocator) -> []string {
+	words := []string{"xcrun", "altool", "--upload-package", package_file, "-t", "macos", "--apple-id", apple_id, "--bundle-id", id, "--bundle-short-version-string", version, "--bundle-version", fmt.aprintf("%d", build, allocator = allocator), "-u", user, "-p", password, "--wait"}
+	made := make([]string, len(words), allocator)
+	copy(made, words)
+	return made
 }

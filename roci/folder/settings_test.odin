@@ -19,7 +19,7 @@ test_a_sketch_without_a_sketch_toml_has_empty_settings :: proc(t: ^testing.T) {
 test_settings_are_written_and_read_back_and_a_key_that_is_not_ours_stays :: proc(t: ^testing.T) {
 	root := fresh("settings_round")
 	testing.expect(t, os.make_directory_all(root) == nil)
-	written := Settings{name = "Wild Vex", id = "org.example.wildvex", version = "1.0.1", build = 7, identity = "Developer ID Application: Me (ABC123)", notary = "roci-notary", category = "public.app-category.games", maintainer = "Ada <ada@example.org>", description = "A game about ships", desktop = "Game;", formats = "tar, deb", bsd_formats = "pkg", openbsd_formats = "tar", orientation = "portrait", launch_colour = "#101820", android_category = "game", windows_formats = "zip, msix", windows_certificate = "Ada Lovelace", store_app_identity = "3rd Party Mac Developer Application: Me (ABC123)", store_installer_identity = "3rd Party Mac Developer Installer: Me (ABC123)", store_profile = "Wild_Vex.provisionprofile", store_apple_id = "1234567890"}
+	written := Settings{name = "Wild Vex", id = "org.example.wildvex", version = "1.0.1", build = 7, identity = "Developer ID Application: Me (ABC123)", notary = "roci-notary", category = "public.app-category.games", maintainer = "Ada <ada@example.org>", description = "A game about ships", desktop = "Game;", formats = "tar, deb", bsd_formats = "pkg", openbsd_formats = "tar", orientation = "portrait", launch_colour = "#101820", android_category = "game", windows_formats = "zip, msix", windows_certificate = "Ada Lovelace", store_app_identity = "3rd Party Mac Developer Application: Me (ABC123)", store_installer_identity = "3rd Party Mac Developer Installer: Me (ABC123)", store_profile = "Wild_Vex.provisionprofile", store_apple_id = "1234567890", store_user = "ada@example.org", store_password = "@keychain:roci-upload", encryption = "no"}
 	testing.expect(t, write_settings(root, written))
 	got, problems := read_settings(root, context.temp_allocator)
 	testing.expect_value(t, len(problems), 0)
@@ -49,6 +49,7 @@ test_settings_are_written_and_read_back_and_a_key_that_is_not_ours_stays :: proc
 	testing.expect(t, strings.contains(text_of_written, "orientation = \"portrait\""), text_of_written)
 	testing.expect(t, strings.contains(text_of_written, "launch-colour = \"#101820\""), text_of_written)
 	testing.expect(t, strings.contains(text_of_written, "app-identity = \"3rd Party Mac Developer Application: Me (ABC123)\"") && strings.contains(text_of_written, "installer-identity = ") && strings.contains(text_of_written, "provisioning-profile = \"Wild_Vex.provisionprofile\"") && strings.contains(text_of_written, "apple-id = \"1234567890\""), text_of_written)
+	testing.expect(t, strings.contains(text_of_written, "upload-user = \"ada@example.org\"") && strings.contains(text_of_written, "upload-password = \"@keychain:roci-upload\"") && strings.contains(text_of_written, "non-exempt-encryption = \"no\""), text_of_written)
 	testing.expect(t, strings.contains(text_of_written, "[windows]\nformats = \"zip, msix\"\ncertificate = \"Ada Lovelace\""), text_of_written)
 }
 

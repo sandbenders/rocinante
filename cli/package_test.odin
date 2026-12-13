@@ -359,3 +359,38 @@ test_a_store_build_says_what_is_missing_in_the_order_it_is_needed :: proc(t: ^te
 	_, problem = resolve_store_inputs("", "", "p", "  ", both, true)
 	testing.expect(t, strings.contains(problem, "category"), problem)
 }
+
+@(test)
+test_a_build_is_sent_only_with_the_apple_id_the_account_and_a_place_for_the_password :: proc(t: ^testing.T) {
+	testing.expect_value(t, store_upload_problem("1234567890", "ada@example.org", "@keychain:roci-upload"), "")
+	testing.expect_value(t, store_upload_problem("1234567890", "ada@example.org", "@env:ROCI_UPLOAD"), "")
+	// each missing thing is asked for, and a password in the file is refused
+	testing.expect(t, strings.contains(store_upload_problem("", "ada@example.org", "@env:X"), "Apple ID"))
+	testing.expect(t, strings.contains(store_upload_problem("12ab", "ada@example.org", "@env:X"), "Apple ID"))
+	testing.expect(t, strings.contains(store_upload_problem("123", " ", "@env:X"), "upload-user"))
+	testing.expect(t, strings.contains(store_upload_problem("123", "ada@example.org", ""), "upload-password"))
+	testing.expect(t, strings.contains(store_upload_problem("123", "ada@example.org", "hunter2"), "must not be written"))
+	testing.expect(t, strings.contains(store_upload_problem("123", "ada@example.org", "@keychain:"), "must not be written"))
+	testing.expect(t, strings.contains(store_upload_problem("123", "ada@example.org", "@env:"), "must not be written"))
+}
+
+@(test)
+test_the_command_that_sends_a_build_names_the_package_the_app_and_where_the_password_is :: proc(t: ^testing.T) {
+	command := store_upload_command("out/wild-1.0.1-macos-appstore.pkg", "1234567890", "org.example.wild", "1.0.1", 8, "ada@example.org", "@keychain:roci-upload")
+	testing.expect_value(t, strings.join(command, " ", context.temp_allocator), "xcrun altool --upload-package out/wild-1.0.1-macos-appstore.pkg -t macos --apple-id 1234567890 --bundle-id org.example.wild --bundle-short-version-string 1.0.1 --bundle-version 8 -u ada@example.org -p @keychain:roci-upload --wait")
+}
+
+@(test)
+test_the_encryption_answer_is_written_into_the_plist_only_when_the_person_gave_it :: proc(t: ^testing.T) {
+	base := Plist_Info{name = "A", executable = "a", id = "x.y", version = "1", build = 1}
+	testing.expect(t, !strings.contains(info_plist(base), "ITSAppUsesNonExemptEncryption"))
+	no := base
+	no.encryption = "no"
+	testing.expect(t, strings.contains(info_plist(no), "<key>ITSAppUsesNonExemptEncryption</key>\n\t<false/>"))
+	yes := base
+	yes.encryption = "yes"
+	testing.expect(t, strings.contains(info_plist(yes), "<key>ITSAppUsesNonExemptEncryption</key>\n\t<true/>"))
+	odd := base
+	odd.encryption = "maybe"
+	testing.expect(t, !strings.contains(info_plist(odd), "ITSAppUsesNonExemptEncryption"))
+}

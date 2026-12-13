@@ -22,6 +22,7 @@ Plist_Info :: struct {
 	minimum:    string, // the oldest macOS it runs on
 	microphone: bool,   // the sketch uses `mic`: the plist says why it may listen
 	camera:     bool,   // the sketch uses `webcam`: the plist says why it may look
+	encryption: string, // `yes` or `no`, for ITSAppUsesNonExemptEncryption; empty writes nothing and Apple asks at each upload
 }
 
 // The oldest macOS an app asks for when the computer's own cannot be read: the libraries SDL needs are built for 12.
@@ -93,6 +94,11 @@ info_plist :: proc(info: Plist_Info, allocator := context.temp_allocator) -> str
 	}
 	if info.camera {
 		entry(&b, "NSCameraUsageDescription", "This sketch can use the camera to draw with what it sees.")
+	}
+	// what Apple asks about encryption at every upload; the answer is the person's to give, so it is written only when sketch.toml says it
+	switch info.encryption {
+	case "yes": strings.write_string(&b, "\t<key>ITSAppUsesNonExemptEncryption</key>\n\t<true/>\n")
+	case "no":  strings.write_string(&b, "\t<key>ITSAppUsesNonExemptEncryption</key>\n\t<false/>\n")
 	}
 	strings.write_string(&b, "\t<key>NSHighResolutionCapable</key>\n\t<true/>\n")
 	strings.write_string(&b, "</dict>\n</plist>\n")

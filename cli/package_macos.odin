@@ -100,9 +100,15 @@ package_macos :: proc(a: Package_Args, out, err: ^strings.Builder) -> int {
 	wants_dmg := slice.contains(formats, Mac_Format.Dmg)
 	wants_zip := slice.contains(formats, Mac_Format.Zip)
 	store := a.app_store
-	if a.upload {
-		fmt.sbprintf(err, "I cannot send a Mac build to App Store Connect yet. Run it with --app-store alone, and send the .pkg it makes with Transporter (Apple's app).\n")
+	if settings.encryption != "" && settings.encryption != "yes" && settings.encryption != "no" {
+		fmt.sbprintf(err, "`non-exempt-encryption` in the [macos] part of sketch.toml is `%s`, and it should be \"yes\" or \"no\", your answer to Apple's question whether the app uses encryption that is not exempt.\n", settings.encryption)
 		return 2
+	}
+	if a.upload {
+		if problem := store_upload_problem(settings.store_apple_id, settings.store_user, settings.store_password); problem != "" {
+			fmt.sbprintf(err, "%s\n", problem)
+			return 2
+		}
 	}
 	now := time.now()
 	version := version_for_app(settings.version, now)
@@ -273,7 +279,7 @@ package_macos :: proc(a: Package_Args, out, err: ^strings.Builder) -> int {
 	if !make_icns(fmt.tprintf("%s/macos/%s.iconset", icons.folder, slug), resources, err) {
 		return 5
 	}
-	plist := info_plist(Plist_Info{name = settings.name, executable = names.executable, id = settings.id, version = version, build = build_number, icon = "AppIcon", category = settings.category, minimum = minimum, microphone = uses.microphone, camera = uses.camera})
+	plist := info_plist(Plist_Info{name = settings.name, executable = names.executable, id = settings.id, version = version, build = build_number, icon = "AppIcon", category = settings.category, minimum = minimum, microphone = uses.microphone, camera = uses.camera, encryption = settings.encryption})
 	if os.write_entire_file(strings.concatenate({contents, "/Info.plist"}, context.temp_allocator), transmute([]byte)plist) != nil {
 		fmt.sbprintf(err, "I cannot write the Info.plist of the app.\n")
 		return 5
@@ -284,13 +290,25 @@ package_macos :: proc(a: Package_Args, out, err: ^strings.Builder) -> int {
 		if finished := finish_store_build(built, err); finished != 0 {
 			return finished
 		}
+		// the build number is spent now that a package exists, sent or not: App Store Connect takes each build number once
 		settings.build = build_number
 		_ = folder.write_settings(sketch_folder, settings)
+		if a.upload {
+			say_step(.Check, "Sending the build to App Store Connect")
+			command := store_upload_command(built.package_, settings.store_apple_id, settings.id, version, build_number, settings.store_user, settings.store_password)
+			if _, sent := run_tool(err, "Sending the build to App Store Connect", ..command); !sent {
+				fmt.sbprintf(err, "The installer package is made and is in %s; send it again with Transporter, or run this again to make the next build and send that.\n", built.package_)
+				return 5
+			}
+		}
 		end_packaging(true)
 		term.progress_result(&packaging, "app", app)
 		term.progress_result(&packaging, "pkg", built.package_)
+		if a.upload {
+			term.progress_result(&packaging, "uploaded", "App Store Connect has the build; it shows under TestFlight and in the app's Mac builds after Apple has processed it")
+		}
 		fmt.println()
-		fmt.println(term.out(store_note(), .Dim))
+		fmt.println(term.out(store_note(a.upload), .Dim))
 		say_icons(icons)
 		_ = out
 		return 0

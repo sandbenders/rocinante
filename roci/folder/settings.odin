@@ -22,6 +22,9 @@
 //     installer-identity = "3rd Party Mac Developer Installer: Your Name (TEAMID)"
 //     provisioning-profile = "Wildvex_Mac_App_Store.provisionprofile"
 //     apple-id = "1234567890"
+//     upload-user = "you@example.org"
+//     upload-password = "@keychain:roci-upload"
+//     non-exempt-encryption = "no"
 //
 //     [linux]
 //     maintainer = "Your Name <you@example.org>"
@@ -62,6 +65,9 @@ Settings :: struct {
 	store_installer_identity: string, // [macos] the identity that signs the installer package for the Mac App Store (a Mac Installer Distribution or 3rd Party Mac Developer Installer one)
 	store_profile:            string, // [macos] the Mac App Store provisioning profile of the app's id: a file, as a path from the sketch's folder
 	store_apple_id:           string, // [macos] the app's Apple ID in App Store Connect (a number), which the upload asks for
+	store_user:               string, // [macos] the Apple ID (an e-mail address) that sends the build to App Store Connect
+	store_password:           string, // [macos] where that account's app-specific password is kept: `@keychain:name` or `@env:NAME`, never the password itself
+	encryption:               string, // [macos] `yes` or `no`: whether the app uses encryption that is not exempt, as Apple asks; nothing is written when empty
 	maintainer:  string, // [linux] who looks after the package: `Name <address>`
 	description: string, // [linux] one line about the app, for package managers and menus
 	desktop:     string, // [linux] the menu categories the desktop files it in, as the desktop entry spec writes them: Graphics;
@@ -90,6 +96,9 @@ destroy_settings :: proc(s: ^Settings, allocator := context.allocator) {
 	delete(s.store_installer_identity, allocator)
 	delete(s.store_profile, allocator)
 	delete(s.store_apple_id, allocator)
+	delete(s.store_user, allocator)
+	delete(s.store_password, allocator)
+	delete(s.encryption, allocator)
 	delete(s.maintainer, allocator)
 	delete(s.description, allocator)
 	delete(s.desktop, allocator)
@@ -165,6 +174,9 @@ read_settings :: proc(root: string, allocator := context.allocator) -> (s: Setti
 	s.store_installer_identity = text(&doc, "macos", "installer-identity", &found, allocator)
 	s.store_profile = text(&doc, "macos", "provisioning-profile", &found, allocator)
 	s.store_apple_id = text(&doc, "macos", "apple-id", &found, allocator)
+	s.store_user = text(&doc, "macos", "upload-user", &found, allocator)
+	s.store_password = text(&doc, "macos", "upload-password", &found, allocator)
+	s.encryption = text(&doc, "macos", "non-exempt-encryption", &found, allocator)
 	s.maintainer = text(&doc, "linux", "maintainer", &found, allocator)
 	s.description = text(&doc, "linux", "description", &found, allocator)
 	s.desktop = text(&doc, "linux", "category", &found, allocator)
@@ -213,6 +225,9 @@ write_settings :: proc(root: string, s: Settings) -> bool {
 	put(&doc, "macos", "installer-identity", s.store_installer_identity)
 	put(&doc, "macos", "provisioning-profile", s.store_profile)
 	put(&doc, "macos", "apple-id", s.store_apple_id)
+	put(&doc, "macos", "upload-user", s.store_user)
+	put(&doc, "macos", "upload-password", s.store_password)
+	put(&doc, "macos", "non-exempt-encryption", s.encryption)
 	put(&doc, "linux", "maintainer", s.maintainer)
 	put(&doc, "linux", "description", s.description)
 	put(&doc, "linux", "category", s.desktop)

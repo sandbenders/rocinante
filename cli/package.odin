@@ -67,7 +67,7 @@ Package_Args :: struct {
 	team:    string, // the Apple development team that signs an iPhone app
 	yes:     bool,
 	app_store: bool, // iOS: also make the build for the App Store (an .ipa signed for distribution); macOS: make the build for the Mac App Store alone (an installer package)
-	upload:  bool,   // iOS: and send it to App Store Connect (not yet for a Mac)
+	upload:  bool,   // iOS: and send it to App Store Connect (a Mac too, with the settings of the [macos] part)
 }
 
 parse_package_args :: proc(args: []string) -> Package_Args {

@@ -78,11 +78,23 @@ app-identity = "Apple Distribution: Your Name (TEAMID)"
 installer-identity = "Mac Installer Distribution: Your Name (TEAMID)"
 ```
 
-The profile is read from the sketch's folder, and `app-identity` and `installer-identity` can be left out to take what the keychain has. What comes out is `<name>-<version>-macos-appstore.pkg` in `output/package/macos`, which you send to App Store Connect with Transporter. A store build is not notarised and has no disk image, and it is not run on the Mac that makes it: only the store runs it.
+The profile is read from the sketch's folder, and `app-identity` and `installer-identity` can be left out to take what the keychain has. What comes out is `<name>-<version>-macos-appstore.pkg` in `output/package/macos`, which you send to App Store Connect with Transporter, or with `--upload`. A store build is not notarised and has no disk image, and it is not run on the Mac that makes it: only the store runs it.
+
+`--upload` sends it for you, with Apple's `altool`. It needs three more lines in `[macos]`: the app's Apple ID (the number App Store Connect shows for the app, written in quotes), the Apple ID of the account that uploads, and where that account's app-specific password is kept, which is never the password itself:
+
+```
+apple-id = "1234567890"
+upload-user = "you@example.org"
+upload-password = "@keychain:roci-upload"
+```
+
+Make the app-specific password at account.apple.com and keep it once with `xcrun altool --store-password-in-keychain-item roci-upload -u you@example.org -p <the password>`; `@env:NAME` reads an environment variable instead.
+
+Apple asks at every upload whether the app uses encryption that is not exempt. That answer is yours, so `roci` writes it only when you say it: `non-exempt-encryption = "no"` or `"yes"` in `[macos]` becomes `ITSAppUsesNonExemptEncryption` in the app, and with neither Apple asks you in App Store Connect each time. `fetch` and the other network verbs use TLS, and `in vault` uses its own encryption, so read Apple's page on export compliance before you answer.
 
 The store runs apps in the App Sandbox, so the app can do only what its keys allow. `roci` gives it a key for each thing the sketch uses: the microphone and the camera (`mic`, `webcam`), going out over the network (`fetch`, `tcp connect`, `websocket connect`, `udp send`, `osc send`), listening (`tcp listen`, `osc listen`, `on osc`, `on udp`), the file dialogs (`ask file`, `ask folder`, `ask save`) and serial ports. A sketch that uses none of them gets the sandbox and nothing more. What the app writes (`save`, `record`, `remember`, the vault) goes in its own container, not in the usual folders.
 
-This is written from Apple's documentation and **has not yet been tried with a store certificate**: where a sandboxed sketch keeps its files, and whether a serial port opens inside the sandbox, are still to be seen.
+This is written from Apple's documentation and **has not yet been tried with a store certificate or an upload**: where a sandboxed sketch keeps its files, and whether a serial port opens inside the sandbox, are still to be seen.
 
 ## What it needs
 
